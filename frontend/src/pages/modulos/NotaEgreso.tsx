@@ -1,8 +1,9 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { notaEgreso, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { notaEgreso, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { LogOut, Save, Printer, ArrowLeft, Lock, CheckCircle2, Trash2, FileText, UserCheck } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -56,25 +57,29 @@ export default function NotaEgresoMod() {
 
   async function load() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, nRes] = await Promise.all([
+        encuentroApi.get(encId),
+        notaEgreso.get(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) setPacienteData(pRes.data);
+        setPacienteData(eRes.data);
 
-        setForm((prev) => ({
-          ...prev,
-          fecha_ingreso: eRes.data.fecha_hora_ingreso ? toLocalDateInput(eRes.data.fecha_hora_ingreso) : prev.fecha_ingreso,
-          diagnostico_ingreso: eRes.data.motivo_consulta || prev.diagnostico_ingreso,
-          fecha_hora_egreso: eRes.data.fecha_hora_alta ? toLocalDatetimeInput(eRes.data.fecha_hora_alta) : prev.fecha_hora_egreso,
-          servicio_egreso: eRes.data.servicio_actual || eRes.data.area_ingreso || prev.servicio_egreso,
-          diagnosticos_finales: eRes.data.diagnostico_egreso || prev.diagnosticos_finales,
-          medico_responsable: eRes.data.medico_responsable || prev.medico_responsable,
-          medico_cedula: eRes.data.medico_cedula || prev.medico_cedula,
-        }));
+        if (!(nRes.success && nRes.data)) {
+          setForm((prev) => ({
+            ...prev,
+            fecha_ingreso: eRes.data.fecha_hora_ingreso ? toLocalDateInput(eRes.data.fecha_hora_ingreso) : prev.fecha_ingreso,
+            diagnostico_ingreso: eRes.data.motivo_consulta || prev.diagnostico_ingreso,
+            fecha_hora_egreso: eRes.data.fecha_hora_alta ? toLocalDatetimeInput(eRes.data.fecha_hora_alta) : prev.fecha_hora_egreso,
+            servicio_egreso: eRes.data.servicio_actual || eRes.data.area_ingreso || prev.servicio_egreso,
+            diagnosticos_finales: eRes.data.diagnostico_egreso || prev.diagnosticos_finales,
+            medico_responsable: eRes.data.medico_responsable || prev.medico_responsable,
+            medico_cedula: eRes.data.medico_cedula || prev.medico_cedula,
+          }));
+        }
       }
 
-      const nRes = await notaEgreso.get(parseInt(id!));
       if (nRes.success && nRes.data) {
         setIsEdit(Boolean(nRes.data.id_nota_egreso));
         const item = nRes.data;
@@ -240,11 +245,11 @@ export default function NotaEgresoMod() {
         </div>
         <div className="card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Nombre completo" value={`${pacienteData?.nombre || ''} ${pacienteData?.apellido_paterno || ''} ${pacienteData?.apellido_materno || ''}`} />
-            <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico} />
-            <AutoField label="Género" value={pacienteData?.sexo || '--'} />
-            <AutoField label="Edad" value={pacienteData?.edad ? `${pacienteData.edad} años` : '--'} />
-            <AutoField label="Domicilio" value={pacienteData?.domicilio || '--'} />
+            <AutoField label="Nombre completo" value={formatNombrePaciente(pacienteData)} />
+            <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico || '--'} />
+            <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
+            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+            <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData, '--')} />
             <AutoField label="Municipio" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
             <AutoField label="Teléfono" value={pacienteData?.telefono || '--'} />
           </div>

@@ -1,9 +1,11 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { NavLink, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import NotificationsModal from './NotificationsModal';
 import CredencialesModal from './CredencialesModal';
 import CambioPasswordObligatorioModal from './CambioPasswordObligatorioModal';
+import SmoothImage from './SmoothImage';
+import PageLoader from './PageLoader';
 import { notificacionesApi } from '../services/api';
 import {
   LayoutDashboard,
@@ -147,9 +149,12 @@ export default function Layout() {
 
         <div className="mobile-brand">
           <div className="mobile-brand-logo-pill">
-            <img
+            <SmoothImage
               src="/imss-bienestar-logo.png"
+              webpSrc="/imss-bienestar-logo.webp"
               alt="IMSS Bienestar"
+              width={88}
+              height={22}
               className="mobile-brand-logo"
               style={{ height: 22, width: 'auto', objectFit: 'contain' }}
             />
@@ -291,9 +296,12 @@ export default function Layout() {
                 maxWidth: '92%',
               }}
             >
-              <img
+              <SmoothImage
                 src="/imss-bienestar-logo.png"
+                webpSrc="/imss-bienestar-logo.webp"
                 alt="Logo IMSS Bienestar"
+                width={112}
+                height={28}
                 style={{
                   height: 28,
                   width: 'auto',
@@ -559,7 +567,9 @@ export default function Layout() {
       </aside>
 
       <main ref={mainRef} className="main-content">
-        <Outlet />
+        <Suspense fallback={<PageLoader label="Cargando vista clínica..." />}>
+          <Outlet />
+        </Suspense>
       </main>
 
       <NotificationsModal

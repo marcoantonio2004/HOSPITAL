@@ -1259,7 +1259,7 @@ export default function PartogramaMod() {
               {activeDiagramTab === 'utero' && (
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ position: 'relative', width: 220, margin: '0 auto', overflow: 'hidden', borderRadius: 6, border: '1px solid #cbd5e1' }}>
-                    <img src="/assets/partograma_diag_utero.png" alt="Altura del Útero" style={{ width: '100%', display: 'block' }} />
+                    <img src="/assets/partograma_diag_utero.png" alt="Altura del Útero" width={352} height={605} loading="lazy" decoding="async" style={{ width: '100%', height: 'auto', display: 'block' }} />
                     <svg viewBox="0 0 352 605" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
                       {presVal.includes('pelv') || presVal.includes('podal') ? (
                         <g>
@@ -1302,7 +1302,7 @@ export default function PartogramaMod() {
               {activeDiagramTab === 'dilatacion' && (
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ position: 'relative', width: 220, margin: '0 auto', overflow: 'hidden', borderRadius: 6, border: '1px solid #cbd5e1' }}>
-                    <img src="/assets/partograma_diag_dilatacion.png" alt="Dilatación y Posición" style={{ width: '100%', display: 'block' }} />
+                    <img src="/assets/partograma_diag_dilatacion.png" alt="Dilatación y Posición" width={352} height={605} loading="lazy" decoding="async" style={{ width: '100%', height: 'auto', display: 'block' }} />
                     <svg viewBox="0 0 352 605" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
                       <g>
                         {Array.from({ length: Math.floor(dilVal) }).map((_, i) => (
@@ -1336,7 +1336,7 @@ export default function PartogramaMod() {
               {activeDiagramTab === 'hodge' && (
                 <div style={{ textAlign: 'center' }}>
                   <div style={{ position: 'relative', width: 220, margin: '0 auto', overflow: 'hidden', borderRadius: 6, border: '1px solid #cbd5e1' }}>
-                    <img src="/assets/partograma_diag_hodge.png" alt="Planos de Hodge" style={{ width: '100%', display: 'block' }} />
+                    <img src="/assets/partograma_diag_hodge.png" alt="Planos de Hodge" width={352} height={605} loading="lazy" decoding="async" style={{ width: '100%', height: 'auto', display: 'block' }} />
                     <svg viewBox="0 0 352 605" style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', pointerEvents: 'none' }}>
                       <g>
                         <line x1="35" y1="235" x2="305" y2="210" stroke="#3b82f6" strokeWidth="1.8" strokeDasharray="6 4" />

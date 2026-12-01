@@ -1,8 +1,9 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { sinba16, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { sinba16, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   Siren,
   Save,
@@ -108,16 +109,16 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
 
   async function load() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, sRes] = await Promise.all([
+        encuentroApi.get(encId),
+        sinba16.get(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) {
-          setPacienteData(pRes.data);
-        }
+        setPacienteData(eRes.data);
       }
 
-      const sRes = await sinba16.get(parseInt(id!));
       if (sRes.success && sRes.data) {
         setIsEdit(Boolean(sRes.data.id_sinba16));
         const item = sRes.data;
@@ -430,15 +431,15 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
             <AutoField label="CLUES Unidad" value="MCSSA004921 (HG SAN FELIPE DEL PROGRESO)" />
             <AutoField label="Folio Encuentro / Expediente" value={pacienteData?.expediente_clinico || `--`} />
-            <AutoField label="Nombre del Paciente" value={`${pacienteData?.nombre || ''} ${pacienteData?.apellido_paterno || ''} ${pacienteData?.apellido_materno || ''}`} />
+            <AutoField label="Nombre del Paciente" value={formatNombrePaciente(pacienteData)} />
             <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-            <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? new Date(pacienteData.fecha_nacimiento).toLocaleDateString('es-MX') : '--'} />
-            <AutoField label="Edad" value={`${pacienteData?.edad || '--'} años`} />
-            <AutoField label="Sexo" value={pacienteData?.sexo || '--'} />
+            <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? new Date(pacienteData.fecha_nacimiento).toLocaleDateString('es-MX', { timeZone: 'UTC' }) : '--'} />
+            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             <AutoField label="Afiliación" value={pacienteData?.afiliacion || 'IMSS BIENESTAR'} />
             <AutoField label="Gratuidad" value={pacienteData?.gratuidad !== false ? 'SÍ (100% Gratuito)' : 'NO'} />
             <AutoField label="Indígena / Afromexicano" value={`${pacienteData?.es_indigena ? 'Indígena' : 'No indígena'} / ${pacienteData?.es_afromexicano ? 'Afromexicano' : 'No'}`} />
-            <AutoField label="Domicilio Registrado" value={`${pacienteData?.domicilio || ''}, CP ${pacienteData?.domicilio_cp || '50640'}`} />
+            <AutoField label="Domicilio Registrado" value={formatDomicilioPaciente(pacienteData)} />
             <AutoField label="Teléfono de Contacto" value={pacienteData?.telefono || '--'} />
           </div>
         </div>

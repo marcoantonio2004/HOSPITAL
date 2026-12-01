@@ -1,7 +1,8 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { consentimientos, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { consentimientos, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
+import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import { FileText, Save, Plus, Trash2, Edit3, CheckCircle2, AlertCircle, ArrowLeft, Printer } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -51,21 +52,23 @@ export default function ConsentimientoMod() {
 
   async function loadData() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, res] = await Promise.all([
+        encuentroApi.get(encId),
+        consentimientos.list(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) {
-          setPacienteData(pRes.data);
+        setPacienteData(eRes.data);
+        if (!(res.success && res.data && res.data.length > 0)) {
           setForm(prev => ({
             ...prev,
-            ocupacion: pRes.data.ocupacion || 'Hogar / Campo',
-            familiar_nombre: `${pRes.data.nombre || ''} ${pRes.data.apellido_paterno || ''} ${pRes.data.apellido_materno || ''}`.trim()
+            ocupacion: eRes.data.ocupacion || 'Hogar / Campo',
+            familiar_nombre: formatNombrePaciente(eRes.data) === '--' ? '' : formatNombrePaciente(eRes.data),
           }));
         }
       }
 
-      const res = await consentimientos.list(parseInt(id!));
       if (res.success) {
         setLista(res.data || []);
         if (res.data && res.data.length > 0 && !showForm) {
@@ -258,13 +261,13 @@ export default function ConsentimientoMod() {
         </div>
         <div className="card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Nombre de la o del Paciente" value={`${pacienteData?.nombre || ''} ${pacienteData?.apellido_paterno || ''} ${pacienteData?.apellido_materno || ''}`} />
-            <AutoField label="Núm. de Expediente" value={pacienteData?.expediente_clinico} />
+            <AutoField label="Nombre de la o del Paciente" value={formatNombrePaciente(pacienteData)} />
+            <AutoField label="Núm. de Expediente" value={pacienteData?.expediente_clinico || '--'} />
             <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData.fecha_nacimiento).substring(0, 10) : '--'} />
-            <AutoField label="Edad" value={`${pacienteData?.edad || '--'} años`} />
-            <AutoField label="Sexo" value={pacienteData?.sexo} />
+            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             <AutoField label="Estado Civil" value={pacienteData?.estado_civil || 'No especificado'} />
-            <AutoField label="Domicilio" value={pacienteData?.domicilio || `${pacienteData?.domicilio_municipio || ''}, ${pacienteData?.domicilio_entidad || ''}`} />
+            <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData)} />
           </div>
         </div>
       </div>

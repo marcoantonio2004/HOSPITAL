@@ -1,8 +1,9 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { hcPediatricaOficial, encuentro as encuentroApi, pacientes } from '../../services/api';
+import { hcPediatricaOficial, encuentro as encuentroApi } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { Baby, Save, Printer, ArrowLeft, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -75,14 +76,16 @@ export default function HCPediatricaMod() {
 
   async function load() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, hRes] = await Promise.all([
+        encuentroApi.get(encId),
+        hcPediatricaOficial.get(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) setPacienteData(pRes.data);
+        setPacienteData(eRes.data);
       }
 
-      const hRes = await hcPediatricaOficial.get(parseInt(id!));
       if (hRes.success && hRes.data) {
         setIsEdit(true);
         const d = hRes.data;
@@ -256,14 +259,14 @@ export default function HCPediatricaMod() {
         </div>
         <div className="card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Paciente menor" value={`${pacienteData?.nombre} ${pacienteData?.apellido_paterno} ${pacienteData?.apellido_materno || ''}`} />
-            <AutoField label="CURP" value={pacienteData?.curp} />
-            <AutoField label="Expediente" value={pacienteData?.expediente_clinico} />
-            <AutoField label="Edad calculada" value={`${pacienteData?.edad || 0} años (${pacienteData?.edad_meses || 0} meses)`} />
-            <AutoField label="Género" value={pacienteData?.sexo} />
+            <AutoField label="Paciente menor" value={formatNombrePaciente(pacienteData)} />
+            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+            <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
+            <AutoField label="Edad calculada" value={formatEdadPaciente(pacienteData, true)} />
+            <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
             <AutoField label="Padre, madre o tutor" value={pacienteData?.tutor_nombre || pacienteData?.contacto_emergencia_nombre || 'No registrado'} />
             <AutoField label="Parentesco" value={pacienteData?.tutor_parentesco || pacienteData?.contacto_emergencia_parentesco || 'Tutor'} />
-            <AutoField label="Domicilio" value={pacienteData?.domicilio || `${pacienteData?.domicilio_municipio || ''}, ${pacienteData?.domicilio_entidad || ''}`} />
+            <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData)} />
           </div>
         </div>
       </div>

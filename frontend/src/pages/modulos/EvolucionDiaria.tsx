@@ -1,8 +1,9 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { evolucion, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { evolucion, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { FileText, Save, Plus, Printer, ArrowLeft, ShieldCheck, Edit3, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -49,14 +50,16 @@ export default function EvolucionDiariaMod() {
 
   async function loadData() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, res] = await Promise.all([
+        encuentroApi.get(encId),
+        evolucion.list(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) setPacienteData(pRes.data);
+        setPacienteData(eRes.data);
       }
 
-      const res = await evolucion.list(parseInt(id!));
       if (res.success) setLista(res.data);
     } catch (err) {
       console.error(err);
@@ -204,11 +207,11 @@ export default function EvolucionDiariaMod() {
         </div>
         <div className="card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Paciente" value={`${pacienteData?.nombre} ${pacienteData?.apellido_paterno} ${pacienteData?.apellido_materno || ''}`} />
-            <AutoField label="Expediente" value={pacienteData?.expediente_clinico} />
-            <AutoField label="CURP" value={pacienteData?.curp} />
-            <AutoField label="Edad" value={`${pacienteData?.edad || '--'} años`} />
-            <AutoField label="Sexo" value={pacienteData?.sexo} />
+            <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
+            <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
+            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
           </div>
         </div>
       </div>

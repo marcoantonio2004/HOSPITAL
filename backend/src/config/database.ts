@@ -9,7 +9,7 @@ if (!process.env.VERCEL) {
 
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 const useSSL = isProduction || process.env.DB_SSL === 'true' || Boolean(process.env.DATABASE_URL);
-const maxConnections = process.env.VERCEL ? 3 : 20;
+const maxConnections = process.env.VERCEL ? 6 : 20;
 
 const poolConfig: PoolConfig = process.env.DATABASE_URL
   ? {

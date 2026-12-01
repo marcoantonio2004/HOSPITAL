@@ -1,6 +1,7 @@
-import React, { useState, FormEvent } from 'react';
+import React, { useState, useRef, useLayoutEffect, FormEvent } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { notificacionesApi } from '../../services/api';
+import SmoothImage from '../../components/SmoothImage';
 import { 
   Lock, 
   User, 
@@ -36,6 +37,15 @@ export default function Login() {
   const [forgotSuccess, setForgotSuccess] = useState<string | null>(null);
   const [forgotError, setForgotError] = useState<string | null>(null);
   const [forgotTab, setForgotTab] = useState<'solicitud' | 'info'>('solicitud');
+  const bgImgRef = useRef<HTMLImageElement>(null);
+  const [bgLoaded, setBgLoaded] = useState(false);
+
+  useLayoutEffect(() => {
+    const img = bgImgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setBgLoaded(true);
+    }
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -99,8 +109,30 @@ export default function Login() {
           LIENZO DE FONDO INSTITUCIONAL (FOTOGRAFÍA + DIFUMINADO + CURVAS)
           ======================================================== */}
       <div className="bg-canvas-wrapper" aria-hidden="true">
-        {/* Fotografía de la fachada institucional (sin cortes, difuminado continuo) */}
-        <div className="bg-photo-layer" />
+        {/* Fotografía de la fachada institucional (WebP responsivo con precarga suave y shimmer) */}
+        <div className={`bg-photo-layer ${bgLoaded ? 'is-loaded' : ''}`}>
+          <div className="bg-photo-shimmer" aria-hidden="true" />
+          <picture className="bg-photo-picture">
+            <source
+              type="image/webp"
+              srcSet="/hospital_fachada-800w.webp 800w, /hospital_fachada-1600w.webp 1600w"
+              sizes="(max-width: 1024px) 100vw, 68vw"
+            />
+            <img
+              ref={bgImgRef}
+              src="/hospital_fachada-1600w.jpg"
+              alt=""
+              width={1600}
+              height={793}
+              loading="eager"
+              decoding="async"
+              className="bg-photo-img"
+              onLoad={() => setBgLoaded(true)}
+              onError={() => setBgLoaded(true)}
+              {...({ fetchpriority: 'high' } as Record<string, string>)}
+            />
+          </picture>
+        </div>
 
         {/* Velo de transición suave hacia el fondo clínico */}
         <div className="bg-right-soft-wash" />
@@ -154,9 +186,12 @@ export default function Login() {
       <header className="unified-top-bar">
         <div className="hero-top-logos-card">
           <div className="top-logo-item">
-            <img
+            <SmoothImage
               src="/logo_edomex.png"
+              webpSrc="/logo_edomex.webp"
               alt="Gobierno del Estado de México"
+              width={64}
+              height={30}
               className="top-logo-edomex"
             />
           </div>
@@ -164,13 +199,14 @@ export default function Login() {
           <div className="top-logos-divider" />
 
           <div className="top-logo-item">
-            <img
+            <SmoothImage
               src="/imss-bienestar-logo.png"
+              webpSrc="/imss-bienestar-logo.webp"
+              fallbackSrc="/logo_imss_bienestar.png"
               alt="IMSS Bienestar"
+              width={104}
+              height={26}
               className="top-logo-imss"
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = '/logo_imss_bienestar.png';
-              }}
             />
           </div>
 
@@ -217,13 +253,15 @@ export default function Login() {
             {/* Emblema Oficial IMSS-Bienestar */}
             <div className="card-brand-header">
               <div className="card-medical-emblem">
-                <img
+                <SmoothImage
                   src="/imss_eagle_emblem.png"
+                  webpSrc="/imss_eagle_emblem.webp"
+                  fallbackSrc="/favicon.svg"
                   alt="Logo Oficial IMSS-Bienestar"
+                  width={54}
+                  height={54}
                   className="card-imss-logo"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/favicon.svg';
-                  }}
+                  wrapperStyle={{ width: '100%', height: '100%' }}
                 />
               </div>
               <span className="card-hospital-label">HOSPITAL GENERAL</span>

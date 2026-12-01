@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { pacientes, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import PdfModal from '../../components/PdfModal';
 import TrasladoModal from '../../components/TrasladoModal';
+import PageLoader from '../../components/PageLoader';
 import {
   ShieldCheck, FileText, BookOpen, AlertTriangle,
   Stethoscope, Syringe, Baby, FlaskConical, Scan,
@@ -336,7 +337,7 @@ export default function DetallePaciente() {
   }
 
   if (loading) {
-    return <div className="loading"><div className="spinner" /><p>Cargando expediente clínico...</p></div>;
+    return <PageLoader label="Cargando expediente clínico..." />;
   }
 
   if (!patient) {

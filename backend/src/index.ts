@@ -59,12 +59,15 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(cookieParser());
 
-// Inicializar configuración de logos y membretes (compatible con serverless)
+// Inicializar configuración de logos y membretes solo cuando la ruta lo requiera
 if (!process.env.VERCEL) {
   LogoConfigService.init();
 }
 app.use(async (req, _res, next) => {
-  if (req.path !== '/api/health') {
+  if (
+    !LogoConfigService.isReady() &&
+    (req.path.startsWith('/api/configuracion') || req.path.includes('/pdf/'))
+  ) {
     try {
       await LogoConfigService.ensureInitialized();
     } catch (e) {

@@ -68,7 +68,22 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
   try {
     let query = `
-      SELECT p.*,
+      SELECT p.id_paciente,
+             p.expediente_clinico,
+             p.curp,
+             p.nombre,
+             p.apellido_paterno,
+             p.apellido_materno,
+             p.fecha_nacimiento,
+             p.sexo,
+             p.telefono,
+             p.grupo_sanguineo,
+             p.rh,
+             p.alergias,
+             p.created_at,
+             DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad,
+             DATE_PART('month', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_meses,
+             DATE_PART('day', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_dias,
              e.id_encuentro,
              e.area_ingreso,
              e.servicio_actual,
@@ -486,7 +501,12 @@ router.post('/camas/:id/liberar', async (req: AuthRequest, res: Response) => {
 router.get('/:id', async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
-      'SELECT * FROM paciente WHERE id_paciente = $1',
+      `SELECT p.*,
+              DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad,
+              DATE_PART('month', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_meses,
+              DATE_PART('day', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_dias
+       FROM paciente p
+       WHERE p.id_paciente = $1`,
       [req.params.id]
     );
 
@@ -1208,13 +1228,15 @@ router.get('/encuentros/:id/traslados', async (req: AuthRequest, res: Response) 
   }
 });
 
-// GET /api/encuentros/:id — Obtener un encuentro con datos del paciente
+// GET /api/encuentros/:id — Obtener un encuentro con datos completos del paciente y edad calculada
 router.get('/encuentros/:id', async (req: AuthRequest, res: Response) => {
   try {
     const result = await pool.query(
-      `SELECT e.*,
-              p.nombre, p.apellido_paterno, p.apellido_materno, p.curp,
-              p.fecha_nacimiento, p.sexo, p.expediente_clinico,
+      `SELECT p.*,
+              DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad,
+              DATE_PART('month', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_meses,
+              DATE_PART('day', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_dias,
+              e.*,
               pm.nombre as medico_nombre, pm.apellido_paterno as medico_apellido_paterno,
               pm.apellido_materno as medico_apellido_materno,
               CONCAT(pm.nombre, ' ', pm.apellido_paterno, COALESCE(' ' || pm.apellido_materno, '')) as medico_responsable,
@@ -1230,18 +1252,7 @@ router.get('/encuentros/:id', async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ success: false, error: 'Encuentro no encontrado' });
     }
 
-    const enc = result.rows[0];
-    // Calcular edad
-    const hoy = new Date();
-    const nacimiento = new Date(enc.fecha_nacimiento);
-    let edad = hoy.getFullYear() - nacimiento.getFullYear();
-    const mesDiff = hoy.getMonth() - nacimiento.getMonth();
-    if (mesDiff < 0 || (mesDiff === 0 && hoy.getDate() < nacimiento.getDate())) {
-      edad--;
-    }
-    enc.edad = edad;
-
-    res.json({ success: true, data: enc });
+    res.json({ success: true, data: result.rows[0] });
   } catch (err) {
     console.error('Error al obtener encuentro:', err);
     res.status(500).json({ success: false, error: 'Error al obtener encuentro' });

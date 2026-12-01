@@ -2354,4 +2354,314 @@ table tr:hover td {
   }
 }
 
+/* ============================================================
+   Imágenes con precarga suave (Shimmer + Fade-in en Compositor)
+   ============================================================ */
+
+.smooth-img-shell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.smooth-img-shell:not(.is-loaded) {
+  background: #e5efe9;
+}
+
+.smooth-img-shell:not(.is-loaded)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 80%
+  );
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .smooth-img-shell:not(.is-loaded)::after {
+    animation: uiSkeletonSweep 1.3s ease-in-out infinite;
+  }
+}
+
+.smooth-img-picture {
+  display: contents;
+}
+
+.smooth-img {
+  opacity: 0;
+  transition: opacity 0.28s ease-out;
+}
+
+.smooth-img.is-loaded {
+  opacity: 1;
+}
+
+/* ============================================================
+   Spinner Accesible (<progress>) y Skeletons de Carga de Vistas
+   ============================================================ */
+
+@property --arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --progress-dash-animation {
+  syntax: '*';
+  inherits: false;
+  initial-value: , progress-dash 2.4s ease-in-out infinite;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-bar,
+progress.loading-spinner:indeterminate::-webkit-progress-value,
+progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate {
+  --_from: calc(90deg + var(--arc-start, 0deg));
+  --_to: calc(90deg + var(--arc-end, 158deg));
+  --size: 38px;
+  --thickness: 3px;
+  --spinner-color: #0f3f2f;
+  --track-color: #d5e5dc;
+  --spinner-duration: 1.35s;
+  --_used-spinner-duration: var(--spinner-duration);
+
+  position: relative;
+  display: inline-block;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  appearance: none;
+  border: 0;
+  background: conic-gradient(
+      from var(--_from),
+      var(--spinner-color) calc(var(--_to) - var(--_from)),
+      transparent 0
+    )
+    var(--track-color);
+  animation:
+    progress-spin var(--_used-spinner-duration) linear infinite
+    var(--progress-dash-animation, );
+}
+
+@supports (background-clip: border-area) {
+  progress.loading-spinner:indeterminate {
+    background-clip: border-area;
+    border: var(--thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.loading-spinner:indeterminate {
+    --clip-boundary: calc(100% - var(--thickness));
+    -webkit-mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--clip-boundary),
+      black var(--clip-boundary)
+    );
+    border: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.loading-spinner:indeterminate {
+    forced-color-adjust: none;
+    --spinner-color: CanvasText;
+    --track-color: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.loading-spinner:indeterminate {
+    --_used-spinner-duration: 6s;
+    --progress-dash-animation: ;
+    --arc-end: 158deg;
+  }
+}
+
+progress.loading-spinner.loading-spinner-sm:indeterminate {
+  --size: 20px;
+  --thickness: 2.5px;
+}
+
+@keyframes progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes progress-dash {
+  from {
+    --arc-start: 0deg;
+    --arc-end: 12deg;
+  }
+  50% {
+    --arc-start: 100deg;
+    --arc-end: 348deg;
+  }
+  to {
+    --arc-start: 360deg;
+    --arc-end: 372deg;
+  }
+}
+
+@keyframes uiSkeletonSweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.app-boot-loader {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(155deg, #edf5f0 0%, #f7faf8 60%, #e4f0e9 100%);
+}
+
+.app-boot-card {
+  background: #ffffff;
+  border: 1px solid #d9e6de;
+  border-radius: 18px;
+  padding: 28px 34px;
+  box-shadow: 0 18px 40px -14px rgba(15, 63, 47, 0.16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  max-width: 340px;
+  width: 100%;
+}
+
+.app-boot-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f3f2f;
+}
+
+.app-boot-subtitle {
+  font-size: 12.5px;
+  color: #64748b;
+}
+
+.page-skeleton-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 0;
+}
+
+.page-skeleton-header,
+.page-skeleton-body {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 14px;
+}
+
+.skeleton-bar,
+.skeleton-card,
+.skeleton-row {
+  position: relative;
+  overflow: hidden;
+  background: #eaf1ed;
+  border-radius: 8px;
+}
+
+.skeleton-bar::after,
+.skeleton-card::after,
+.skeleton-row::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 18%,
+    rgba(255, 255, 255, 0.65) 50%,
+    transparent 82%
+  );
+  transform: translateX(-100%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-bar::after,
+  .skeleton-card::after,
+  .skeleton-row::after {
+    animation: uiSkeletonSweep 1.35s ease-in-out infinite;
+  }
+}
+
+.skeleton-bar-title {
+  height: 22px;
+  width: min(260px, 65%);
+}
+
+.skeleton-bar-sub {
+  height: 14px;
+  width: min(420px, 90%);
+}
+
+.skeleton-card {
+  height: 92px;
+  border-radius: 12px;
+}
+
+.skeleton-row {
+  height: 44px;
+  width: 100%;
+}
+
+.skeleton-row-short {
+  width: 72%;
+}
+
+.page-skeleton-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 6px;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+}
+
 

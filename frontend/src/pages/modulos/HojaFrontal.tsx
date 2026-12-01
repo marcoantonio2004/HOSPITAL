@@ -1,7 +1,8 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { hojaFrontal, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { hojaFrontal, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
+import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import { BookOpen, Save, Printer, ArrowLeft, Plus, Trash2, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -43,17 +44,16 @@ export default function HojaFrontalMod() {
 
   async function load() {
     try {
-      let pData = null;
-      let eData = null;
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
-        eData = eRes.data;
+      const encId = parseInt(id!);
+      const [eRes, hRes] = await Promise.all([
+        encuentroApi.get(encId),
+        hojaFrontal.get(encId),
+      ]);
+      const eData = eRes.success ? eRes.data : null;
+      const pData = eData;
+      if (eData) {
         setEncuentroData(eData);
-        const pRes = await pacientes.get(eData.id_paciente);
-        if (pRes.success) {
-          pData = pRes.data;
-          setPacienteData(pData);
-        }
+        setPacienteData(eData);
       }
 
       const normalizeRhDisplay = (val: any) => {
@@ -64,14 +64,16 @@ export default function HojaFrontalMod() {
         return 'POSITIVO (+)';
       };
 
-      const hRes = await hojaFrontal.get(parseInt(id!));
+      const medicoDefault = eData?.medico_responsable || eData?.medico_tratante || '';
+      const dirDefault = pData ? formatDomicilioPaciente(pData, '') : '';
+
       if (hRes.success && hRes.data) {
         setIsEditing(true);
         setUnidadMedica(hRes.data.unidad_medica || 'Hospital General San Felipe del Progreso');
         setFecha(hRes.data.fecha ? String(hRes.data.fecha).substring(0, 10) : new Date().toISOString().substring(0, 10));
-        setMedicoTratante(hRes.data.personal_medico_tratante || eData?.medico_tratante || '');
-        setCedula(hRes.data.cedula_profesional || '');
-        setDireccion(hRes.data.direccion || pData?.domicilio || `${pData?.domicilio_municipio || ''}, ${pData?.domicilio_entidad || ''}`.trim() || '');
+        setMedicoTratante(hRes.data.personal_medico_tratante || medicoDefault);
+        setCedula(hRes.data.cedula_profesional || eData?.medico_cedula || '');
+        setDireccion(hRes.data.direccion || dirDefault);
         setTelefono(hRes.data.telefono || pData?.telefono || '');
         setGrupoSanguineo(hRes.data.grupo_sanguineo || pData?.grupo_sanguineo || 'O');
         setFactorRh(normalizeRhDisplay(hRes.data.factor_rh || pData?.rh));
@@ -81,8 +83,9 @@ export default function HojaFrontalMod() {
         }
       } else {
         setUnidadMedica('Hospital General San Felipe del Progreso');
-        setMedicoTratante(eData?.medico_tratante || '');
-        setDireccion(pData?.domicilio || `${pData?.domicilio_municipio || ''}, ${pData?.domicilio_entidad || ''}`.trim() || '');
+        setMedicoTratante(medicoDefault);
+        setCedula(eData?.medico_cedula || '');
+        setDireccion(dirDefault);
         setTelefono(pData?.telefono || '');
         setGrupoSanguineo(pData?.grupo_sanguineo || 'O');
         setFactorRh(normalizeRhDisplay(pData?.rh));
@@ -249,10 +252,10 @@ export default function HojaFrontalMod() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, background: '#f8fafc', padding: 12, borderRadius: 6 }}>
-              <AutoField label="Nombre del Paciente" value={`${pacienteData?.nombre} ${pacienteData?.apellido_paterno} ${pacienteData?.apellido_materno || ''}`} />
+              <AutoField label="Nombre del Paciente" value={formatNombrePaciente(pacienteData)} />
               <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData?.fecha_nacimiento).substring(0, 10) : '--'} />
-              <AutoField label="Edad" value={`${pacienteData?.edad || '--'} años`} />
-              <AutoField label="Sexo" value={pacienteData?.sexo} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             </div>
           </div>
         </div>

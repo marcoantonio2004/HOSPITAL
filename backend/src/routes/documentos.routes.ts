@@ -1255,52 +1255,65 @@ router.delete('/encuentros/:id/nota-egreso', authorize('admin', 'medico'), async
 router.get('/encuentros/:id/resumen-documentos', async (req: AuthRequest, res: Response) => {
   try {
     const encId = parseInt(req.params.id, 10);
-    const [
-      aviso, consent, frontal, hcAdulto, hcPed, urgencias,
-      evolucion, indicaciones, lab, gabinete, intercon,
-      sinba16, sinba14, partograma, egreso,
-      notaIngreso, internamiento, referencia, atencionParto
-    ] = await Promise.all([
-      pool.query('SELECT firmado, fecha_firma FROM doc_aviso_privacidad WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT COUNT(*) as count FROM doc_consentimiento_informado WHERE id_encuentro = $1', [encId]),
-      pool.query('SELECT firmado, fecha_firma FROM doc_hoja_frontal WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_historia_clinica FROM historia_clinica WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT firmado FROM doc_historia_clinica_pediatrica WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_nota_urgencias FROM nota_urgencias WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT COUNT(*) as count, MAX(fecha) as ultima_fecha FROM nota_evolucion_diaria WHERE id_encuentro = $1', [encId]),
-      pool.query('SELECT ((SELECT COUNT(*) FROM doc_indicacion_orden io JOIN doc_hoja_indicaciones hi ON io.id_hoja_indicaciones = hi.id_hoja_indicaciones WHERE hi.id_encuentro = $1) + (SELECT COUNT(*) FROM indicaciones_medicas WHERE id_encuentro = $1)) as count', [encId]),
-      pool.query('SELECT COUNT(*) as count FROM doc_solicitud_laboratorio WHERE id_encuentro = $1', [encId]),
-      pool.query('SELECT COUNT(*) as count FROM doc_solicitud_gabinete WHERE id_encuentro = $1', [encId]),
-      pool.query('SELECT COUNT(*) as count FROM interconsulta WHERE id_encuentro = $1', [encId]),
-      pool.query('SELECT firmado FROM doc_hoja_diaria_urgencias_sinba16 WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT firmado FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT ((SELECT COUNT(*) FROM partograma WHERE id_encuentro = $1) + (SELECT COUNT(*) FROM doc_partograma_ingreso WHERE id_encuentro = $1)) as count', [encId]),
-      pool.query('SELECT firmado FROM doc_nota_egreso WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_nota_ingreso FROM nota_ingreso WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_internamiento FROM internamiento WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_referencia FROM referencia WHERE id_encuentro = $1 LIMIT 1', [encId]),
-      pool.query('SELECT id_atencion_parto FROM atencion_parto WHERE id_encuentro = $1 LIMIT 1', [encId]),
-    ]);
+    const result = await pool.query(
+      `SELECT
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
+           FROM doc_aviso_privacidad WHERE id_encuentro = $1 LIMIT 1) AS aviso,
+        (SELECT COUNT(*)::int FROM doc_consentimiento_informado WHERE id_encuentro = $1) AS consent_count,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
+           FROM doc_hoja_frontal WHERE id_encuentro = $1 LIMIT 1) AS frontal,
+        (SELECT COUNT(*)::int FROM historia_clinica WHERE id_encuentro = $1) AS hc_adulto_count,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false))
+           FROM doc_historia_clinica_pediatrica WHERE id_encuentro = $1 LIMIT 1) AS hc_ped,
+        (SELECT COUNT(*)::int FROM nota_urgencias WHERE id_encuentro = $1) AS urgencias_count,
+        (SELECT json_build_object('count', COUNT(*)::int, 'ultima_fecha', MAX(fecha))
+           FROM nota_evolucion_diaria WHERE id_encuentro = $1) AS evolucion,
+        ((SELECT COUNT(*)::int FROM doc_indicacion_orden io
+            JOIN doc_hoja_indicaciones hi ON io.id_hoja_indicaciones = hi.id_hoja_indicaciones
+            WHERE hi.id_encuentro = $1)
+         + (SELECT COUNT(*)::int FROM indicaciones_medicas WHERE id_encuentro = $1)) AS indicaciones_count,
+        (SELECT COUNT(*)::int FROM doc_solicitud_laboratorio WHERE id_encuentro = $1) AS lab_count,
+        (SELECT COUNT(*)::int FROM doc_solicitud_gabinete WHERE id_encuentro = $1) AS gab_count,
+        (SELECT COUNT(*)::int FROM interconsulta WHERE id_encuentro = $1) AS intercon_count,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false))
+           FROM doc_hoja_diaria_urgencias_sinba16 WHERE id_encuentro = $1 LIMIT 1) AS sinba16,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false))
+           FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1 LIMIT 1) AS sinba14,
+        ((SELECT COUNT(*)::int FROM partograma WHERE id_encuentro = $1)
+         + (SELECT COUNT(*)::int FROM doc_partograma_ingreso WHERE id_encuentro = $1)) AS partograma_count,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false))
+           FROM doc_nota_egreso WHERE id_encuentro = $1 LIMIT 1) AS egreso,
+        (SELECT COUNT(*)::int FROM nota_ingreso WHERE id_encuentro = $1) AS nota_ingreso_count,
+        (SELECT COUNT(*)::int FROM internamiento WHERE id_encuentro = $1) AS internamiento_count,
+        (SELECT COUNT(*)::int FROM referencia WHERE id_encuentro = $1) AS referencia_count,
+        (SELECT COUNT(*)::int FROM atencion_parto WHERE id_encuentro = $1) AS atencion_parto_count`,
+      [encId]
+    );
+
+    const r = result.rows[0] || {};
+    const hcAdultoCount = r.hc_adulto_count || 0;
+    const hcPedReg = Boolean(r.hc_ped?.registrado);
+    const evolCount = r.evolucion?.count || 0;
 
     const data = {
-      aviso_privacidad: { registrado: aviso.rows.length > 0, firmado: !!aviso.rows[0]?.firmado, count: aviso.rows.length },
-      consentimiento: { registrado: parseInt(consent.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(consent.rows[0]?.count || '0') },
-      hoja_frontal: { registrado: frontal.rows.length > 0, firmado: !!frontal.rows[0]?.firmado, count: frontal.rows.length },
-      historia_clinica: { registrado: hcAdulto.rows.length > 0 || hcPed.rows.length > 0, firmado: hcPed.rows.length > 0 ? !!hcPed.rows[0]?.firmado : hcAdulto.rows.length > 0, count: hcAdulto.rows.length + hcPed.rows.length },
-      evolucion: { registrado: parseInt(evolucion.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(evolucion.rows[0]?.count || '0'), ultima_fecha: evolucion.rows[0]?.ultima_fecha },
-      indicaciones: { registrado: parseInt(indicaciones.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(indicaciones.rows[0]?.count || '0') },
-      laboratorio: { registrado: parseInt(lab.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(lab.rows[0]?.count || '0') },
-      gabinete: { registrado: parseInt(gabinete.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(gabinete.rows[0]?.count || '0') },
-      interconsulta: { registrado: parseInt(intercon.rows[0]?.count || '0') > 0, firmado: true, count: parseInt(intercon.rows[0]?.count || '0') },
-      urgencias: { registrado: urgencias.rows.length > 0, firmado: true, count: urgencias.rows.length },
-      partograma: { registrado: parseInt(partograma.rows[0]?.count || '0') > 0, firmado: false, count: parseInt(partograma.rows[0]?.count || '0') },
-      sinba16: { registrado: sinba16.rows.length > 0, firmado: !!sinba16.rows[0]?.firmado, count: sinba16.rows.length },
-      sinba14: { registrado: sinba14.rows.length > 0, firmado: !!sinba14.rows[0]?.firmado, count: sinba14.rows.length },
-      nota_egreso: { registrado: egreso.rows.length > 0, firmado: !!egreso.rows[0]?.firmado, count: egreso.rows.length },
-      nota_ingreso: { registrado: notaIngreso.rows.length > 0, firmado: true, count: notaIngreso.rows.length },
-      internamiento: { registrado: internamiento.rows.length > 0, firmado: true, count: internamiento.rows.length },
-      referencia: { registrado: referencia.rows.length > 0, firmado: true, count: referencia.rows.length },
-      atencion_parto: { registrado: atencionParto.rows.length > 0, firmado: true, count: atencionParto.rows.length },
+      aviso_privacidad: { registrado: Boolean(r.aviso?.registrado), firmado: Boolean(r.aviso?.firmado), count: r.aviso?.registrado ? 1 : 0 },
+      consentimiento: { registrado: (r.consent_count || 0) > 0, firmado: true, count: r.consent_count || 0 },
+      hoja_frontal: { registrado: Boolean(r.frontal?.registrado), firmado: Boolean(r.frontal?.firmado), count: r.frontal?.registrado ? 1 : 0 },
+      historia_clinica: { registrado: hcAdultoCount > 0 || hcPedReg, firmado: hcPedReg ? Boolean(r.hc_ped?.firmado) : hcAdultoCount > 0, count: hcAdultoCount + (hcPedReg ? 1 : 0) },
+      evolucion: { registrado: evolCount > 0, firmado: true, count: evolCount, ultima_fecha: r.evolucion?.ultima_fecha || null },
+      indicaciones: { registrado: (r.indicaciones_count || 0) > 0, firmado: true, count: r.indicaciones_count || 0 },
+      laboratorio: { registrado: (r.lab_count || 0) > 0, firmado: true, count: r.lab_count || 0 },
+      gabinete: { registrado: (r.gab_count || 0) > 0, firmado: true, count: r.gab_count || 0 },
+      interconsulta: { registrado: (r.intercon_count || 0) > 0, firmado: true, count: r.intercon_count || 0 },
+      urgencias: { registrado: (r.urgencias_count || 0) > 0, firmado: true, count: r.urgencias_count || 0 },
+      partograma: { registrado: (r.partograma_count || 0) > 0, firmado: false, count: r.partograma_count || 0 },
+      sinba16: { registrado: Boolean(r.sinba16?.registrado), firmado: Boolean(r.sinba16?.firmado), count: r.sinba16?.registrado ? 1 : 0 },
+      sinba14: { registrado: Boolean(r.sinba14?.registrado), firmado: Boolean(r.sinba14?.firmado), count: r.sinba14?.registrado ? 1 : 0 },
+      nota_egreso: { registrado: Boolean(r.egreso?.registrado), firmado: Boolean(r.egreso?.firmado), count: r.egreso?.registrado ? 1 : 0 },
+      nota_ingreso: { registrado: (r.nota_ingreso_count || 0) > 0, firmado: true, count: r.nota_ingreso_count || 0 },
+      internamiento: { registrado: (r.internamiento_count || 0) > 0, firmado: true, count: r.internamiento_count || 0 },
+      referencia: { registrado: (r.referencia_count || 0) > 0, firmado: true, count: r.referencia_count || 0 },
+      atencion_parto: { registrado: (r.atencion_parto_count || 0) > 0, firmado: true, count: r.atencion_parto_count || 0 },
     };
 
     res.json({ success: true, data });

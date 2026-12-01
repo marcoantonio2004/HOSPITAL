@@ -1,60 +1,61 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from './context/AuthContext';
 
-// Auth
+// Auth (carga inmediata para LCP óptimo en pantalla de acceso)
 import Login from './pages/auth/Login';
-
-// Core
-import Dashboard from './pages/dashboard/Dashboard';
-import Pacientes from './pages/pacientes/Pacientes';
-import NuevoPaciente from './pages/pacientes/NuevoPaciente';
-import EditarPaciente from './pages/pacientes/EditarPaciente';
-import DetallePaciente from './pages/pacientes/DetallePaciente';
-
-// Clinica (se acceden desde DetallePaciente)
-import HistoriaClinica from './pages/clinica/HistoriaClinica';
-import ConsultaUrgencias from './pages/clinica/ConsultaUrgencias';
-
-// 15 Formatos Oficiales (NOM-004-SSA3 / SINBA)
-import AvisoPrivacidad from './pages/modulos/AvisoPrivacidad';
-import Consentimiento from './pages/modulos/Consentimiento';
-import HojaFrontal from './pages/modulos/HojaFrontal';
-import HCPediatrica from './pages/modulos/HCPediatrica';
-import EvolucionDiaria from './pages/modulos/EvolucionDiaria';
-import NotaEgreso from './pages/modulos/NotaEgreso';
-import IndicacionesMedicas from './pages/modulos/IndicacionesMedicas';
-import HojaHospitalizacionSINBA14 from './pages/modulos/HojaHospitalizacionSINBA14';
-import HojaDiariaUrgenciasSINBA16 from './pages/modulos/HojaDiariaUrgenciasSINBA16';
-import Partograma from './pages/modulos/Partograma';
-import SolicitudLaboratorio from './pages/modulos/SolicitudLaboratorio';
-import SolicitudGabinete from './pages/modulos/SolicitudGabinete';
-import Interconsultas from './pages/modulos/Interconsultas';
-import AtencionParto from './pages/modulos/AtencionParto';
-import NotaIngreso from './pages/modulos/NotaIngreso';
-import Internamiento from './pages/modulos/Internamiento';
-import Referencia from './pages/modulos/Referencia';
-import ConfiguracionLogos from './pages/configuracion/ConfiguracionLogos';
-import AreaClinica from './pages/areas/AreaClinica';
-import PersonalMedico from './pages/personal/PersonalMedico';
-
 import Layout from './components/Layout';
 import RequireRole from './components/RequireRole';
-import NotFound from './pages/NotFound';
+import PageLoader from './components/PageLoader';
+
+// Core (code-splitting por ruta para reducir bundle inicial)
+const Dashboard = lazy(() => import('./pages/dashboard/Dashboard'));
+const Pacientes = lazy(() => import('./pages/pacientes/Pacientes'));
+const NuevoPaciente = lazy(() => import('./pages/pacientes/NuevoPaciente'));
+const EditarPaciente = lazy(() => import('./pages/pacientes/EditarPaciente'));
+const DetallePaciente = lazy(() => import('./pages/pacientes/DetallePaciente'));
+
+// Clinica (se acceden desde DetallePaciente)
+const HistoriaClinica = lazy(() => import('./pages/clinica/HistoriaClinica'));
+const ConsultaUrgencias = lazy(() => import('./pages/clinica/ConsultaUrgencias'));
+
+// 15 Formatos Oficiales (NOM-004-SSA3 / SINBA)
+const AvisoPrivacidad = lazy(() => import('./pages/modulos/AvisoPrivacidad'));
+const Consentimiento = lazy(() => import('./pages/modulos/Consentimiento'));
+const HojaFrontal = lazy(() => import('./pages/modulos/HojaFrontal'));
+const HCPediatrica = lazy(() => import('./pages/modulos/HCPediatrica'));
+const EvolucionDiaria = lazy(() => import('./pages/modulos/EvolucionDiaria'));
+const NotaEgreso = lazy(() => import('./pages/modulos/NotaEgreso'));
+const IndicacionesMedicas = lazy(() => import('./pages/modulos/IndicacionesMedicas'));
+const HojaHospitalizacionSINBA14 = lazy(() => import('./pages/modulos/HojaHospitalizacionSINBA14'));
+const HojaDiariaUrgenciasSINBA16 = lazy(() => import('./pages/modulos/HojaDiariaUrgenciasSINBA16'));
+const Partograma = lazy(() => import('./pages/modulos/Partograma'));
+const SolicitudLaboratorio = lazy(() => import('./pages/modulos/SolicitudLaboratorio'));
+const SolicitudGabinete = lazy(() => import('./pages/modulos/SolicitudGabinete'));
+const Interconsultas = lazy(() => import('./pages/modulos/Interconsultas'));
+const AtencionParto = lazy(() => import('./pages/modulos/AtencionParto'));
+const NotaIngreso = lazy(() => import('./pages/modulos/NotaIngreso'));
+const Internamiento = lazy(() => import('./pages/modulos/Internamiento'));
+const Referencia = lazy(() => import('./pages/modulos/Referencia'));
+const ConfiguracionLogos = lazy(() => import('./pages/configuracion/ConfiguracionLogos'));
+const AreaClinica = lazy(() => import('./pages/areas/AreaClinica'));
+const PersonalMedico = lazy(() => import('./pages/personal/PersonalMedico'));
+const NotFound = lazy(() => import('./pages/NotFound'));
 
 function ProtectedRoute() {
   const { user, loading } = useAuth();
-  if (loading) return <div className="loading"><div className="spinner" /><p>Cargando...</p></div>;
+  if (loading) return <PageLoader fullScreen label="Verificando sesión institucional..." />;
   if (!user) return <Navigate to="/login" replace />;
   return <Layout />;
 }
 
 export default function App() {
-  const { user, loading } = useAuth();
-  if (loading) return <div className="loading" style={{ marginTop: '40vh' }}><div className="spinner" /><p>Cargando sistema...</p></div>;
+  const { user } = useAuth();
 
   return (
-    <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+    <Suspense fallback={<PageLoader label="Cargando módulo clínico..." />}>
+      <Routes>
+        <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
 
       <Route element={<ProtectedRoute />}>
         {/* Dashboard (Acceso a todos los roles, se adapta dinámicamente) */}
@@ -284,6 +285,7 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
       </Route>
       <Route path="*" element={<NotFound />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { avisoPrivacidad, encuentro as encuentroApi, pacientes, getPdfUrl } from '../../services/api';
+import { avisoPrivacidad, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
+import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { ShieldCheck, Save, Printer, ArrowLeft, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -33,27 +34,29 @@ export default function AvisoPrivacidadMod() {
 
   async function load() {
     try {
-      const eRes = await encuentroApi.get(parseInt(id!));
-      if (eRes.success) {
+      const encId = parseInt(id!);
+      const [eRes, aRes] = await Promise.all([
+        encuentroApi.get(encId),
+        avisoPrivacidad.get(encId),
+      ]);
+      if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
-        const pRes = await pacientes.get(eRes.data.id_paciente);
-        if (pRes.success) {
-          setPacienteData(pRes.data);
+        setPacienteData(eRes.data);
+        if (!(aRes.success && aRes.data?.firma_nombre)) {
           setForm(prev => ({
             ...prev,
-            firma_nombre: `${pRes.data.nombre} ${pRes.data.apellido_paterno} ${pRes.data.apellido_materno || ''}`.trim()
+            firma_nombre: formatNombrePaciente(eRes.data) === '--' ? '' : formatNombrePaciente(eRes.data),
           }));
         }
       }
 
-      const aRes = await avisoPrivacidad.get(parseInt(id!));
       if (aRes.success && aRes.data) {
         setForm({
           autoriza_transferencia: aRes.data.autoriza_transferencia,
           unidad_medica: aRes.data.unidad_medica,
           municipio: aRes.data.municipio,
           fecha: aRes.data.fecha ? String(aRes.data.fecha).substring(0, 10) : new Date().toISOString().substring(0, 10),
-          firma_nombre: aRes.data.firma_nombre || '',
+          firma_nombre: aRes.data.firma_nombre || (eRes.success && eRes.data ? formatNombrePaciente(eRes.data) : ''),
           firma_parentesco: aRes.data.firma_parentesco || 'Titular',
           urgencia_vital_pendiente: aRes.data.urgencia_vital_pendiente || false,
           firmado: aRes.data.firmado,
@@ -164,11 +167,11 @@ export default function AvisoPrivacidadMod() {
         </div>
         <div className="card-body">
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
-            <AutoField label="Paciente Titular" value={`${pacienteData?.nombre} ${pacienteData?.apellido_paterno} ${pacienteData?.apellido_materno || ''}`} />
-            <AutoField label="CURP" value={pacienteData?.curp} />
-            <AutoField label="Número de Expediente" value={pacienteData?.expediente_clinico} />
-            <AutoField label="Edad Calculada" value={`${pacienteData?.edad || '--'} años`} />
-            <AutoField label="Sexo" value={pacienteData?.sexo} />
+            <AutoField label="Paciente Titular" value={formatNombrePaciente(pacienteData)} />
+            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+            <AutoField label="Número de Expediente" value={pacienteData?.expediente_clinico || '--'} />
+            <AutoField label="Edad Calculada" value={formatEdadPaciente(pacienteData)} />
+            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             <AutoField label="Municipio de Residencia" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
           </div>
         </div>
