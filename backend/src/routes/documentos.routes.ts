@@ -1603,10 +1603,26 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
       }
       case 'sinba-14': {
         const ctx = await resolveBase(
-          pool.query('SELECT * FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1', [id])
+          pool.query(`
+            SELECT s.*,
+                   COALESCE(NULLIF(TRIM(s.medico_responsable), ''), CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) AS medico_responsable_calc,
+                   COALESCE(NULLIF(TRIM(s.medico_cedula), ''), pm.cedula_profesional) AS medico_cedula_calc
+            FROM doc_hoja_hospitalizacion_sinba14 s
+            LEFT JOIN usuarios u ON s.firmado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE s.id_encuentro = $1
+            LIMIT 1
+          `, [id])
         );
         if (!ctx) return;
-        return await OfficialPdfService.generarSINBA14(res, ctx.docRes.rows[0] || {}, ctx.paciente);
+        const datosS14 = ctx.docRes.rows[0] || {};
+        if (datosS14.medico_responsable_calc && !datosS14.medico_responsable) {
+          datosS14.medico_responsable = datosS14.medico_responsable_calc.trim();
+        }
+        if (datosS14.medico_cedula_calc && !datosS14.medico_cedula) {
+          datosS14.medico_cedula = datosS14.medico_cedula_calc.trim();
+        }
+        return await OfficialPdfService.generarSINBA14(res, datosS14, ctx.paciente);
       }
       case 'sinba-16': {
         const ctx = await resolveBase(
