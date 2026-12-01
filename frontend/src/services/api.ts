@@ -1,3 +1,15 @@
+import {
+  OutboxItem,
+  describirOperacionClinica,
+  emitOfflineEvent,
+  enqueueOutbox,
+  getPersistedGet,
+  isEffectiveOffline,
+  markOfflineCaptureTimestamp,
+  setNetworkReachable,
+  setPersistedGet,
+} from '../utils/offlineStore';
+
 const API_BASE = import.meta.env.VITE_API_URL
   ? `${(import.meta.env.VITE_API_URL as string).replace(/\/+$/, '')}/api`
   : '/api';
@@ -10,6 +22,31 @@ function isCacheableGet(path: string): boolean {
   if (path.startsWith('/auth/')) return false;
   if (path.startsWith('/notificaciones')) return false;
   return true;
+}
+
+function isQueueableMutation(method: string, path: string): boolean {
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return false;
+  if (path.startsWith('/auth/')) return false;
+  if (path.startsWith('/notificaciones')) return false;
+  if (path.startsWith('/configuracion')) return false;
+  if (path.includes('/catalogo/personal-medico')) return false;
+  // El alta de un paciente nuevo requiere secuencia oficial única de expediente en el servidor
+  if (path === '/pacientes' && method === 'POST') return false;
+  if (/^\/pacientes\/\d+\/encuentros$/.test(path) && method === 'POST') return false;
+  return true;
+}
+
+function isNetworkFailure(err: any): boolean {
+  if (!err) return false;
+  if (err.name === 'AbortError') return true;
+  if (err instanceof TypeError) return true;
+  const msg = String(err.message || '').toLowerCase();
+  return (
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('load failed') ||
+    msg.includes('network request failed')
+  );
 }
 
 export function invalidateApiCache(prefix?: string): void {
@@ -32,12 +69,161 @@ export function peekApiCache<T = any>(path: string): T | null {
   return entry.data as T;
 }
 
+async function queueOfflineMutation<T>(
+  method: string,
+  path: string,
+  bodyStr?: string
+): Promise<T> {
+  const label = describirOperacionClinica(method, path);
+  const item = await enqueueOutbox({
+    method,
+    path,
+    body: bodyStr,
+    label,
+  });
+
+  let parsedBody: any = {};
+  if (bodyStr) {
+    try {
+      parsedBody = JSON.parse(bodyStr);
+    } catch {
+      parsedBody = {};
+    }
+  }
+
+  const tempId = -Date.now();
+
+  // Si es guardado de formulario único o lista, actualizar el respaldo GET local para verlo al reabrir offline
+  if (method === 'POST' || method === 'PUT') {
+    const existingGet = await getPersistedGet<any>(path);
+    if (existingGet && existingGet.success) {
+      if (Array.isArray(existingGet.data)) {
+        const mergedItem = {
+          id_nota_evolucion: tempId,
+          id_nota: tempId,
+          id_estudio: tempId,
+          id_interconsulta: tempId,
+          id_consentimiento: tempId,
+          ...parsedBody,
+          _offlineId: item.id,
+          _pendingSync: true,
+          created_at: new Date().toISOString(),
+        };
+        const updatedList = [mergedItem, ...existingGet.data];
+        await setPersistedGet(path, { ...existingGet, data: updatedList });
+        getCache.set(path, {
+          data: { ...existingGet, data: updatedList },
+          expiresAt: Date.now() + GET_CACHE_TTL_MS,
+        });
+      } else {
+        const mergedObj = { ...(existingGet.data || {}), ...parsedBody, _pendingSync: true };
+        await setPersistedGet(path, { ...existingGet, data: mergedObj });
+        getCache.set(path, {
+          data: { ...existingGet, data: mergedObj },
+          expiresAt: Date.now() + GET_CACHE_TTL_MS,
+        });
+      }
+    }
+  }
+
+  markOfflineCaptureTimestamp();
+  emitOfflineEvent('offline:queued', { item });
+
+  return {
+    success: true,
+    offlineQueued: true,
+    message: `Guardado en modo offline (${label}). Se subirá automáticamente al restablecerse el internet.`,
+    data: {
+      id_nota_evolucion: tempId,
+      id_nota: tempId,
+      id_estudio: tempId,
+      id_interconsulta: tempId,
+      id_consentimiento: tempId,
+      ...parsedBody,
+      _offlineId: item.id,
+      _pendingSync: true,
+      created_at: new Date().toISOString(),
+    },
+  } as T;
+}
+
+export async function replayOutboxRequest(item: OutboxItem): Promise<{ ok: boolean; status: number; error?: string }> {
+  const res = await fetch(`${API_BASE}${item.path}`, {
+    method: item.method,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Client-Request-Id': item.id,
+    },
+    credentials: 'include',
+    body: item.body,
+  });
+
+  if (res.ok) {
+    invalidateApiCache();
+    return { ok: true, status: res.status };
+  }
+
+  let message = `Error ${res.status}`;
+  try {
+    const errData = await res.json();
+    message = errData.error || errData.message || message;
+  } catch {
+    // non-json
+  }
+  return { ok: false, status: res.status, error: message };
+}
+
+export async function pingServerHealth(timeoutMs = 3500): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return false;
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${API_BASE}/health?t=${Date.now()}`, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: ctrl.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function request<T = any>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const canCache = method === 'GET' && isCacheableGet(path);
+  const bodyStr = typeof options.body === 'string' ? options.body : undefined;
+
+  // 1. Manejo inmediato cuando estamos en modo offline (automático o manual)
+  if (isEffectiveOffline()) {
+    if (canCache) {
+      const mem = peekApiCache<T>(path);
+      if (mem !== null) return mem;
+      const persisted = await getPersistedGet<T>(path);
+      if (persisted !== null) return persisted;
+      throw new Error('Sin conexión a internet: esta vista aún no está almacenada localmente.');
+    }
+
+    if (isQueueableMutation(method, path)) {
+      invalidateApiCache();
+      return queueOfflineMutation<T>(method, path, bodyStr);
+    }
+
+    if (path === '/pacientes' && method === 'POST') {
+      throw new Error(
+        'El registro de un paciente nuevo requiere conexión para asignar número de expediente oficial. Los pacientes ya registrados sí pueden capturarse en modo offline.'
+      );
+    }
+
+    throw new Error('Esta acción requiere conexión activa a internet.');
+  }
 
   if (canCache) {
     const cached = peekApiCache<T>(path);
@@ -54,39 +240,59 @@ async function request<T = any>(
   }
 
   const exec = (async () => {
-    const res = await fetch(`${API_BASE}${path}`, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
-      credentials: 'include',
-      ...options,
-    });
+    try {
+      const res = await fetch(`${API_BASE}${path}`, {
+        headers: {
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+        credentials: 'include',
+        ...options,
+      });
 
-    if (res.status === 401 && window.location.pathname !== '/login') {
-      invalidateApiCache();
-      window.location.href = '/login';
-      throw new Error('Sesión expirada');
-    }
+      setNetworkReachable(true);
 
-    if (!res.ok) {
-      let message = `Error ${res.status}`;
-      try {
-        const errorData = await res.json();
-        message = errorData.error || errorData.message || message;
-      } catch {
-        // Response was not JSON
+      if (res.status === 401 && window.location.pathname !== '/login') {
+        invalidateApiCache();
+        window.location.href = '/login';
+        throw new Error('Sesión expirada');
       }
-      throw new Error(message);
-    }
 
-    if (res.status === 204) return {} as T;
+      if (!res.ok) {
+        let message = `Error ${res.status}`;
+        try {
+          const errorData = await res.json();
+          message = errorData.error || errorData.message || message;
+        } catch {
+          // Response was not JSON
+        }
+        throw new Error(message);
+      }
 
-    const data = await res.json();
-    if (canCache) {
-      getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+      if (res.status === 204) return {} as T;
+
+      const data = await res.json();
+      if (canCache) {
+        getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+        setPersistedGet(path, data);
+      }
+      return data as T;
+    } catch (err: any) {
+      if (isNetworkFailure(err)) {
+        setNetworkReachable(false);
+        emitOfflineEvent('offline:network-lost');
+
+        if (canCache) {
+          const persisted = await getPersistedGet<T>(path);
+          if (persisted !== null) return persisted;
+        }
+
+        if (isQueueableMutation(method, path)) {
+          return queueOfflineMutation<T>(method, path, bodyStr);
+        }
+      }
+      throw err;
     }
-    return data as T;
   })();
 
   if (canCache) {
@@ -629,6 +835,14 @@ export const indicacionesOrden = {
 
 export function getPdfUrl(encuentroId: number, tipo: string): string {
   return `/api/pacientes/encuentros/${encuentroId}/pdf/${tipo}`;
+}
+
+export function openOfficialPdf(encuentroId: number, tipo: string): void {
+  if (isEffectiveOffline()) {
+    emitOfflineEvent('offline:pdf-blocked', { tipo });
+    return;
+  }
+  window.open(getPdfUrl(encuentroId, tipo), '_blank');
 }
 
 export interface LogoConfigPayload {

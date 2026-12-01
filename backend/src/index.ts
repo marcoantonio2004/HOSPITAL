@@ -78,9 +78,58 @@ app.use(async (req, _res, next) => {
 });
 
 // ============================================================
+// Idempotencia ligera para sincronización desde modo offline
+// Evita duplicados si una petición en cola se reintenta por red inestable
+// ============================================================
+const IDEMPOTENCY_TTL_MS = 10 * 60 * 1000;
+const idempotencyStore = new Map<string, { status: number; body: any; expiresAt: number }>();
+
+app.use('/api', (req, res, next) => {
+  const method = req.method.toUpperCase();
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') return next();
+
+  const key = req.header('X-Client-Request-Id')?.trim();
+  if (!key) return next();
+
+  const now = Date.now();
+  const cached = idempotencyStore.get(key);
+  if (cached && cached.expiresAt > now) {
+    return res.status(cached.status).json(cached.body);
+  }
+
+  // Limpieza oportunista para acotar memoria en serverless
+  if (idempotencyStore.size > 300) {
+    for (const [k, v] of idempotencyStore.entries()) {
+      if (v.expiresAt <= now) idempotencyStore.delete(k);
+    }
+  }
+
+  const originalJson = res.json.bind(res);
+  res.json = ((body: any) => {
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      idempotencyStore.set(key, {
+        status: res.statusCode,
+        body,
+        expiresAt: Date.now() + IDEMPOTENCY_TTL_MS,
+      });
+    }
+    return originalJson(body);
+  }) as any;
+
+  next();
+});
+
+// ============================================================
 // API Routes
 // ============================================================
-app.get('/api/health', (req, res) => res.json({ status: 'ok', uptime: process.uptime() }));
+app.head('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.status(200).end();
+});
+app.get('/api/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ status: 'ok', uptime: process.uptime(), ts: Date.now() });
+});
 app.get('/favicon.ico', (req, res) => {
   const icoPath = path.resolve(__dirname, 'assets/favicon.ico');
   res.sendFile(icoPath);

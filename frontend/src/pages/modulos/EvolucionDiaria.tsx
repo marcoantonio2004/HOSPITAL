@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { evolucion, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { evolucion, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
@@ -47,6 +47,9 @@ export default function EvolucionDiariaMod() {
 
   useEffect(() => {
     loadData();
+    const handleSynced = () => loadData();
+    window.addEventListener('offline:synced', handleSynced);
+    return () => window.removeEventListener('offline:synced', handleSynced);
   }, [id]);
 
   async function loadData() {
@@ -194,7 +197,7 @@ export default function EvolucionDiariaMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'evolucion'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'evolucion')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial

@@ -152,10 +152,16 @@ export default function HCPediatricaMod() {
   }
 
   async function handlePrintPDF() {
+    const { isEffectiveOffline, emitOfflineEvent } = await import('../../utils/offlineStore');
+    if (isEffectiveOffline()) {
+      emitOfflineEvent('offline:pdf-blocked', { tipo: 'hc-pediatrica' });
+      return;
+    }
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/pacientes/encuentros/${id}/pdf/hc-pediatrica`, {
-        headers: { Authorization: `Bearer ${token}` }
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
       });
       if (!response.ok) throw new Error('Error al generar el documento PDF.');
       const blob = await response.blob();

@@ -79,6 +79,18 @@ export default function DetallePaciente() {
     }
   }, [encuentroActivo?.id_encuentro]);
 
+  // Refrescar silenciosamente sin recargar página cuando terminen de subir registros offline
+  useEffect(() => {
+    const handleSynced = () => {
+      loadData();
+      if (encuentroActivo?.id_encuentro) {
+        loadResumenDocs(encuentroActivo.id_encuentro);
+      }
+    };
+    window.addEventListener('offline:synced', handleSynced);
+    return () => window.removeEventListener('offline:synced', handleSynced);
+  }, [id, encuentroActivo?.id_encuentro]);
+
   async function loadResumenDocs(encId: number) {
     setLoadingDocs(true);
     try {

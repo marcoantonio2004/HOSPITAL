@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { NavLink, useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useOffline } from '../context/OfflineContext';
+import { useConfirm } from './ConfirmModal';
 import NotificationsModal from './NotificationsModal';
 import CredencialesModal from './CredencialesModal';
 import CambioPasswordObligatorioModal from './CambioPasswordObligatorioModal';
@@ -26,10 +28,27 @@ import {
   HeartPulse,
   Bell,
   KeyRound,
+  Wifi,
+  WifiOff,
+  RefreshCw,
+  CloudUpload,
 } from 'lucide-react';
 
 export default function Layout() {
   const { user, logout, loggingOut } = useAuth();
+  const {
+    isOffline,
+    manualOffline,
+    isNetworkOnline,
+    syncing,
+    pendingCount,
+    lastQueuedLabel,
+    toggleManualOffline,
+    setManualOffline,
+    syncNow,
+    checkConnectionNow,
+  } = useOffline();
+  const { confirm } = useConfirm();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,6 +62,7 @@ export default function Layout() {
   const isAdmin = userRole === 'admin';
 
   useEffect(() => {
+    if (isOffline) return;
     let isMounted = true;
     async function checkNotificaciones() {
       try {
@@ -62,7 +82,7 @@ export default function Layout() {
       clearInterval(interval);
       window.removeEventListener('focus', handleFocus);
     };
-  }, []);
+  }, [isOffline]);
 
   // Cerrar menú y reiniciar scroll del panel derecho al cambiar de ruta
   useEffect(() => {
@@ -92,6 +112,15 @@ export default function Layout() {
 
   async function handleLogout() {
     if (loggingOut) return;
+    if (pendingCount > 0) {
+      const ok = await confirm({
+        title: 'Tienes capturas pendientes por subir',
+        message: `Hay ${pendingCount} ${pendingCount === 1 ? 'registro pendiente' : 'registros pendientes'} guardado(s) en modo offline. Se conservarán en este equipo para subirse al reconectar, pero recomendamos sincronizar antes de cerrar sesión. ¿Deseas salir de todos modos?`,
+        confirmText: 'Salir de todos modos',
+        variant: 'warning',
+      });
+      if (!ok) return;
+    }
     try {
       await logout(async () => {
         // Pausa suave para permitir visualizar la transición de salida segura
@@ -100,6 +129,17 @@ export default function Layout() {
       navigate('/login', { replace: true });
     } catch (err) {
       console.error('Error al cerrar sesión:', err);
+    }
+  }
+
+  async function handleOfflineButtonClick() {
+    if (syncing) return;
+    if (manualOffline) {
+      await setManualOffline(false);
+    } else if (!isNetworkOnline) {
+      await checkConnectionNow();
+    } else {
+      await toggleManualOffline();
     }
   }
 
@@ -167,6 +207,70 @@ export default function Layout() {
         </div>
 
         <div className="mobile-header-actions">
+          <button
+            type="button"
+            data-testid="mobile-offline-toggle-btn"
+            onClick={handleOfflineButtonClick}
+            aria-label={isOffline ? 'Desactivar modo offline / verificar conexión' : 'Activar modo offline'}
+            title={
+              syncing
+                ? 'Sincronizando registros...'
+                : manualOffline
+                  ? 'Modo offline manual activo (toca para volver en línea)'
+                  : !isNetworkOnline
+                    ? 'Sin conexión a internet (toca para verificar red)'
+                    : 'En línea (toca para activar modo offline)'
+            }
+            style={{
+              position: 'relative',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 32,
+              height: 32,
+              borderRadius: 6,
+              background: isOffline
+                ? 'rgba(245, 158, 11, 0.28)'
+                : syncing
+                  ? 'rgba(16, 185, 129, 0.25)'
+                  : 'rgba(255, 255, 255, 0.12)',
+              color: isOffline ? '#fde68a' : '#6ee7b7',
+              border: isOffline
+                ? '1px solid rgba(251, 191, 36, 0.6)'
+                : '1px solid rgba(255, 255, 255, 0.2)',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            {syncing ? (
+              <RefreshCw size={15} style={{ animation: 'spin 1s linear infinite' }} />
+            ) : isOffline ? (
+              <WifiOff size={15} />
+            ) : (
+              <Wifi size={15} />
+            )}
+            {pendingCount > 0 && (
+              <span
+                style={{
+                  position: 'absolute',
+                  top: -4,
+                  right: -4,
+                  background: '#d97706',
+                  color: '#ffffff',
+                  borderRadius: 10,
+                  fontSize: 9,
+                  fontWeight: 700,
+                  padding: '1px 4px',
+                  minWidth: 14,
+                  textAlign: 'center',
+                  lineHeight: '12px',
+                }}
+              >
+                {pendingCount}
+              </span>
+            )}
+          </button>
+
           <button
             type="button"
             onClick={() => setNotifOpen(true)}
@@ -399,6 +503,96 @@ export default function Layout() {
         </nav>
 
         <div className="sidebar-footer">
+          {/* Control operativo de Modo Offline / En línea */}
+          <button
+            type="button"
+            data-testid="offline-toggle-btn"
+            onClick={handleOfflineButtonClick}
+            disabled={syncing}
+            title={
+              syncing
+                ? 'Sincronizando registros pendientes...'
+                : manualOffline
+                  ? 'Clic para volver a modo en línea y subir tus cambios'
+                  : !isNetworkOnline
+                    ? 'Sin internet detectado. Clic para verificar conexión'
+                    : 'Clic para activar el modo offline manualmente'
+            }
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              width: '100%',
+              padding: '7px 10px',
+              marginBottom: 10,
+              borderRadius: 8,
+              background: isOffline
+                ? 'rgba(245, 158, 11, 0.2)'
+                : syncing
+                  ? 'rgba(16, 185, 129, 0.22)'
+                  : 'rgba(16, 185, 129, 0.12)',
+              color: isOffline ? '#fef3c7' : '#d1fae5',
+              border: isOffline
+                ? '1px solid rgba(251, 191, 36, 0.55)'
+                : '1px solid rgba(110, 231, 183, 0.28)',
+              cursor: syncing ? 'wait' : 'pointer',
+              fontSize: 11.5,
+              fontWeight: 600,
+              transition: 'all 0.18s ease',
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+              {syncing ? (
+                <RefreshCw size={13} color="#6ee7b7" style={{ flexShrink: 0, animation: 'spin 1s linear infinite' }} />
+              ) : isOffline ? (
+                <WifiOff size={13} color="#fbbf24" style={{ flexShrink: 0 }} />
+              ) : (
+                <Wifi size={13} color="#34d399" style={{ flexShrink: 0 }} />
+              )}
+              <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {syncing
+                  ? 'Sincronizando...'
+                  : manualOffline
+                    ? 'Offline manual'
+                    : !isNetworkOnline
+                      ? 'Sin internet'
+                      : 'En línea'}
+              </span>
+            </span>
+
+            {pendingCount > 0 ? (
+              <span
+                data-testid="offline-pending-badge"
+                style={{
+                  background: '#d97706',
+                  color: '#ffffff',
+                  borderRadius: 999,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '1px 7px',
+                  flexShrink: 0,
+                }}
+              >
+                {pendingCount} pend.
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 999,
+                  background: isOffline ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 255, 255, 0.1)',
+                  color: isOffline ? '#fde68a' : '#a7f3d0',
+                  flexShrink: 0,
+                }}
+              >
+                {isOffline ? (manualOffline ? 'Reconectar' : 'Probar red') : 'Offline'}
+              </span>
+            )}
+          </button>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
             <div
               onClick={() => setCredencialesOpen(true)}
@@ -572,6 +766,122 @@ export default function Layout() {
       </aside>
 
       <main ref={mainRef} className="main-content">
+        {(isOffline || syncing || pendingCount > 0) && (
+          <div
+            data-testid="offline-status-banner"
+            role="status"
+            aria-live="polite"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 10,
+              padding: '10px 14px',
+              marginBottom: 14,
+              borderRadius: 10,
+              background: syncing ? '#ecfdf5' : '#fffbeb',
+              border: syncing ? '1px solid #10b981' : '1px solid #f59e0b',
+              borderLeft: syncing ? '4px solid #059669' : '4px solid #d97706',
+              color: syncing ? '#065f46' : '#78350f',
+              boxShadow: '0 2px 8px rgba(15, 23, 42, 0.06)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, flex: '1 1 260px', minWidth: 0 }}>
+              <div style={{ marginTop: 1, flexShrink: 0 }}>
+                {syncing ? (
+                  <CloudUpload size={18} color="#059669" />
+                ) : (
+                  <WifiOff size={18} color="#b45309" />
+                )}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.3 }}>
+                  {syncing
+                    ? `Conexión restablecida — Subiendo ${pendingCount} ${pendingCount === 1 ? 'registro' : 'registros'} en línea...`
+                    : isOffline
+                      ? pendingCount > 0
+                        ? `Modo offline activo — ${pendingCount} ${pendingCount === 1 ? 'captura pendiente' : 'capturas pendientes'} por guardar en línea`
+                        : `Modo offline activo ${manualOffline ? '(activado manualmente)' : '(sin conexión a internet)'}`
+                      : `Tienes ${pendingCount} ${pendingCount === 1 ? 'registro pendiente' : 'registros pendientes'} por sincronizar`}
+                </div>
+                <div style={{ fontSize: 12, opacity: 0.92, marginTop: 2, lineHeight: 1.4 }}>
+                  {syncing
+                    ? 'Tus datos capturados sin conexión se están enviando al servidor en este momento.'
+                    : pendingCount > 0
+                      ? `Los datos capturados${lastQueuedLabel ? ` (último: ${lastQueuedLabel})` : ''} se guardarán en línea automáticamente al restablecerse el internet. Los PDFs oficiales reflejarán estos cambios hasta la reconexión.`
+                      : 'Puedes seguir consultando y capturando sin perder tu trabajo. Los datos se subirán automáticamente al restablecerse el internet; los PDFs oficiales se actualizarán tras la reconexión.'}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+              {manualOffline && !syncing && (
+                <button
+                  type="button"
+                  onClick={() => setManualOffline(false)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 7,
+                    border: 'none',
+                    background: '#0f3f2f',
+                    color: '#ffffff',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Wifi size={13} /> Volver a línea
+                </button>
+              )}
+              {!manualOffline && !isNetworkOnline && !syncing && (
+                <button
+                  type="button"
+                  onClick={() => checkConnectionNow()}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 7,
+                    border: '1px solid #d97706',
+                    background: '#ffffff',
+                    color: '#92400e',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <RefreshCw size={13} /> Verificar red
+                </button>
+              )}
+              {!isOffline && !syncing && pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => syncNow(false)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 12px',
+                    borderRadius: 7,
+                    border: 'none',
+                    background: '#059669',
+                    color: '#ffffff',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <CloudUpload size={13} /> Subir ahora
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         <Suspense fallback={<PageLoader label="Cargando vista clínica..." />}>
           <Outlet />
         </Suspense>

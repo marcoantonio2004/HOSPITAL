@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { interconsultas, getPdfUrl } from '../../services/api';
+import { interconsultas, openOfficialPdf } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { Save, Plus, Trash2, Stethoscope, Edit3, CheckCircle2, Printer } from 'lucide-react';
@@ -166,7 +166,7 @@ export default function InterconsultasMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'interconsulta'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'interconsulta')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial

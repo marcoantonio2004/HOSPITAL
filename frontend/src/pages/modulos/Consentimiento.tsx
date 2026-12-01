@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { consentimientos, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { consentimientos, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
@@ -215,7 +215,7 @@ export default function ConsentimientoMod() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'consentimiento'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'consentimiento')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial
@@ -570,7 +570,7 @@ export default function ConsentimientoMod() {
                           <button
                             className="btn btn-secondary"
                             style={{ fontSize: 11, display: 'inline-flex', alignItems: 'center', gap: 3 }}
-                            onClick={() => window.open(getPdfUrl(parseInt(id!), 'consentimiento'), '_blank')}
+                            onClick={() => openOfficialPdf(parseInt(id!), 'consentimiento')}
                             title="Imprimir PDF"
                           >
                             <Printer size={12} /> PDF

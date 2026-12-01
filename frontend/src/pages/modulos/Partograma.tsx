@@ -1,6 +1,6 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { partograma, getPdfUrl } from '../../services/api';
+import { partograma, openOfficialPdf } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente } from '../../utils/pacienteDisplay';
@@ -493,7 +493,7 @@ export default function PartogramaMod() {
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button 
             type="button"
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'partograma'), '_blank')} 
+            onClick={() => openOfficialPdf(parseInt(id!), 'partograma')} 
             className="btn btn-secondary"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6, borderColor: '#db2777', color: '#db2777', fontWeight: 700, padding: '9px 14px' }}
             title="Generar e imprimir el formato oficial en PDF de 2 páginas"

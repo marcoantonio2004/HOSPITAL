@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { hojaFrontal, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { hojaFrontal, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
@@ -194,7 +194,7 @@ export default function HojaFrontalMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'hoja-frontal'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'hoja-frontal')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial

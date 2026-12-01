@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Printer, Download, ExternalLink, X, FileText, Loader2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Printer, Download, ExternalLink, X, FileText, Loader2, AlertCircle, RefreshCw, WifiOff } from 'lucide-react';
+import { useOffline } from '../context/OfflineContext';
+import { listOutbox } from '../utils/offlineStore';
 
 interface PdfModalProps {
   isOpen: boolean;
@@ -19,9 +21,13 @@ export default function PdfModal({
   expediente,
 }: PdfModalProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const { isOffline, manualOffline, pendingCount, syncNow, checkConnectionNow, setManualOffline } = useOffline();
+  const pendingCountRef = useRef(pendingCount);
+  pendingCountRef.current = pendingCount;
   const [loading, setLoading] = useState(true);
   const [blobUrl, setBlobUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offlineBlocked, setOfflineBlocked] = useState(false);
 
   // Escuchar tecla Escape
   useEffect(() => {
@@ -41,27 +47,46 @@ export default function PdfModal({
   const cargarPdf = useCallback(() => {
     if (!isOpen || !pdfUrl) return;
 
+    if (isOffline) {
+      setLoading(false);
+      setOfflineBlocked(true);
+      const pending = pendingCountRef.current;
+      setError(
+        pending > 0
+          ? `Modo offline activo (${pending} cambio(s) pendiente(s) por subir). Los datos capturados sin internet se guardarán en línea automáticamente al restablecer la conexión y entonces podrás generar este PDF oficial actualizado.`
+          : 'Modo offline activo. La generación de documentos PDF oficiales requiere conexión al servidor y estará disponible automáticamente al restablecer el internet.'
+      );
+      return;
+    }
+
+    setOfflineBlocked(false);
     setLoading(true);
     setError(null);
 
     let isMounted = true;
     let localBlobUrl: string | null = null;
 
-    fetch(pdfUrl, { credentials: 'include' })
-      .then(async (res) => {
-        if (!res.ok) {
-          const txt = await res.text().catch(() => '');
-          let msg = txt || res.statusText || 'No se pudo generar el PDF';
-          try {
-            const parsed = JSON.parse(txt);
-            if (parsed?.error) msg = parsed.error;
-          } catch {
-            // texto plano
-          }
-          throw new Error(`Error ${res.status}: ${msg}`);
+    (async () => {
+      // Si hay cambios pendientes y ya regresó el internet, subir primero para que el PDF incluya todo
+      const pending = await listOutbox();
+      if (pending.length > 0) {
+        await syncNow(true);
+      }
+
+      const res = await fetch(pdfUrl, { credentials: 'include' });
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        let msg = txt || res.statusText || 'No se pudo generar el PDF';
+        try {
+          const parsed = JSON.parse(txt);
+          if (parsed?.error) msg = parsed.error;
+        } catch {
+          // texto plano
         }
-        return res.blob();
-      })
+        throw new Error(`Error ${res.status}: ${msg}`);
+      }
+      return res.blob();
+    })()
       .then((blob) => {
         if (!isMounted) return;
         localBlobUrl = URL.createObjectURL(blob);
@@ -81,7 +106,7 @@ export default function PdfModal({
         URL.revokeObjectURL(localBlobUrl);
       }
     };
-  }, [isOpen, pdfUrl]);
+  }, [isOpen, pdfUrl, isOffline, syncNow]);
 
   useEffect(() => {
     if (isOpen) {
@@ -318,7 +343,7 @@ export default function PdfModal({
                 left: 0,
                 right: 0,
                 bottom: 0,
-                background: '#ffffff',
+                background: offlineBlocked ? '#fffbeb' : '#ffffff',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -331,41 +356,70 @@ export default function PdfModal({
             >
               <div
                 style={{
-                  width: 54,
-                  height: 54,
+                  width: 58,
+                  height: 58,
                   borderRadius: '50%',
-                  background: '#fee2e2',
+                  background: offlineBlocked ? '#fef3c7' : '#fee2e2',
+                  border: offlineBlocked ? '2px solid #f59e0b' : 'none',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#dc2626',
+                  color: offlineBlocked ? '#b45309' : '#dc2626',
                 }}
               >
-                <AlertCircle size={28} />
+                {offlineBlocked ? <WifiOff size={28} /> : <AlertCircle size={28} />}
               </div>
-              <h4 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: '#991b1b' }}>
-                No se pudo cargar el documento oficial
+              <h4 style={{ margin: 0, fontSize: 16.5, fontWeight: 700, color: offlineBlocked ? '#92400e' : '#991b1b' }}>
+                {offlineBlocked
+                  ? 'PDF oficial disponible al restablecer el internet'
+                  : 'No se pudo cargar el documento oficial'}
               </h4>
-              <p style={{ margin: 0, fontSize: 13, color: '#475569', maxWidth: 460 }}>
+              <p style={{ margin: 0, fontSize: 13.5, color: offlineBlocked ? '#78350f' : '#475569', maxWidth: 480, lineHeight: 1.55 }}>
                 {error}
               </p>
-              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={cargarPdf}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    background: '#0f3f2f',
-                    borderColor: '#0f3f2f',
-                  }}
-                >
-                  <RefreshCw size={15} /> Reintentar
-                </button>
+              <div style={{ display: 'flex', gap: 10, marginTop: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+                {offlineBlocked && manualOffline ? (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => setManualOffline(false)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 16px',
+                      fontSize: 13,
+                      background: '#0f3f2f',
+                      borderColor: '#0f3f2f',
+                    }}
+                  >
+                    <RefreshCw size={15} /> Volver a modo en línea
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={async () => {
+                      if (offlineBlocked) {
+                        const online = await checkConnectionNow();
+                        if (online) cargarPdf();
+                      } else {
+                        cargarPdf();
+                      }
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '8px 16px',
+                      fontSize: 13,
+                      background: '#0f3f2f',
+                      borderColor: '#0f3f2f',
+                    }}
+                  >
+                    <RefreshCw size={15} /> {offlineBlocked ? 'Verificar conexión' : 'Reintentar'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="btn btn-secondary"

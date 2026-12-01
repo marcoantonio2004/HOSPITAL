@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { gabineteOficial, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { gabineteOficial, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
@@ -141,7 +141,7 @@ export default function SolicitudGabineteMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'gabinete'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'gabinete')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial

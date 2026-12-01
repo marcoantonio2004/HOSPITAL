@@ -164,6 +164,11 @@ export default function HistoriaClinica() {
   }
 
   async function handlePrintPDF() {
+    const { isEffectiveOffline, emitOfflineEvent } = await import('../../utils/offlineStore');
+    if (isEffectiveOffline()) {
+      emitOfflineEvent('offline:pdf-blocked', { tipo: 'historia-clinica' });
+      return;
+    }
     try {
       const token = localStorage.getItem('token');
       const response = await fetch(`/api/pacientes/encuentros/${id}/pdf/historia-clinica`, {

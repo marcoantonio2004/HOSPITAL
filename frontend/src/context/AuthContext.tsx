@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { auth } from '../services/api';
+import {
+  clearOfflineStorage,
+  getCachedUser,
+  listOutbox,
+  saveCachedUser,
+} from '../utils/offlineStore';
 
 interface User {
   id_usuario: number;
@@ -38,17 +44,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const res = await auth.me();
       if (res.success && res.data) {
-        setUser({
+        const nextUser: User = {
           id_usuario: res.data.id_usuario,
           username: res.data.username,
           nombre: res.data.medico_nombre || res.data.username,
           rol: res.data.rol_nombre,
           id_medico: res.data.id_medico,
           debe_cambiar_password: Boolean(res.data.debe_cambiar_password),
-        });
+        };
+        setUser(nextUser);
+        saveCachedUser(nextUser);
       }
-    } catch {
-      // No autenticado
+    } catch (err: any) {
+      // Si no hay conexión, conservar la sesión cacheada en IndexedDB sin expulsar al usuario
+      const msg = String(err?.message || '').toLowerCase();
+      const isAuthRejected = msg.includes('401') || msg.includes('expirada') || msg.includes('autorizado');
+      if (!isAuthRejected) {
+        const cached = await getCachedUser();
+        if (cached) {
+          setUser(cached);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -57,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function login(username: string, password: string, onValidCredentials?: () => Promise<void>) {
     const res = await auth.login(username, password);
     if (res.success) {
+      saveCachedUser(res.data.user);
       if (onValidCredentials) {
         await onValidCredentials();
       }
@@ -82,7 +99,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (onBeforeLogout) {
         await onBeforeLogout();
       }
-      await auth.logout();
+      try {
+        await auth.logout();
+      } catch {
+        // Permitir cerrar sesión local incluso sin internet
+      }
+      const pending = await listOutbox();
+      // Por privacidad LGPDPPSO, limpia caché de pacientes; conserva cola solo si hubiera cambios pendientes por subir
+      await clearOfflineStorage(pending.length > 0);
       if ('startViewTransition' in document) {
         (document as any).startViewTransition(() => {
           setUser(null);

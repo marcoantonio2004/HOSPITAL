@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { avisoPrivacidad, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { avisoPrivacidad, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
@@ -124,7 +124,7 @@ export default function AvisoPrivacidadMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'aviso-privacidad'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'aviso-privacidad')}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <Printer size={14} /> Imprimir / PDF Oficial

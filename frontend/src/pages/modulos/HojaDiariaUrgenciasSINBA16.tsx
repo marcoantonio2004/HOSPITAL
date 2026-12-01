@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { sinba16, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { sinba16, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
@@ -345,7 +345,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           <button
             type="button"
             className="btn btn-secondary"
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'sinba-16'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'sinba-16')}
             style={{
               display: 'inline-flex',
               alignItems: 'center',

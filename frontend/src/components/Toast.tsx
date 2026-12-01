@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useCallback, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, useCallback, ReactNode } from 'react';
 import { CheckCircle, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
+import { getLastOfflineCaptureTimestamp } from '../utils/offlineStore';
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -10,7 +11,7 @@ interface ToastMessage {
 }
 
 interface ToastContextType {
-  showToast: (message: string, type?: ToastType) => void;
+  showToast: (message: string, type?: ToastType, durationMs?: number) => void;
 }
 
 const ToastContext = createContext<ToastContextType | undefined>(undefined);
@@ -18,18 +19,22 @@ const ToastContext = createContext<ToastContextType | undefined>(undefined);
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const showToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = Math.random().toString(36).substring(2, 9);
-    setToasts((prev) => [...prev, { id, message, type }]);
-    
-    setTimeout(() => {
-      removeToast(id);
-    }, 4000);
-  }, []);
-
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const showToast = useCallback((message: string, type: ToastType = 'info', durationMs = 4000) => {
+    // Evitar mostrar un toast verde contradictorio justo después de encolar una captura en modo offline
+    if (type === 'success' && Date.now() - getLastOfflineCaptureTimestamp() < 400) {
+      return;
+    }
+    const id = Math.random().toString(36).substring(2, 9);
+    setToasts((prev) => [...prev, { id, message, type }]);
+
+    setTimeout(() => {
+      removeToast(id);
+    }, durationMs);
+  }, [removeToast]);
 
   return (
     <ToastContext.Provider value={{ showToast }}>

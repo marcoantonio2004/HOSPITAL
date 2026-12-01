@@ -1,6 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { notaEgreso, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
+import { notaEgreso, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
@@ -194,7 +194,7 @@ export default function NotaEgresoMod() {
           <button 
             type="button" 
             className="btn btn-secondary" 
-            onClick={() => window.open(getPdfUrl(parseInt(id!), 'nota-egreso'), '_blank')}
+            onClick={() => openOfficialPdf(parseInt(id!), 'nota-egreso')}
             disabled={estaBloqueado}
             style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
