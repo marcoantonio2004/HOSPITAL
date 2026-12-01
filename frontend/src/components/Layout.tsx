@@ -6,6 +6,7 @@ import { useConfirm } from './ConfirmModal';
 import NotificationsModal from './NotificationsModal';
 import CredencialesModal from './CredencialesModal';
 import CambioPasswordObligatorioModal from './CambioPasswordObligatorioModal';
+import NavigationAssistant from './NavigationAssistant';
 import SmoothImage from './SmoothImage';
 import PageLoader from './PageLoader';
 import { notificacionesApi, pacientes as pacientesApi } from '../services/api';
@@ -32,6 +33,7 @@ import {
   WifiOff,
   RefreshCw,
   CloudUpload,
+  HelpCircle,
 } from 'lucide-react';
 
 export default function Layout() {
@@ -275,6 +277,28 @@ export default function Layout() {
 
           <button
             type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('assistant:toggle'))}
+            aria-label="Asistente de navegación"
+            title="Asistente de navegación"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 32,
+              height: 32,
+              borderRadius: 6,
+              background: 'rgba(110, 231, 183, 0.16)',
+              color: '#d1fae5',
+              border: '1px solid rgba(110, 231, 183, 0.35)',
+              cursor: 'pointer',
+              padding: 0,
+            }}
+          >
+            <HelpCircle size={16} />
+          </button>
+
+          <button
+            type="button"
             onClick={() => setNotifOpen(true)}
             aria-label="Notificaciones"
             title="Notificaciones"
@@ -423,7 +447,7 @@ export default function Layout() {
           <p>H.G. San Felipe del Progreso</p>
         </div>
 
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" data-tour="sidebar-nav" aria-label="Menú hospitalario">
           {/* 1. SECCIÓN PRINCIPAL */}
           <div className="nav-section">Principal</div>
           <NavLink to="/" end onClick={closeMenu}>
@@ -903,6 +927,8 @@ export default function Layout() {
       />
 
       <CambioPasswordObligatorioModal />
+
+      <NavigationAssistant />
     </div>
   );
 }
