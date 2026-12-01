@@ -9,12 +9,25 @@ if (!process.env.VERCEL) {
 
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 const useSSL = isProduction || process.env.DB_SSL === 'true' || Boolean(process.env.DATABASE_URL);
-const maxConnections = process.env.VERCEL ? 2 : 20;
+const maxConnections = process.env.VERCEL ? 3 : 20;
 const idleTimeoutMs = process.env.VERCEL ? 5000 : 30000;
 
-const poolConfig: PoolConfig = process.env.DATABASE_URL
+function normalizeDatabaseUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl) return rawUrl;
+  // En Vercel Serverless + Supabase Supavisor, Session Mode (:5432) limita a 15 clientes totales
+  // y los contenedores congelados provocan EMAXCONNSESSION. Transaction Mode (:6543) usa el mismo
+  // host/credenciales y soporta cientos de clientes concurrentes en serverless.
+  if (process.env.VERCEL && /pooler\.supabase\.com:5432(\/|\?|$)/i.test(rawUrl)) {
+    return rawUrl.replace(/pooler\.supabase\.com:5432/i, 'pooler.supabase.com:6543');
+  }
+  return rawUrl;
+}
+
+const resolvedDatabaseUrl = normalizeDatabaseUrl(process.env.DATABASE_URL);
+
+const poolConfig: PoolConfig = resolvedDatabaseUrl
   ? {
-      connectionString: process.env.DATABASE_URL,
+      connectionString: resolvedDatabaseUrl,
       ssl: { rejectUnauthorized: false },
       max: maxConnections,
       idleTimeoutMillis: idleTimeoutMs,
