@@ -285,6 +285,11 @@ export default function HistoriaClinica() {
           <span className="banner-label">Área de ingreso</span>
           <span className="banner-value">{formatAreaNombre(encData.servicio_actual || encData.area_ingreso)}</span>
         </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">Cama</span>
+          <span className="banner-value">{encData.cama_asignada ? `Ocupa: ${encData.cama_asignada}` : 'Sin cama'}</span>
+        </div>
       </div>
 
       {isEdit && (

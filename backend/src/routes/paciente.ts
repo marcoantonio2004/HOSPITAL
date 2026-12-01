@@ -368,13 +368,15 @@ router.get('/camas', async (req: AuthRequest, res: Response) => {
 
     const bedsQuery = `
       SELECT c.id_cama, c.numero, c.area, c.es_censable, c.estado, c.tipo, c.descripcion,
-             e.id_encuentro, e.servicio_actual, e.fecha_hora_ingreso,
-             p.id_paciente, p.nombre, p.apellido_paterno, p.apellido_materno, p.expediente_clinico
+             c.id_encuentro_actual,
+             e.id_encuentro, e.area_ingreso, e.servicio_actual, e.fecha_hora_ingreso,
+             p.id_paciente, p.nombre, p.apellido_paterno, p.apellido_materno, p.expediente_clinico,
+             p.sexo, p.fecha_nacimiento
       FROM cama c
       LEFT JOIN encuentro e ON c.id_encuentro_actual = e.id_encuentro
       LEFT JOIN paciente p ON e.id_paciente = p.id_paciente
       ${whereSql}
-      ORDER BY c.es_censable DESC, c.numero ASC
+      ORDER BY ${area === 'todas' ? 'c.area ASC, ' : ''}c.es_censable DESC, c.numero ASC
     `;
 
     const statsQuery = `
@@ -422,70 +424,233 @@ router.get('/camas', async (req: AuthRequest, res: Response) => {
   }
 });
 
-router.post('/camas/:id/asignar', async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-  const { id_encuentro } = req.body;
+const AREA_NOMBRE_MAP: Record<string, string> = {
+  hospitalizacion: 'Hospitalización General',
+  urgencias: 'Urgencias Médicas',
+  tococirugia: 'Tococirugía y Obstetricia',
+  pediatria: 'Pediatría',
+  admision: 'Admisión Continua',
+  consulta_externa: 'Consulta Externa',
+};
 
-  if (!id_encuentro) {
-    return res.status(400).json({ success: false, error: 'Debe especificar el id del encuentro activo' });
-  }
+router.post(
+  '/camas/:id/asignar',
+  authorize('admin', 'medico', 'enfermeria', 'admision', 'obstetricia', 'pediatria'),
+  async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const { id_encuentro, actualizar_area } = req.body || {};
 
-  try {
-    const camaRes = await pool.query('SELECT * FROM cama WHERE id_cama = $1', [id]);
-    if (camaRes.rows.length === 0) {
-      return res.status(404).json({ success: false, error: 'Cama no encontrada' });
+    const encId = parseInt(String(id_encuentro || ''), 10);
+    if (!Number.isFinite(encId)) {
+      return res.status(400).json({ success: false, error: 'Debe especificar el id del encuentro activo' });
     }
-    const cama = camaRes.rows[0];
 
-    await pool.query(
-      'UPDATE encuentro SET cama_asignada = $1 WHERE id_encuentro = $2',
-      [cama.numero, id_encuentro]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
 
-    await pool.query(
-      "UPDATE cama SET estado = 'ocupada', id_encuentro_actual = $1, updated_at = NOW() WHERE id_cama = $2",
-      [id_encuentro, id]
-    );
+      const camaRes = await client.query('SELECT * FROM cama WHERE id_cama = $1 FOR UPDATE', [id]);
+      if (camaRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, error: 'Cama no encontrada' });
+      }
+      const cama = camaRes.rows[0];
 
-    await logAudit(req, 'ASSIGN_BED', 'cama', parseInt(id, 10), null, { id_encuentro, cama: cama.numero });
+      // Verificar si la cama está realmente ocupada por OTRO encuentro activo
+      if (cama.id_encuentro_actual && Number(cama.id_encuentro_actual) !== encId) {
+        const ocupRes = await client.query(
+          `SELECT e.id_encuentro, p.nombre, p.apellido_paterno
+           FROM encuentro e
+           JOIN paciente p ON e.id_paciente = p.id_paciente
+           WHERE e.id_encuentro = $1 AND e.estatus = 'activo'`,
+          [cama.id_encuentro_actual]
+        );
+        if (ocupRes.rows.length > 0) {
+          const oc = ocupRes.rows[0];
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            success: false,
+            error: `La cama ${cama.numero} ya está ocupada por ${oc.nombre} ${oc.apellido_paterno}. Libérela primero o elija otra cama disponible.`,
+          });
+        }
+      }
 
-    res.json({ success: true, message: `Cama ${cama.numero} asignada exitosamente.` });
-  } catch (err: any) {
-    console.error('Error al asignar cama:', err);
-    res.status(500).json({ success: false, error: 'Error al asignar cama' });
-  }
-});
-
-router.post('/camas/:id/liberar', async (req: AuthRequest, res: Response) => {
-  const { id } = req.params;
-
-  try {
-    const camaRes = await pool.query('SELECT * FROM cama WHERE id_cama = $1', [id]);
-    if (camaRes.rows.length === 0) {
-      return res.status(404).json({ success: false, error: 'Cama no encontrada' });
-    }
-    const cama = camaRes.rows[0];
-
-    if (cama.id_encuentro_actual) {
-      await pool.query(
-        'UPDATE encuentro SET cama_asignada = NULL WHERE id_encuentro = $1',
-        [cama.id_encuentro_actual]
+      // Verificar encuentro y datos del paciente
+      const encRes = await client.query(
+        `SELECT e.*, p.nombre, p.apellido_paterno, p.apellido_materno, p.sexo, p.fecha_nacimiento
+         FROM encuentro e
+         JOIN paciente p ON e.id_paciente = p.id_paciente
+         WHERE e.id_encuentro = $1
+         FOR UPDATE OF e`,
+        [encId]
       );
+      if (encRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, error: 'Episodio de atención no encontrado' });
+      }
+      const enc = encRes.rows[0];
+      if (enc.estatus !== 'activo') {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          error: 'Solo se puede asignar una cama a pacientes con episodio de atención activo.',
+        });
+      }
+
+      // Validaciones clínicas de seguridad por sexo y edad
+      const sexoLower = (enc.sexo || '').toLowerCase().trim();
+      const esMujer = sexoLower.startsWith('f') || sexoLower.includes('fem') || sexoLower.startsWith('muj');
+      let edad = 18;
+      if (enc.fecha_nacimiento) {
+        const hoy = new Date();
+        const nac = new Date(enc.fecha_nacimiento);
+        if (!isNaN(nac.getTime())) {
+          edad = hoy.getFullYear() - nac.getFullYear();
+          const m = hoy.getMonth() - nac.getMonth();
+          if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) edad--;
+        }
+      }
+
+      if (cama.area === 'tococirugia' && !esMujer) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          error: 'Restricción clínica: las camas de Tococirugía son exclusivas para pacientes de sexo femenino.',
+        });
+      }
+      if (cama.area === 'pediatria' && edad >= 18) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          error: `Restricción etaria: las camas y cunas de Pediatría son exclusivas para pacientes menores de 18 años (paciente actual: ${edad} años).`,
+        });
+      }
+      if (cama.area === 'hospitalizacion' && cama.es_censable && edad < 18) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          success: false,
+          error: `Restricción etaria: paciente pediátrico (${edad} años). Asigne una cama o cuna del área de Pediatría.`,
+        });
+      }
+
+      // Liberar cualquier cama previa ocupada por este mismo encuentro
+      await client.query(
+        `UPDATE cama
+         SET estado = 'disponible', id_encuentro_actual = NULL, updated_at = NOW()
+         WHERE id_encuentro_actual = $1 AND id_cama <> $2`,
+        [encId, id]
+      );
+
+      // Actualizar encuentro (si estaba en admisión o se pidió mover de área, sincronizar área)
+      const moverArea = Boolean(actualizar_area) || enc.area_ingreso === 'admision';
+      const updatedEncRes = moverArea
+        ? await client.query(
+            `UPDATE encuentro
+             SET cama_asignada = $1,
+                 area_ingreso = $2,
+                 servicio_actual = $3,
+                 updated_at = NOW()
+             WHERE id_encuentro = $4
+             RETURNING *`,
+            [cama.numero, cama.area, AREA_NOMBRE_MAP[cama.area] || cama.area, encId]
+          )
+        : await client.query(
+            `UPDATE encuentro
+             SET cama_asignada = $1, updated_at = NOW()
+             WHERE id_encuentro = $2
+             RETURNING *`,
+            [cama.numero, encId]
+          );
+
+      await client.query(
+        "UPDATE cama SET estado = 'ocupada', id_encuentro_actual = $1, updated_at = NOW() WHERE id_cama = $2",
+        [encId, id]
+      );
+
+      await client.query('COMMIT');
+
+      await logAudit(req, 'ASSIGN_BED', 'cama', parseInt(id, 10), null, {
+        id_encuentro: encId,
+        cama: cama.numero,
+        area: cama.area,
+        cama_previa: enc.cama_asignada || null,
+      });
+
+      res.json({
+        success: true,
+        message: `Cama ${cama.numero} asignada exitosamente a ${enc.nombre} ${enc.apellido_paterno}.`,
+        data: {
+          id_cama: cama.id_cama,
+          numero: cama.numero,
+          area: cama.area,
+          id_encuentro: encId,
+          encuentro: updatedEncRes.rows[0],
+        },
+      });
+    } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error('Error al asignar cama:', err);
+      res.status(500).json({ success: false, error: 'Error al asignar cama' });
+    } finally {
+      client.release();
     }
-
-    await pool.query(
-      "UPDATE cama SET estado = 'disponible', id_encuentro_actual = NULL, updated_at = NOW() WHERE id_cama = $1",
-      [id]
-    );
-
-    await logAudit(req, 'RELEASE_BED', 'cama', parseInt(id, 10), null, { cama: cama.numero });
-
-    res.json({ success: true, message: `Cama ${cama.numero} liberada exitosamente.` });
-  } catch (err: any) {
-    console.error('Error al liberar cama:', err);
-    res.status(500).json({ success: false, error: 'Error al liberar cama' });
   }
-});
+);
+
+router.post(
+  '/camas/:id/liberar',
+  authorize('admin', 'medico', 'enfermeria', 'admision', 'obstetricia', 'pediatria'),
+  async (req: AuthRequest, res: Response) => {
+    const { id } = req.params;
+    const client = await pool.connect();
+
+    try {
+      await client.query('BEGIN');
+
+      const camaRes = await client.query('SELECT * FROM cama WHERE id_cama = $1 FOR UPDATE', [id]);
+      if (camaRes.rows.length === 0) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, error: 'Cama no encontrada' });
+      }
+      const cama = camaRes.rows[0];
+
+      // Limpiar cama en el encuentro vinculado y en cualquier encuentro activo que aún apunte a ese número de cama
+      if (cama.id_encuentro_actual) {
+        await client.query(
+          'UPDATE encuentro SET cama_asignada = NULL, updated_at = NOW() WHERE id_encuentro = $1',
+          [cama.id_encuentro_actual]
+        );
+      }
+      await client.query(
+        `UPDATE encuentro
+         SET cama_asignada = NULL, updated_at = NOW()
+         WHERE estatus = 'activo'
+           AND (cama_asignada = $1 OR cama_asignada = REPLACE($1, 'Cama ', ''))`,
+        [cama.numero]
+      );
+
+      await client.query(
+        "UPDATE cama SET estado = 'disponible', id_encuentro_actual = NULL, updated_at = NOW() WHERE id_cama = $1",
+        [id]
+      );
+
+      await client.query('COMMIT');
+
+      await logAudit(req, 'RELEASE_BED', 'cama', parseInt(id, 10), null, {
+        cama: cama.numero,
+        id_encuentro_previo: cama.id_encuentro_actual || null,
+      });
+
+      res.json({ success: true, message: `Cama ${cama.numero} liberada exitosamente.` });
+    } catch (err: any) {
+      await client.query('ROLLBACK').catch(() => {});
+      console.error('Error al liberar cama:', err);
+      res.status(500).json({ success: false, error: 'Error al liberar cama' });
+    } finally {
+      client.release();
+    }
+  }
+);
 
 // GET /api/pacientes/:id
 router.get('/:id', async (req: AuthRequest, res: Response) => {

@@ -185,13 +185,13 @@ export const pacientes = {
     const qs = q.toString();
     return request(`/pacientes/camas${qs ? `?${qs}` : ''}`);
   },
-  asignarCama: (idCama: number, idEncuentro: number) =>
-    request(`/pacientes/camas/${idCama}/asignar`, {
+  asignarCama: (idCama: number, idEncuentro: number, options?: { actualizar_area?: boolean }) =>
+    request<{ success: boolean; message?: string; data?: any; error?: string }>(`/pacientes/camas/${idCama}/asignar`, {
       method: 'POST',
-      body: JSON.stringify({ id_encuentro: idEncuentro }),
+      body: JSON.stringify({ id_encuentro: idEncuentro, ...(options || {}) }),
     }),
   liberarCama: (idCama: number) =>
-    request(`/pacientes/camas/${idCama}/liberar`, {
+    request<{ success: boolean; message?: string; error?: string }>(`/pacientes/camas/${idCama}/liberar`, {
       method: 'POST',
     }),
   crearPersonalMedico: (data: any) =>

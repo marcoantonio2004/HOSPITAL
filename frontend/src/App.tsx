@@ -39,6 +39,7 @@ const Internamiento = lazy(() => import('./pages/modulos/Internamiento'));
 const Referencia = lazy(() => import('./pages/modulos/Referencia'));
 const ConfiguracionLogos = lazy(() => import('./pages/configuracion/ConfiguracionLogos'));
 const AreaClinica = lazy(() => import('./pages/areas/AreaClinica'));
+const GestionCamas = lazy(() => import('./pages/camas/GestionCamas'));
 const PersonalMedico = lazy(() => import('./pages/personal/PersonalMedico'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -266,6 +267,9 @@ export default function App() {
             </RequireRole>
           }
         />
+
+        {/* GESTIÓN Y ASIGNACIÓN DE CAMAS */}
+        <Route path="/camas" element={<GestionCamas />} />
 
         {/* ÁREAS MÉDICAS Y CENSO HOSPITALARIO */}
         <Route path="/areas" element={<Navigate to="/areas/todas" replace />} />

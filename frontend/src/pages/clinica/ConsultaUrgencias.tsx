@@ -351,6 +351,11 @@ export default function ConsultaUrgencias() {
           <span className="banner-label">Encuentro</span>
           <span className="banner-value">#{encData.id_encuentro} — {formatAreaNombre(encData.servicio_actual || encData.area_ingreso)}</span>
         </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">Cama</span>
+          <span className="banner-value">{encData.cama_asignada ? `Ocupa: ${encData.cama_asignada}` : 'Sin cama'}</span>
+        </div>
       </div>
 
       <div className="tabs">

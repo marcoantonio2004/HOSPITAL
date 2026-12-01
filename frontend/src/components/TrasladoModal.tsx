@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowRightLeft, X, AlertTriangle, Check, Building2, Bed, ShieldAlert, UserCheck } from 'lucide-react';
-import { encuentro } from '../services/api';
+import { encuentro, pacientes } from '../services/api';
 import { useToast } from './Toast';
 
 interface TrasladoModalProps {
@@ -34,6 +34,8 @@ export default function TrasladoModal({
   const [areas, setAreas] = useState<any[]>([]);
   const [selectedAreaId, setSelectedAreaId] = useState('');
   const [camaDestino, setCamaDestino] = useState('');
+  const [camasDisponibles, setCamasDisponibles] = useState<any[]>([]);
+  const [cargandoCamas, setCargandoCamas] = useState(false);
   const [motivo, setMotivo] = useState('');
   const [medicoAutoriza, setMedicoAutoriza] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -44,11 +46,46 @@ export default function TrasladoModal({
       loadAreas();
       setSelectedAreaId('');
       setCamaDestino('');
+      setCamasDisponibles([]);
       setMotivo('');
       setMedicoAutoriza('');
       setErrorMsg('');
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    if (!selectedAreaId) {
+      setCamasDisponibles([]);
+      setCamaDestino('');
+      return;
+    }
+    const areaObj = areas.find((a) => a.id === selectedAreaId);
+    const areaBase = (areaObj?.area_base || '').toLowerCase();
+    if (!['hospitalizacion', 'urgencias', 'tococirugia', 'pediatria'].includes(areaBase)) {
+      setCamasDisponibles([]);
+      setCamaDestino('');
+      return;
+    }
+    let alive = true;
+    setCargandoCamas(true);
+    setCamaDestino('');
+    pacientes
+      .getCamas({ area: areaBase, estado: 'disponible' })
+      .then((res: any) => {
+        if (alive && res?.success && res.data) {
+          setCamasDisponibles(res.data.camas || []);
+        }
+      })
+      .catch(() => {
+        if (alive) setCamasDisponibles([]);
+      })
+      .finally(() => {
+        if (alive) setCargandoCamas(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [selectedAreaId, areas]);
 
   async function loadAreas() {
     try {
@@ -364,21 +401,50 @@ export default function TrasladoModal({
           <div className="grid-cols-2" style={{ gap: 14, marginBottom: 14 }}>
             <div>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
-                Nueva cama / camilla (opcional)
+                Nueva cama / camilla disponible (opcional)
               </label>
-              <input
-                type="text"
-                value={camaDestino}
-                onChange={(e) => setCamaDestino(e.target.value)}
-                placeholder="Ej. Cama 204 / Cuna 3"
-                style={{
-                  width: '100%',
-                  padding: '8px 12px',
-                  borderRadius: 6,
-                  border: '1px solid #cbd5e1',
-                  fontSize: 13,
-                }}
-              />
+              {camasDisponibles.length > 0 ? (
+                <select
+                  value={camaDestino}
+                  onChange={(e) => setCamaDestino(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    fontSize: 13,
+                    background: '#ffffff',
+                  }}
+                >
+                  <option value="">-- Sin cama asignada --</option>
+                  {camasDisponibles.map((c: any) => (
+                    <option key={c.id_cama} value={c.numero}>
+                      {c.numero} ({c.es_censable ? 'Censable' : 'No censable'})
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={camaDestino}
+                  onChange={(e) => setCamaDestino(e.target.value)}
+                  placeholder={
+                    cargandoCamas
+                      ? 'Cargando camas disponibles...'
+                      : selectedAreaId
+                      ? 'Sin camas disponibles en catálogo (opcional)'
+                      : 'Seleccione primero el área destino'
+                  }
+                  disabled={cargandoCamas}
+                  style={{
+                    width: '100%',
+                    padding: '8px 12px',
+                    borderRadius: 6,
+                    border: '1px solid #cbd5e1',
+                    fontSize: 13,
+                  }}
+                />
+              )}
             </div>
 
             <div>

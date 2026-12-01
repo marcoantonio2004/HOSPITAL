@@ -411,6 +411,43 @@ export default function DetallePaciente() {
             {patient.alergias || 'Negadas'}
           </span>
         </div>
+        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
+        <div>
+          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Cama hospitalaria</span>
+          {encuentroActivo?.cama_asignada ? (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                padding: '2px 9px',
+                borderRadius: 4,
+                background: '#0284c7',
+                color: '#ffffff',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Bed size={12} /> Ocupa: {encuentroActivo.cama_asignada}
+            </span>
+          ) : (
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                padding: '2px 9px',
+                borderRadius: 4,
+                background: 'rgba(255,255,255,0.15)',
+                color: '#e2e8f0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+              }}
+            >
+              <Bed size={12} /> Sin cama
+            </span>
+          )}
+        </div>
 
         {/* Botón directo de Editar Paciente */}
         <div style={{ marginLeft: 'auto' }}>
@@ -462,9 +499,13 @@ export default function DetallePaciente() {
             <span style={{ fontSize: 12, fontWeight: 700, background: '#0f3f2f', color: '#fff', padding: '3px 10px', borderRadius: 6, letterSpacing: 0.2 }}>
               #{encuentroActivo.id_encuentro} — {formatAreaNombre(encuentroActivo.servicio_actual || encuentroActivo.area_ingreso)}
             </span>
-            {encuentroActivo.cama_asignada && (
-              <span style={{ fontSize: 12, fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                <Bed size={13} /> {encuentroActivo.cama_asignada}
+            {encuentroActivo.cama_asignada ? (
+              <span style={{ fontSize: 12, fontWeight: 700, background: '#e0f2fe', color: '#0369a1', border: '1px solid #bae6fd', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Bed size={13} /> Ocupa cama: {encuentroActivo.cama_asignada}
+              </span>
+            ) : (
+              <span style={{ fontSize: 12, fontWeight: 600, background: '#f8fafc', color: '#64748b', border: '1px solid #e2e8f0', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <Bed size={13} /> No ocupa cama
               </span>
             )}
             <div className="mobile-hide-divider" style={{ height: 16, width: 1, background: '#e2e8f0' }} />
@@ -503,6 +544,29 @@ export default function DetallePaciente() {
                   </option>
                 ))}
               </select>
+            )}
+
+            {encuentroActivo.estatus === 'activo' && userRole !== 'laboratorio' && (
+              <Link
+                to={`/camas?encuentro=${encuentroActivo.id_encuentro}`}
+                className="btn"
+                style={{
+                  fontSize: 12,
+                  padding: '5px 12px',
+                  background: encuentroActivo.cama_asignada ? '#f0f9ff' : '#ecfdf5',
+                  color: encuentroActivo.cama_asignada ? '#0369a1' : '#0f3f2f',
+                  border: `1px solid ${encuentroActivo.cama_asignada ? '#7dd3fc' : '#6ee7b7'}`,
+                  borderRadius: 7,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  fontWeight: 600,
+                  textDecoration: 'none',
+                }}
+                title={encuentroActivo.cama_asignada ? 'Cambiar o liberar cama asignada' : 'Asignar cama hospitalaria a este paciente'}
+              >
+                <Bed size={13} /> {encuentroActivo.cama_asignada ? 'Cambiar cama' : 'Asignar cama'}
+              </Link>
             )}
 
             {encuentroActivo.estatus === 'activo' && (

@@ -616,15 +616,25 @@ export default function AreaClinica() {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => cargarCamas(normalizedAreaId)}
-              className="btn btn-secondary"
-              style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px' }}
-            >
-              <RefreshCw size={13} className={cargandoCamas ? 'spin' : ''} />
-              Actualizar camas
-            </button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <Link
+                to={`/camas?area=${normalizedAreaId}`}
+                className="btn btn-primary"
+                style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px', textDecoration: 'none', background: '#0f3f2f', borderColor: '#0f3f2f' }}
+              >
+                <Bed size={13} />
+                Asignar / gestionar camas
+              </Link>
+              <button
+                type="button"
+                onClick={() => cargarCamas(normalizedAreaId)}
+                className="btn btn-secondary"
+                style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6, padding: '6px 12px' }}
+              >
+                <RefreshCw size={13} className={cargandoCamas ? 'spin' : ''} />
+                Actualizar camas
+              </button>
+            </div>
           </div>
 
           <div

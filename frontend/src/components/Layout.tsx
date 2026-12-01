@@ -18,6 +18,7 @@ import {
   Activity,
   Baby,
   Bed,
+  BedDouble,
   Stethoscope,
   Layers,
   Sliders,
@@ -345,6 +346,10 @@ export default function Layout() {
               <span>Nuevo paciente</span>
             </NavLink>
           )}
+          <NavLink to="/camas" end onClick={closeMenu}>
+            <BedDouble size={17} style={{ flexShrink: 0 }} />
+            <span>Gestión de camas</span>
+          </NavLink>
 
           {/* 3. SERVICIOS MÉDICOS (Disponible para todos los roles del hospital) */}
           <div className="nav-section">Servicios médicos</div>
