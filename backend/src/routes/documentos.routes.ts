@@ -1552,8 +1552,24 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
         return await OfficialPdfService.generarSINBA14(res, q.rows[0] || {}, paciente);
       }
       case 'sinba-16': {
-        const q = await pool.query('SELECT * FROM doc_hoja_diaria_urgencias_sinba16 WHERE id_encuentro = $1', [id]);
-        return await OfficialPdfService.generarSINBA16(res, q.rows[0] || {}, paciente);
+        const q = await pool.query(`
+          SELECT s.*,
+                 COALESCE(NULLIF(TRIM(s.medico_responsable), ''), CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) AS medico_responsable_calc,
+                 COALESCE(NULLIF(TRIM(s.medico_cedula), ''), pm.cedula_profesional) AS medico_cedula_calc
+          FROM doc_hoja_diaria_urgencias_sinba16 s
+          LEFT JOIN usuarios u ON s.firmado_por = u.id_usuario
+          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+          WHERE s.id_encuentro = $1
+          LIMIT 1
+        `, [id]);
+        const datosS16 = q.rows[0] || {};
+        if (datosS16.medico_responsable_calc && !datosS16.medico_responsable) {
+          datosS16.medico_responsable = datosS16.medico_responsable_calc.trim();
+        }
+        if (datosS16.medico_cedula_calc && !datosS16.medico_cedula) {
+          datosS16.medico_cedula = datosS16.medico_cedula_calc.trim();
+        }
+        return await OfficialPdfService.generarSINBA16(res, datosS16, paciente);
       }
       default:
         return res.status(400).json({ success: false, error: `Tipo de documento inválido: ${tipo}` });

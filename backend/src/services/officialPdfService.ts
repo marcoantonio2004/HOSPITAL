@@ -769,6 +769,122 @@ export class OfficialPdfService {
     }
   }
 
+  /**
+   * Dibuja cada carácter centrado matemáticamente dentro de su casilla (borde izquierdo `boxStartX`, ancho `cellW`).
+   * Si `alignRight` es true, alinea el texto hacia las casillas de la derecha (ideal para Edad en 3 casillas: " 38").
+   */
+  private static drawBoxesCentered(
+    page: PDFPage,
+    text: any,
+    boxStartX: number,
+    y: number,
+    cellW: number,
+    font: PDFFont,
+    size = 6.5,
+    maxChars = 18,
+    alignRight = false
+  ) {
+    if (text === undefined || text === null || text === '') return;
+    let str = String(text).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, maxChars);
+    if (!str) return;
+    if (alignRight && str.length < maxChars) {
+      str = str.padStart(maxChars, ' ');
+    }
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === ' ') continue;
+      const chW = font.widthOfTextAtSize(ch, size);
+      const cx = boxStartX + i * cellW + (cellW - chW) / 2;
+      page.drawText(ch, {
+        x: cx,
+        y,
+        size,
+        font,
+        color: rgb(0, 0, 0),
+      });
+    }
+  }
+
+  /**
+   * Dibuja una 'X' centrada matemáticamente dentro de una casilla con origen (boxX, boxY) y tamaño (boxW x boxH).
+   */
+  private static drawXInBox(
+    page: PDFPage,
+    boxX: number,
+    boxY: number,
+    boxW: number,
+    boxH: number,
+    fontBold: PDFFont,
+    size = 7.5
+  ) {
+    const xW = fontBold.widthOfTextAtSize('X', size);
+    const cx = boxX + (boxW - xW) / 2;
+    const cy = boxY + (boxH - size * 0.72) / 2;
+    page.drawText('X', {
+      x: cx,
+      y: cy,
+      size,
+      font: fontBold,
+      color: rgb(0, 0, 0),
+    });
+  }
+
+  private static parseFechaPartsMx(val: any): { dd: string; mm: string; yyyy: string } {
+    if (!val) return { dd: '', mm: '', yyyy: '' };
+    if (typeof val === 'string') {
+      // Si es fecha pura (YYYY-MM-DD) o datetime-local sin zona horaria (YYYY-MM-DDTHH:mm), usarla literal
+      const naive = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(val.trim());
+      if (naive) {
+        return { dd: naive[3], mm: naive[2], yyyy: naive[1] };
+      }
+    }
+    try {
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return { dd: '', mm: '', yyyy: '' };
+      const fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Mexico_City',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      const parts = fmt.formatToParts(d);
+      const dd = parts.find((p) => p.type === 'day')?.value || '';
+      const mm = parts.find((p) => p.type === 'month')?.value || '';
+      const yyyy = parts.find((p) => p.type === 'year')?.value || '';
+      return { dd, mm, yyyy };
+    } catch {
+      return this.parseFechaParts(val);
+    }
+  }
+
+  private static parseHoraPartsMx(val: any): { hh: string; mm: string } {
+    if (!val) return { hh: '', mm: '' };
+    if (typeof val === 'string') {
+      const clean = val.trim();
+      // Hora pura HH:MM o datetime-local sin sufijo Z/offset
+      const horaPura = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(clean);
+      if (horaPura) return { hh: horaPura[1].padStart(2, '0'), mm: horaPura[2] };
+      const naiveDt = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})(?::\d{2})?$/.exec(clean);
+      if (naiveDt) return { hh: naiveDt[1], mm: naiveDt[2] };
+    }
+    try {
+      const d = new Date(val);
+      if (isNaN(d.getTime())) return { hh: '', mm: '' };
+      const fmt = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'America/Mexico_City',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+      const parts = fmt.formatToParts(d);
+      const hh = (parts.find((p) => p.type === 'hour')?.value || '').replace('24', '00');
+      const mm = parts.find((p) => p.type === 'minute')?.value || '';
+      return { hh, mm };
+    } catch {
+      return this.parseHoraParts(val);
+    }
+  }
+
   public static async generarSINBA16(res: Response, datos: any, paciente: any): Promise<void> {
     const tPath = this.getTemplatePath('sinba16.template.pdf');
     if (!tPath) {
@@ -780,235 +896,414 @@ export class OfficialPdfService {
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
-    // 1. FOLIO & CLUES
-    const folioStr = datos.folio || paciente.expediente_clinico || 'URG-001';
-    this.drawAt(page, folioStr, 505.0, 936.0, fontBold, 7.5);
-
-    // 2. PACIENTE
-    this.drawAt(page, (paciente.nombre || '').toUpperCase(), 80.0, 909.0, fontBold, 7.5, 160);
-    this.drawAt(page, (paciente.apellido_paterno || '').toUpperCase(), 250.0, 909.0, fontBold, 7.5, 150);
-    this.drawAt(page, (paciente.apellido_materno || '').toUpperCase(), 410.0, 909.0, fontBold, 7.5, 150);
-
-    // 3. CURP, DOB, LUGAR DE NACIMIENTO
-    if (paciente.curp) {
-      this.drawBoxes(page, paciente.curp, 81.5, 878.0, 8.16, fontBold, 6.5, 18);
-    }
-    const dob = this.parseFechaParts(paciente.fecha_nacimiento);
-    this.drawBoxes(page, dob.dd, 302.0, 878.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, dob.mm, 326.0, 878.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, dob.yyyy, 351.0, 878.0, 8.16, fontBold, 6.5, 4);
-    const entidadNac = (paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento || 'MÉXICO').toUpperCase();
-    this.drawAt(page, entidadNac, 475.0, 878.0, fontBold, 6.5, 120);
-
-    // 4. EDAD & SEXO
-    const edadNum = typeof paciente.edad === 'number' ? paciente.edad : parseInt(paciente.edad || '0', 10);
-    if (edadNum >= 1) {
-      this.drawBoxes(page, String(edadNum).padStart(2, '0'), 380.0, 858.0, 8.16, fontBold, 6.5, 2);
-    } else if (paciente.edad_meses) {
-      this.drawBoxes(page, String(paciente.edad_meses).padStart(2, '0'), 285.0, 858.0, 8.16, fontBold, 6.5, 2);
-    } else if (paciente.edad_dias) {
-      this.drawBoxes(page, String(paciente.edad_dias).padStart(2, '0'), 195.0, 858.0, 8.16, fontBold, 6.5, 2);
-    }
-    const sexo = String(paciente.sexo || '').toUpperCase();
-    if (sexo.startsWith('H') || sexo === 'MASCULINO') {
-      this.drawX(page, 467.0, 858.5, fontBold);
-    } else if (sexo.startsWith('M') || sexo.startsWith('F') || sexo === 'FEMENINO') {
-      this.drawX(page, 500.0, 858.5, fontBold);
-    } else if (sexo.includes('INTER')) {
-      this.drawX(page, 535.0, 858.5, fontBold);
-    }
-
-    // 5. AFILIACIÓN & GRATUIDAD
-    const afil = String(paciente.afiliacion || datos.afiliacion || '').toLowerCase();
-    if (afil.includes('ningun')) this.drawX(page, 198.3, 843.0, fontBold);
-    else if (afil.includes('issste')) this.drawX(page, 263.5, 843.0, fontBold);
-    else if (afil.includes('pemex')) this.drawX(page, 296.0, 843.0, fontBold);
-    else if (afil.includes('sedena')) this.drawX(page, 328.7, 843.0, fontBold);
-    else if (afil.includes('semar')) this.drawX(page, 361.2, 843.0, fontBold);
-    else if (afil.includes('imss bienestar') || afil.includes('opd') || afil.includes('bienestar')) this.drawX(page, 467.3, 843.0, fontBold);
-    else if (afil.includes('imss')) this.drawX(page, 230.9, 843.0, fontBold);
-    else if (afil.includes('issfam')) this.drawX(page, 426.5, 843.0, fontBold);
-    else if (afil.includes('otra')) this.drawX(page, 393.8, 843.0, fontBold);
-    else this.drawX(page, 467.3, 843.0, fontBold);
-
-    if (datos.gratuidad !== false) {
-      this.drawX(page, 92.2, 828.2, fontBold);
-    } else {
-      this.drawX(page, 119.5, 828.2, fontBold);
-    }
-    const numAfil = paciente.num_afiliacion || datos.folio || paciente.expediente_clinico;
-    this.drawBoxes(page, numAfil, 230.0, 824.0, 8.16, fontBold, 6.5, 18);
-
-    // 6. DOMICILIO
-    this.drawAt(page, (paciente.domicilio_entidad || paciente.domicilio_pais || 'MÉXICO').toUpperCase(), 170.0, 810.0, font, 6.5, 150);
-    this.drawAt(page, (paciente.domicilio_municipio || 'SAN FELIPE DEL PROGRESO').toUpperCase(), 410.0, 810.0, font, 6.5, 180);
-    this.drawAt(page, (paciente.domicilio_localidad || 'CENTRO').toUpperCase(), 130.0, 797.0, font, 6.5, 140);
-    this.drawBoxes(page, paciente.domicilio_cp || '50640', 363.0, 794.6, 8.16, fontBold, 6.5, 5);
-    this.drawAt(page, (paciente.domicilio_tipo_vialidad || 'AVENIDA').toUpperCase(), 480.0, 797.0, font, 6.5, 110);
-    const nomVial16 = (paciente.domicilio_nombre_vialidad || (paciente.domicilio ? String(paciente.domicilio).split(/[,#]/)[0] : '') || 'MORELOS').trim();
-    this.drawAt(page, nomVial16.toUpperCase(), 170.0, 785.0, font, 6.5, 130);
-    this.drawAt(page, String(paciente.domicilio_num_exterior || '142'), 310.0, 785.0, font, 6.5, 30);
-    this.drawAt(page, String(paciente.domicilio_num_interior || 'S/N'), 368.0, 785.0, font, 6.5, 30);
-    this.drawAt(page, (paciente.domicilio_tipo_asentamiento || 'COLONIA').toUpperCase(), 480.0, 785.0, font, 6.5, 110);
-    this.drawAt(page, (paciente.domicilio_nombre_asentamiento || 'CENTRO').toUpperCase(), 180.0, 773.0, font, 6.5, 200);
-    this.drawBoxes(page, paciente.telefono || '7121234567', 442.0, 770.5, 8.16, fontBold, 6.5, 10);
-
-    // 7. PRIORITARIOS
-    if (paciente.es_indigena) this.drawX(page, 141.2, 758.6, fontBold); else this.drawX(page, 173.8, 758.6, fontBold);
-    if (paciente.es_afromexicano) this.drawX(page, 418.7, 758.7, fontBold); else this.drawX(page, 451.3, 758.7, fontBold);
-    if (paciente.es_migrante_retornado) this.drawX(page, 141.2, 742.4, fontBold); else this.drawX(page, 173.8, 742.4, fontBold);
-    if (paciente.comunidad_lgbt) this.drawX(page, 198.3, 726.5, fontBold); else this.drawX(page, 230.9, 726.5, fontBold);
-
-    // 8. ATENCIÓN PREHOSPITALARIA & INGRESO
-    if (datos.atencion_prehospitalaria) this.drawX(page, 149.3, 697.8, fontBold); else this.drawX(page, 168.0, 697.8, fontBold);
-    const tiempoT = this.parseHoraParts(datos.tiempo_traslado_horas || '00:30');
-    this.drawBoxes(page, tiempoT.hh, 245.0, 697.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, tiempoT.mm, 269.0, 697.0, 8.16, fontBold, 6.5, 2);
-
-    const fIngreso = this.parseFechaParts(datos.fecha_hora_ingreso || paciente.fecha_hora_ingreso || new Date());
-    const hIngreso = this.parseHoraParts(datos.fecha_hora_ingreso || paciente.fecha_hora_ingreso || new Date());
-    this.drawBoxes(page, fIngreso.dd, 405.0, 697.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, fIngreso.mm, 429.0, 697.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, fIngreso.yyyy, 453.0, 697.0, 8.16, fontBold, 6.5, 4);
-    this.drawBoxes(page, hIngreso.hh, 498.0, 697.0, 8.16, fontBold, 6.5, 2);
-    this.drawBoxes(page, hIngreso.mm, 522.0, 697.0, 8.16, fontBold, 6.5, 2);
-
-    // 9. TIPO URGENCIA, MOTIVO, TIPO CAMA
-    const tipoUrg = String(datos.tipo_urgencia || '').toLowerCase();
-    if (tipoUrg.includes('no')) this.drawX(page, 185.0, 677.6, fontBold); else this.drawX(page, 116.8, 677.6, fontBold);
-
-    const motAt = String(datos.motivo_atencion || '').toLowerCase();
-    if (motAt.includes('accidente') || motAt.includes('violencia')) this.drawX(page, 124.9, 662.8, fontBold);
-    else if (motAt.includes('gineco') || motAt.includes('obstétr')) this.drawX(page, 271.8, 662.8, fontBold);
-    else if (motAt.includes('pediátr')) this.drawX(page, 328.9, 662.8, fontBold);
-    else this.drawX(page, 231.0, 662.8, fontBold);
-
-    const tipoCaso = String(datos.tipo_caso || '').toLowerCase();
-    if (tipoCaso.includes('choque')) this.drawX(page, 475.3, 662.8, fontBold);
-    else if (tipoCaso.includes('sin cama')) this.drawX(page, 535.0, 662.8, fontBold);
-    else this.drawX(page, 410.5, 662.8, fontBold);
-
-    // 10. TRASLADO TRANSITORIO & ALTA
-    if (datos.traslado_transferido) {
-      this.drawX(page, 132.0, 644.0, fontBold);
-      if (datos.destino_unidad) this.drawAt(page, String(datos.destino_unidad).toUpperCase(), 235.0, 644.0, font, 6.5, 160);
-    } else {
-      this.drawX(page, 148.0, 644.0, fontBold);
-    }
-
-    if (datos.fecha_hora_alta) {
-      const fAlta = this.parseFechaParts(datos.fecha_hora_alta);
-      const hAlta = this.parseHoraParts(datos.fecha_hora_alta);
-      this.drawBoxes(page, fAlta.dd, 123.0, 630.0, 8.16, fontBold, 6.5, 2);
-      this.drawBoxes(page, fAlta.mm, 147.0, 630.0, 8.16, fontBold, 6.5, 2);
-      this.drawBoxes(page, fAlta.yyyy, 171.0, 630.0, 8.16, fontBold, 6.5, 4);
-      this.drawBoxes(page, hAlta.hh, 215.0, 630.0, 8.16, fontBold, 6.5, 2);
-      this.drawBoxes(page, hAlta.mm, 239.0, 630.0, 8.16, fontBold, 6.5, 2);
-    }
-
-    const altaPor = String(datos.alta_por || '').toLowerCase();
-    if (altaPor.includes('hosp')) this.drawX(page, 124.8, 610.0, fontBold);
-    else if (altaPor.includes('consulta')) this.drawX(page, 173.8, 610.0, fontBold);
-    else if (altaPor.includes('traslado')) this.drawX(page, 230.8, 610.0, fontBold);
-    else if (altaPor.includes('defunc')) this.drawX(page, 165.7, 580.0, fontBold);
-    else if (altaPor.includes('fuga')) this.drawX(page, 124.8, 563.5, fontBold);
-    else if (altaPor.includes('voluntad')) this.drawX(page, 165.7, 563.5, fontBold);
-    else this.drawX(page, 124.8, 580.0, fontBold);
-
-    // 11. MUJER EN EDAD FÉRTIL
-    const mef = String(datos.mujer_edad_fertil || '').toLowerCase();
-    if (mef.includes('embarazo')) {
-      this.drawX(page, 141.2, 544.4, fontBold);
-      const sem = datos.semanas_gestacion || paciente.semanas_gestacion || '';
-      if (sem) this.drawBoxes(page, String(sem).padStart(2, '0'), 225.0, 528.0, 8.16, fontBold, 6.5, 2);
-    } else if (mef.includes('puerperio')) {
-      this.drawX(page, 239.2, 544.4, fontBold);
-    } else {
-      this.drawX(page, 405.0, 544.4, fontBold);
-    }
-
-    // 12. AFECCIÓN PRINCIPAL & COMORBILIDADES
-    this.drawAt(page, (datos.afeccion_principal || 'Atención médica en urgencias').toUpperCase(), 78.0, 504.0, fontBold, 6.5, 420);
-    const cieMain = (datos.afeccion_principal_cie || 'R69').replace('.', '').toUpperCase();
-    this.drawBoxes(page, cieMain, 511.0, 503.0, 8.16, fontBold, 6.5, 5);
-
-    const comorbs = Array.isArray(datos.comorbilidades) ? datos.comorbilidades : (typeof datos.comorbilidades === 'string' ? JSON.parse(datos.comorbilidades || '[]') : []);
-    const comorbY = [482.0, 468.0, 454.0, 440.0, 427.0];
-    for (let i = 0; i < Math.min(comorbs.length, comorbY.length); i++) {
-      const it = comorbs[i];
-      const desc = typeof it === 'string' ? it : (it.diagnostico || it.nombre || '');
-      const cie = typeof it === 'object' ? (it.cie10 || it.codigo || '') : '';
-      this.drawAt(page, String(desc).toUpperCase(), 78.0, comorbY[i], font, 6.5, 420);
-      if (cie) this.drawBoxes(page, String(cie).replace('.', '').toUpperCase(), 511.0, comorbY[i], 8.16, fontBold, 6.5, 5);
-    }
-
-    if (datos.causa_externa && datos.causa_externa !== 'N/A') {
-      this.drawAt(page, String(datos.causa_externa).toUpperCase(), 60.0, 398.0, font, 6.5, 440);
-    }
-
-    if (datos.hoja_lesiones_violencia) {
-      this.drawX(page, 230.0, 381.0, fontBold);
-      if (datos.hoja_lesiones_folio) this.drawAt(page, String(datos.hoja_lesiones_folio), 482.0, 381.0, fontBold, 6.5);
-    } else {
-      this.drawX(page, 254.0, 381.0, fontBold);
-    }
-
-    // 13. INTERCONSULTAS EN URGENCIAS (3 FILAS, CADA UNA CON 2 SUB-LÍNEAS)
-    const inters = Array.isArray(datos.interconsultas_urgencias) ? datos.interconsultas_urgencias : (typeof datos.interconsultas_urgencias === 'string' ? JSON.parse(datos.interconsultas_urgencias || '[]') : []);
-    const interTopY = [356.5, 328.5, 300.5];
-    const interBotY = [340.0, 312.0, 284.0];
-    for (let i = 0; i < Math.min(inters.length, 3); i++) {
-      const it = inters[i];
-      if (it) {
-        if (it.especialidad) this.drawAt(page, String(it.especialidad).toUpperCase(), 60.0, interTopY[i], font, 6.5, 110);
-        if (it.cedula) this.drawBoxes(page, String(it.cedula), 446.0, interTopY[i], 8.16, fontBold, 6.5, 10);
-
-        const nomDoc = it.medico_nombre || it.nombre || '';
-        const docParts = this.splitNombre(nomDoc);
-        const nom = (it.nombre_solo || docParts.nombres || '').toUpperCase();
-        const pAp = (it.primer_apellido || docParts.primerApellido || '').toUpperCase();
-        const sAp = (it.segundo_apellido || docParts.segundoApellido || '').toUpperCase();
-        this.drawAt(page, nom, 185.0, interBotY[i], font, 6.5, 85);
-        this.drawAt(page, pAp, 280.0, interBotY[i], font, 6.5, 75);
-        this.drawAt(page, sAp, 360.0, interBotY[i], font, 6.5, 75);
-        if (it.curp) this.drawBoxes(page, String(it.curp), 442.0, interBotY[i], 8.16, fontBold, 6.5, 18);
+    // 1. FOLIO (peine de 8 casillas x=495.6..560.9, y=931.7..942.4)
+    const folioRaw = String(datos.folio || paciente.expediente_clinico || '').trim();
+    if (folioRaw) {
+      const folioAlnum = folioRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (folioAlnum.length <= 8 && !folioRaw.includes('-')) {
+        this.drawBoxesCentered(page, folioAlnum, 495.6, 934.6, 8.16, fontBold, 7.0, 8, true);
+      } else {
+        // Centrar texto limpio dentro del recuadro del folio (ej. 2026-00001)
+        const tw = fontBold.widthOfTextAtSize(folioRaw, 7.2);
+        const fx = 495.6 + Math.max(2, (65.3 - tw) / 2);
+        this.drawAt(page, folioRaw, fx, 934.8, fontBold, 7.2, 64);
       }
     }
 
-    // 14. PROCEDIMIENTOS EN URGENCIAS (5 FILAS)
-    const procs = Array.isArray(datos.procedimientos_realizados) ? datos.procedimientos_realizados : (typeof datos.procedimientos_realizados === 'string' ? (datos.procedimientos_realizados.startsWith('[') ? JSON.parse(datos.procedimientos_realizados) : [datos.procedimientos_realizados]) : []);
-    const procY = [258.0, 243.5, 229.0, 214.5, 200.0];
+    // 2. NOMBRE DEL PACIENTE (línea base y=908.0; etiquetas abajo: Nombre(s), Primer Apellido, Segundo Apellido)
+    this.drawAt(page, (paciente.nombre || '').toUpperCase(), 92.0, 910.6, fontBold, 7.5, 162);
+    this.drawAt(page, (paciente.apellido_paterno || '').toUpperCase(), 262.0, 910.6, fontBold, 7.5, 145);
+    this.drawAt(page, (paciente.apellido_materno || '').toUpperCase(), 412.0, 910.6, fontBold, 7.5, 148);
+
+    // 3. C.U.R.P. (18 casillas x=79.88..226.62), FECHA DE NACIMIENTO, ENTIDAD O PAÍS DE NACIMIENTO
+    if (paciente.curp) {
+      this.drawBoxesCentered(page, paciente.curp, 79.88, 876.2, 8.15, fontBold, 6.5, 18);
+    }
+    const dob = this.parseFechaParts(paciente.fecha_nacimiento);
+    this.drawBoxesCentered(page, dob.dd, 300.2, 876.2, 8.25, fontBold, 6.5, 2);
+    this.drawBoxesCentered(page, dob.mm, 324.7, 876.2, 8.25, fontBold, 6.5, 2);
+    this.drawBoxesCentered(page, dob.yyyy, 349.0, 876.2, 8.18, fontBold, 6.5, 4);
+    const entidadNac = String(paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento || '').trim().toUpperCase();
+    if (entidadNac) {
+      this.drawAt(page, entidadNac, 460.0, 877.0, fontBold, 6.5, 102);
+    }
+
+    // 4. EDAD CUMPLIDA & SEXO (casillas exactas medidas sobre la plantilla)
+    const edadNum = typeof paciente.edad === 'number' ? paciente.edad : parseInt(paciente.edad || '0', 10);
+    if (!isNaN(edadNum) && edadNum >= 1) {
+      // Años (1 año y más): 3 casillas exactas x=373.12..397.88 (alineado a la derecha)
+      this.drawBoxesCentered(page, String(edadNum), 373.12, 856.2, 8.25, fontBold, 6.5, 3, true);
+    } else if (paciente.edad_meses && Number(paciente.edad_meses) > 0) {
+      // Meses: 2 casillas x=283.8..300.5
+      this.drawBoxesCentered(page, String(paciente.edad_meses).padStart(2, '0'), 283.8, 856.2, 8.30, fontBold, 6.5, 2);
+    } else if (paciente.edad_dias !== undefined && paciente.edad_dias !== null && Number(paciente.edad_dias) >= 1) {
+      // Días: 2 casillas x=194.0..210.6
+      this.drawBoxesCentered(page, String(paciente.edad_dias).padStart(2, '0'), 194.0, 856.2, 8.30, fontBold, 6.5, 2);
+    } else if (paciente.fecha_nacimiento) {
+      // Horas (< 24 hrs): 2 casillas x=104.3..121.0
+      this.drawBoxesCentered(page, '01', 104.3, 856.2, 8.30, fontBold, 6.5, 2);
+    }
+
+    // SEXO: En la BD 'M' = Masculino (1 Hombre), 'F' = Femenino (2 Mujer)
+    const sexoNorm = String(paciente.sexo || '').trim().toUpperCase();
+    const esHombre = sexoNorm === 'M' || sexoNorm === 'H' || sexoNorm.startsWith('MASC') || sexoNorm.startsWith('HOMBRE');
+    const esMujer = sexoNorm === 'F' || sexoNorm.startsWith('FEM') || sexoNorm.startsWith('MUJ');
+    const esInter = sexoNorm.includes('INTER');
+    if (esHombre) {
+      this.drawXInBox(page, 463.0, 853.3, 8.6, 10.9, fontBold);
+    } else if (esMujer) {
+      this.drawXInBox(page, 495.6, 853.3, 8.5, 10.9, fontBold);
+    } else if (esInter) {
+      this.drawXInBox(page, 528.2, 853.3, 8.6, 10.9, fontBold);
+    }
+
+    // 5. AFILIACIÓN A LOS SERVICIOS DE SALUD (rects exactos y=837.7..848.6)
+    const afil = String(paciente.afiliacion || datos.afiliacion || '').toLowerCase();
+    if (afil.includes('no espec')) this.drawXInBox(page, 145.1, 837.7, 8.5, 10.8, fontBold);
+    else if (afil.includes('ningun')) this.drawXInBox(page, 194.0, 837.7, 8.6, 10.8, fontBold);
+    else if (afil.includes('issste')) this.drawXInBox(page, 259.2, 837.7, 8.5, 10.8, fontBold);
+    else if (afil.includes('pemex')) this.drawXInBox(page, 291.7, 837.7, 8.7, 10.8, fontBold);
+    else if (afil.includes('sedena')) this.drawXInBox(page, 324.5, 837.7, 8.5, 10.8, fontBold);
+    else if (afil.includes('semar')) this.drawXInBox(page, 356.9, 837.6, 8.6, 10.9, fontBold);
+    else if (afil.includes('imss bienestar') || afil.includes('opd') || afil.includes('bienestar')) this.drawXInBox(page, 463.0, 837.7, 8.6, 10.9, fontBold);
+    else if (afil.includes('imss')) this.drawXInBox(page, 226.8, 837.7, 8.2, 10.8, fontBold);
+    else if (afil.includes('issfam')) this.drawXInBox(page, 422.2, 837.7, 8.6, 10.9, fontBold);
+    else if (afil.includes('otra')) this.drawXInBox(page, 389.5, 837.6, 8.5, 10.9, fontBold);
+    else if (afil.includes('ignora')) this.drawXInBox(page, 529.0, 837.7, 8.6, 10.9, fontBold);
+    else this.drawXInBox(page, 463.0, 837.7, 8.6, 10.9, fontBold);
+
+    // GRATUIDAD & NÚM. AFILIACIÓN (18 casillas x=226.62..373.38, y=822.8..833.6)
+    const grat = datos.gratuidad !== undefined ? datos.gratuidad : paciente.gratuidad;
+    if (grat !== false) {
+      this.drawXInBox(page, 88.0, 822.8, 8.5, 10.8, fontBold);
+    } else {
+      this.drawXInBox(page, 113.0, 822.8, 8.5, 10.8, fontBold);
+    }
+    const numAfil = paciente.num_afiliacion || datos.num_afiliacion || '';
+    if (numAfil) {
+      this.drawBoxesCentered(page, numAfil, 226.62, 825.5, 8.15, fontBold, 6.5, 18);
+    }
+
+    // 6. DOMICILIO (sobre las líneas exactas de la plantilla, sin inventar valores ficticios)
+    const domEnt = String(paciente.domicilio_entidad || paciente.domicilio_pais || '').trim().toUpperCase();
+    const domMun = String(paciente.domicilio_municipio || '').trim().toUpperCase();
+    const domLoc = String(paciente.domicilio_localidad || '').trim().toUpperCase();
+    const domCp = String(paciente.domicilio_cp || '').trim();
+    const domTipoVial = String(paciente.domicilio_tipo_vialidad || '').trim().toUpperCase();
+    const domRaw = String(paciente.domicilio || '').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+    const domVial = String(paciente.domicilio_nombre_vialidad || (domRaw ? domRaw.split(/[,#]/)[0] : '')).trim().toUpperCase();
+    const domNumExt = String(paciente.domicilio_num_exterior || '').trim().toUpperCase();
+    const domNumInt = String(paciente.domicilio_num_interior || '').trim().toUpperCase();
+    const domTipoAsent = String(paciente.domicilio_tipo_asentamiento || '').trim().toUpperCase();
+    const domNomAsent = String(paciente.domicilio_nombre_asentamiento || '').trim().toUpperCase();
+
+    if (domEnt) this.drawAt(page, domEnt, 156.0, 809.8, font, 6.5, 138);
+    if (domMun) this.drawAt(page, domMun, 400.0, 809.8, font, 6.5, 124);
+    if (domLoc) this.drawAt(page, domLoc, 112.0, 796.6, font, 6.5, 150);
+    // CÓDIGO POSTAL: 5 casillas exactas x=357.12..397.75
+    if (domCp) this.drawBoxesCentered(page, domCp, 357.12, 796.2, 8.13, fontBold, 6.5, 5);
+    if (domTipoVial) this.drawAt(page, domTipoVial, 454.0, 796.6, font, 6.5, 105);
+    if (domVial) this.drawAt(page, domVial, 156.0, 784.0, font, 6.5, 126);
+    // NÚM. EXT. (línea x=316.6..340.6) y NÚM. INT. (línea x=373.8..397.2)
+    if (domNumExt) this.drawAt(page, domNumExt, 318.0, 784.0, font, 6.3, 22);
+    if (domNumInt) this.drawAt(page, domNumInt, 375.5, 784.0, font, 6.3, 22);
+    if (domTipoAsent) this.drawAt(page, domTipoAsent, 462.0, 784.0, font, 6.5, 98);
+    if (domNomAsent) this.drawAt(page, domNomAsent, 156.0, 771.6, font, 6.5, 240);
+    // TELÉFONO: 10 casillas exactas x=438.62..520.12
+    if (paciente.telefono) {
+      this.drawBoxesCentered(page, paciente.telefono, 438.62, 771.5, 8.15, fontBold, 6.5, 10);
+    }
+
+    // 7. GRUPOS PRIORITARIOS (rects exactos medidos en plantilla)
+    if (paciente.es_indigena) this.drawXInBox(page, 136.9, 755.3, 8.7, 6.7, fontBold, 6.5);
+    else this.drawXInBox(page, 169.6, 755.3, 8.5, 6.7, fontBold, 6.5);
+
+    if (paciente.es_afromexicano) this.drawXInBox(page, 414.4, 755.4, 8.6, 6.6, fontBold, 6.5);
+    else this.drawXInBox(page, 446.8, 755.4, 8.5, 6.6, fontBold, 6.5);
+
+    if (paciente.es_migrante_retornado) this.drawXInBox(page, 136.9, 739.6, 8.5, 5.6, fontBold, 6.2);
+    else this.drawXInBox(page, 169.6, 739.6, 8.5, 5.6, fontBold, 6.2);
+
+    if (paciente.comunidad_lgbt === true) this.drawXInBox(page, 194.0, 723.7, 8.6, 5.7, fontBold, 6.2);
+    else if (String(paciente.comunidad_lgbt || '').toLowerCase().includes('pref')) this.drawXInBox(page, 259.3, 723.7, 8.5, 5.7, fontBold, 6.2);
+    else this.drawXInBox(page, 226.7, 723.7, 8.5, 5.7, fontBold, 6.2);
+
+    // 8. ESTANCIA: ATENCIÓN PREHOSPITALARIA, TIEMPO DE TRASLADO, FECHA Y HORA DE INGRESO
+    if (datos.atencion_prehospitalaria) {
+      this.drawXInBox(page, 145.1, 692.5, 8.5, 10.7, fontBold);
+    } else {
+      this.drawXInBox(page, 161.2, 692.5, 8.5, 10.7, fontBold);
+    }
+    if (datos.tiempo_traslado_horas) {
+      const tiempoT = this.parseHoraPartsMx(datos.tiempo_traslado_horas);
+      this.drawBoxesCentered(page, tiempoT.hh, 251.2, 695.3, 8.25, fontBold, 6.5, 2);
+      this.drawBoxesCentered(page, tiempoT.mm, 275.6, 695.3, 8.25, fontBold, 6.5, 2);
+    }
+
+    const fechaIngSource = datos.fecha_hora_ingreso || paciente.fecha_hora_ingreso || new Date();
+    const fIngreso = this.parseFechaPartsMx(fechaIngSource);
+    const hIngreso = this.parseHoraPartsMx(fechaIngSource);
+    this.drawBoxesCentered(page, fIngreso.dd, 414.4, 695.3, 8.25, fontBold, 6.5, 2);
+    this.drawBoxesCentered(page, fIngreso.mm, 438.9, 695.3, 8.25, fontBold, 6.5, 2);
+    this.drawBoxesCentered(page, fIngreso.yyyy, 463.0, 695.3, 8.18, fontBold, 6.5, 4);
+    this.drawBoxesCentered(page, hIngreso.hh, 503.9, 695.3, 8.25, fontBold, 6.5, 2);
+    this.drawBoxesCentered(page, hIngreso.mm, 528.4, 695.3, 8.25, fontBold, 6.5, 2);
+
+    // 9. TIPO DE URGENCIA, MOTIVO DE ATENCIÓN, TIPO DE CAMA
+    const tipoUrg = String(datos.tipo_urgencia || '').toLowerCase();
+    if (tipoUrg.includes('no')) this.drawXInBox(page, 177.8, 672.2, 8.6, 10.8, fontBold);
+    else this.drawXInBox(page, 112.4, 672.2, 8.7, 10.8, fontBold);
+
+    const motAt = String(datos.motivo_atencion || '').toLowerCase();
+    if (motAt.includes('accidente') || motAt.includes('violencia') || motAt.includes('envenen')) {
+      this.drawXInBox(page, 120.6, 657.2, 8.5, 11.0, fontBold);
+    } else if (motAt.includes('gineco') || motAt.includes('obst')) {
+      this.drawXInBox(page, 267.5, 657.4, 8.6, 10.9, fontBold);
+    } else if (motAt.includes('pedi')) {
+      this.drawXInBox(page, 324.6, 657.4, 8.6, 10.9, fontBold);
+    } else {
+      this.drawXInBox(page, 226.7, 657.4, 8.6, 10.9, fontBold);
+    }
+
+    const tipoCaso = String(datos.tipo_caso || '').toLowerCase();
+    if (tipoCaso.includes('choque')) this.drawXInBox(page, 471.0, 657.2, 8.6, 11.0, fontBold);
+    else if (tipoCaso.includes('sin cama')) this.drawXInBox(page, 528.8, 657.4, 8.6, 10.9, fontBold);
+    else this.drawXInBox(page, 406.2, 657.4, 8.6, 10.9, fontBold);
+
+    // 10. TRASLADO TRANSITORIO, FECHA Y HORA DE ALTA, ALTA POR
+    const destRaw = String(datos.destino_unidad || '').trim();
+    const cluesMatch = destRaw.toUpperCase().match(/\b[A-Z]{2}[A-Z]{3}\d{6}\b/);
+    const destClues = cluesMatch ? cluesMatch[0] : '';
+    const destNombre = destClues
+      ? destRaw.replace(new RegExp(destClues, 'i'), '').replace(/^[\s\-–:]+|[\s\-–:]+$/g, '').trim()
+      : destRaw;
+
+    if (datos.traslado_transferido) {
+      this.drawXInBox(page, 128.8, 640.0, 8.5, 10.9, fontBold);
+      if (destNombre) this.drawAt(page, destNombre.toUpperCase(), 218.0, 643.0, font, 6.3, 175);
+      if (destClues) this.drawBoxesCentered(page, destClues, 430.5, 642.8, 8.15, fontBold, 6.5, 11);
+    } else {
+      this.drawXInBox(page, 142.2, 640.0, 8.0, 10.9, fontBold);
+    }
+
+    if (datos.fecha_hora_alta) {
+      const fAlta = this.parseFechaPartsMx(datos.fecha_hora_alta);
+      const hAlta = this.parseHoraPartsMx(datos.fecha_hora_alta);
+      this.drawBoxesCentered(page, fAlta.dd, 128.88, 628.0, 8.15, fontBold, 6.5, 2);
+      this.drawBoxesCentered(page, fAlta.mm, 153.12, 628.0, 8.25, fontBold, 6.5, 2);
+      this.drawBoxesCentered(page, fAlta.yyyy, 177.62, 628.0, 8.15, fontBold, 6.5, 4);
+      this.drawBoxesCentered(page, hAlta.hh, 218.6, 628.0, 8.15, fontBold, 6.5, 2);
+      this.drawBoxesCentered(page, hAlta.mm, 243.0, 628.0, 8.15, fontBold, 6.5, 2);
+    }
+
+    const altaPor = String(datos.alta_por || '').toLowerCase();
+    if (altaPor.includes('hosp')) this.drawXInBox(page, 120.6, 604.6, 8.4, 10.8, fontBold);
+    else if (altaPor.includes('consulta')) this.drawXInBox(page, 169.6, 604.6, 8.4, 10.8, fontBold);
+    else if (altaPor.includes('traslado')) {
+      this.drawXInBox(page, 226.6, 604.6, 8.4, 10.6, fontBold);
+      if (destNombre) this.drawAt(page, destNombre.toUpperCase(), 400.0, 618.5, font, 6.3, 155);
+      if (destClues) this.drawBoxesCentered(page, destClues, 332.62, 594.0, 8.15, fontBold, 6.5, 11);
+    }
+    else if (altaPor.includes('defunc')) this.drawXInBox(page, 161.4, 574.6, 8.5, 10.8, fontBold);
+    else if (altaPor.includes('fuga')) this.drawXInBox(page, 120.6, 558.1, 8.5, 10.8, fontBold);
+    else if (altaPor.includes('voluntad')) this.drawXInBox(page, 161.4, 558.1, 8.5, 10.8, fontBold);
+    else this.drawXInBox(page, 120.6, 574.6, 8.5, 10.8, fontBold);
+
+    // 11. MUJER EN EDAD FÉRTIL (solo aplica a pacientes de sexo femenino)
+    if (esMujer) {
+      const mef = String(datos.mujer_edad_fertil || '').toLowerCase();
+      if (mef.includes('embarazo') && !mef.includes('no estaba')) {
+        this.drawXInBox(page, 136.9, 538.9, 8.7, 10.9, fontBold);
+        const semRaw = datos.semanas_gestacion || paciente.semanas_gestacion || '';
+        const semInt = parseInt(String(semRaw), 10);
+        if (!isNaN(semInt) && semInt > 0) {
+          this.drawBoxesCentered(page, String(semInt).padStart(2, '0'), 193.5, 541.5, 8.25, fontBold, 6.5, 2);
+        }
+      } else if (mef.includes('puerperio') && !mef.includes('no estaba')) {
+        this.drawXInBox(page, 234.8, 538.9, 8.7, 10.9, fontBold);
+      } else {
+        this.drawXInBox(page, 398.8, 538.9, 8.5, 10.9, fontBold);
+      }
+    }
+
+    // 12. AFECCIONES TRATADAS: AFECCIÓN PRINCIPAL, COMORBILIDADES (1..6), CAUSA EXTERNA, HOJA DE LESIONES
+    const afecPrinc = String(datos.afeccion_principal || '').trim().toUpperCase();
+    if (afecPrinc) {
+      this.drawAt(page, afecPrinc, 76.0, 507.5, fontBold, 6.5, 432);
+    }
+    const cieMain = String(datos.afeccion_principal_cie || '').replace('.', '').trim().toUpperCase();
+    if (cieMain) {
+      this.drawBoxesCentered(page, cieMain, 520.25, 507.5, 8.19, fontBold, 6.5, 4);
+    }
+
+    let comorbs: any[] = [];
+    try {
+      comorbs = Array.isArray(datos.comorbilidades)
+        ? datos.comorbilidades
+        : (typeof datos.comorbilidades === 'string' ? JSON.parse(datos.comorbilidades || '[]') : []);
+    } catch { comorbs = []; }
+
+    const comorbY = [490.0, 476.8, 463.8, 450.8, 437.8, 424.5];
+    for (let i = 0; i < Math.min(comorbs.length, comorbY.length); i++) {
+      const it = comorbs[i];
+      if (!it) continue;
+      const desc = typeof it === 'string' ? it : (it.diagnostico || it.nombre || '');
+      const cie = typeof it === 'object' ? (it.cie10 || it.codigo || '') : '';
+      if (desc) this.drawAt(page, String(desc).trim().toUpperCase(), 80.0, comorbY[i], font, 6.3, 428);
+      if (cie) this.drawBoxesCentered(page, String(cie).replace('.', '').trim().toUpperCase(), 520.25, comorbY[i], 8.19, fontBold, 6.5, 4);
+    }
+
+    if (datos.causa_externa && String(datos.causa_externa).trim() && String(datos.causa_externa).trim().toUpperCase() !== 'N/A') {
+      this.drawAt(page, String(datos.causa_externa).trim().toUpperCase(), 78.0, 391.2, font, 6.3, 430);
+    }
+
+    if (datos.hoja_lesiones_violencia) {
+      this.drawXInBox(page, 227.0, 376.7, 8.2, 10.1, fontBold);
+      if (datos.hoja_lesiones_folio) {
+        const folLes = String(datos.hoja_lesiones_folio).trim().toUpperCase();
+        const folAlnum = folLes.replace(/[^A-Z0-9]/g, '');
+        if (folAlnum.length <= 8) {
+          this.drawBoxesCentered(page, folAlnum, 373.25, 379.5, 8.16, fontBold, 6.5, 8);
+        } else {
+          this.drawAt(page, folLes, 374.5, 379.5, fontBold, 6.2, 64);
+        }
+      }
+    } else {
+      this.drawXInBox(page, 251.2, 376.7, 7.8, 10.1, fontBold);
+    }
+
+    // 13. INTERCONSULTAS EN URGENCIAS (3 FILAS + CASILLA NINGUNA)
+    let inters: any[] = [];
+    try {
+      inters = Array.isArray(datos.interconsultas_urgencias)
+        ? datos.interconsultas_urgencias
+        : (typeof datos.interconsultas_urgencias === 'string' ? JSON.parse(datos.interconsultas_urgencias || '[]') : []);
+    } catch { inters = []; }
+    const intersValidas = inters.filter((it) => it && (it.especialidad || it.medico_nombre || it.nombre || it.cedula || it.curp));
+
+    if (intersValidas.length === 0) {
+      // Marcar casilla NINGUNA (x=57.2..66.4, y=342.4..350.6)
+      this.drawXInBox(page, 57.2, 342.4, 9.2, 8.2, fontBold, 7.0);
+    } else {
+      const interCedY = [356.8, 328.8, 300.8];
+      const interRowY = [343.2, 315.4, 287.6];
+      for (let i = 0; i < Math.min(intersValidas.length, 3); i++) {
+        const it = intersValidas[i];
+        if (it.especialidad) {
+          this.drawAt(page, String(it.especialidad).trim().toUpperCase(), 80.0, interRowY[i], font, 6.2, 106);
+        }
+        if (it.cedula) {
+          this.drawBoxesCentered(page, String(it.cedula), 446.88, interCedY[i], 8.16, fontBold, 6.2, 13);
+        }
+
+        const tieneApellidosSeparados = Boolean(it.primer_apellido || it.segundo_apellido);
+        let nom = '';
+        let pAp = '';
+        let sAp = '';
+        if (tieneApellidosSeparados) {
+          nom = String(it.medico_nombre || it.nombre_solo || it.nombre || '').trim().toUpperCase();
+          pAp = String(it.primer_apellido || '').trim().toUpperCase();
+          sAp = String(it.segundo_apellido || '').trim().toUpperCase();
+        } else {
+          const docParts = this.splitNombre(it.medico_nombre || it.nombre || '');
+          nom = (it.nombre_solo || docParts.nombres || '').toUpperCase();
+          pAp = docParts.primerApellido.toUpperCase();
+          sAp = docParts.segundoApellido.toUpperCase();
+        }
+        if (nom) this.drawAt(page, nom, 198.0, interRowY[i], font, 6.2, 84);
+        if (pAp) this.drawAt(page, pAp, 286.0, interRowY[i], font, 6.2, 65);
+        if (sAp) this.drawAt(page, sAp, 355.0, interRowY[i], font, 6.2, 54);
+        // CURP especialista: 18 casillas exactas x=414.12..561.0
+        if (it.curp) {
+          this.drawBoxesCentered(page, String(it.curp), 414.12, interRowY[i] + 1.0, 8.16, fontBold, 6.2, 18);
+        }
+      }
+    }
+
+    // 14. PROCEDIMIENTOS EN URGENCIAS (5 FILAS + CÓDIGO CIE-9 MC 4 casillas x=520.25..553.0)
+    let procs: any[] = [];
+    try {
+      procs = Array.isArray(datos.procedimientos_realizados)
+        ? datos.procedimientos_realizados
+        : (typeof datos.procedimientos_realizados === 'string'
+            ? (datos.procedimientos_realizados.startsWith('[') ? JSON.parse(datos.procedimientos_realizados) : [datos.procedimientos_realizados])
+            : []);
+    } catch { procs = []; }
+
+    const procY = [258.5, 244.0, 229.5, 214.5, 200.0];
     for (let i = 0; i < Math.min(procs.length, procY.length); i++) {
       const it = procs[i];
+      if (!it) continue;
       const desc = typeof it === 'string' ? it : (it.procedimiento || it.nombre || '');
       const cie9 = typeof it === 'object' ? (it.cie9 || it.codigo || '') : '';
-      this.drawAt(page, String(desc).toUpperCase(), 75.0, procY[i], font, 6.5, 425);
-      if (cie9) this.drawBoxes(page, String(cie9).replace('.', '').toUpperCase(), 510.0, procY[i], 8.16, fontBold, 6.5, 5);
+      if (desc) this.drawAt(page, String(desc).trim().toUpperCase(), 65.0, procY[i], font, 6.3, 444);
+      if (cie9) this.drawBoxesCentered(page, String(cie9).replace('.', '').trim().toUpperCase(), 520.25, procY[i], 8.19, fontBold, 6.5, 4);
     }
 
-    // 15. MEDICAMENTOS (6 FILAS)
-    const meds = Array.isArray(datos.medicamentos_administrados) ? datos.medicamentos_administrados : (typeof datos.medicamentos_administrados === 'string' ? (datos.medicamentos_administrados.startsWith('[') ? JSON.parse(datos.medicamentos_administrados) : [datos.medicamentos_administrados]) : []);
-    const medY = [170.0, 156.5, 142.5, 129.0, 113.5, 98.5];
+    // 15. MEDICAMENTOS SUMINISTRADOS (6 FILAS) + SECCIÓN MENORES DE 5 AÑOS (IRAS / EDAS)
+    let meds: any[] = [];
+    try {
+      meds = Array.isArray(datos.medicamentos_administrados)
+        ? datos.medicamentos_administrados
+        : (typeof datos.medicamentos_administrados === 'string'
+            ? (datos.medicamentos_administrados.startsWith('[') ? JSON.parse(datos.medicamentos_administrados) : [datos.medicamentos_administrados])
+            : []);
+    } catch { meds = []; }
+
+    const medY = [169.2, 155.8, 142.2, 128.8, 113.8, 98.8];
     for (let i = 0; i < Math.min(meds.length, medY.length); i++) {
       const it = meds[i];
+      if (!it) continue;
       const nom = typeof it === 'string' ? it : (it.medicamento || it.nombre || '');
       const pres = typeof it === 'object' ? (it.presentacion || it.dosis || '') : '';
-      this.drawAt(page, String(nom).toUpperCase(), 60.0, medY[i], font, 6.5, 160);
-      if (pres) this.drawAt(page, String(pres).toUpperCase(), 230.0, medY[i], font, 6.5, 120);
+      if (i === 0 && (nom || pres)) {
+        // Cubrir sutilmente las etiquetas guía "Nombre genérico" / "Presentación" dentro de la fila 1 si se captura el medicamento #1
+        page.drawRectangle({ x: 64, y: 167.2, width: 286, height: 11.5, color: rgb(1, 1, 1) });
+      }
+      if (nom) this.drawAt(page, String(nom).trim().toUpperCase(), 65.0, medY[i], font, 6.2, 145);
+      if (pres) this.drawAt(page, String(pres).trim().toUpperCase(), 215.0, medY[i], font, 6.2, 134);
     }
 
-    // 16. MÉDICO RESPONSABLE
-    const medResp = datos.medico_responsable || paciente.medico_tratante || 'DR. ALEJANDRO MENDOZA VARGAS';
-    const medParts = this.splitNombre(medResp);
-    this.drawAt(page, medParts.nombres.toUpperCase(), 78.0, 64.0, fontBold, 7, 160);
-    this.drawAt(page, medParts.primerApellido.toUpperCase(), 245.0, 64.0, fontBold, 7, 120);
-    this.drawAt(page, medParts.segundoApellido.toUpperCase(), 370.0, 64.0, fontBold, 7, 120);
-    if (datos.medico_curp) {
-      this.drawBoxes(page, datos.medico_curp, 81.5, 44.0, 8.16, fontBold, 6.5, 18);
+    // Menores de 5 años (IRAS / EDAS) si se capturó
+    let men5: any = null;
+    try {
+      men5 = typeof datos.seccion_menores_5_anios === 'string'
+        ? JSON.parse(datos.seccion_menores_5_anios || '{}')
+        : (datos.seccion_menores_5_anios || null);
+    } catch { men5 = null; }
+    if (men5 && typeof men5 === 'object') {
+      const iras = String(men5.iras || '').toLowerCase();
+      if (iras.includes('sintom') || iras === '1') this.drawXInBox(page, 447.0, 141.0, 8.6, 10.8, fontBold);
+      else if (iras.includes('antib') || iras === '2') this.drawXInBox(page, 447.0, 127.0, 8.6, 10.8, fontBold);
+      else if (iras.includes('antiv') || iras === '3') this.drawXInBox(page, 447.0, 111.0, 8.6, 10.8, fontBold);
+
+      const plan = String(men5.edas_plan || men5.plan || '').trim().toUpperCase();
+      if (plan === 'A') this.drawXInBox(page, 504.2, 141.0, 8.6, 10.8, fontBold);
+      else if (plan === 'B') this.drawXInBox(page, 520.8, 141.0, 8.6, 10.8, fontBold);
+      else if (plan === 'C') this.drawXInBox(page, 553.2, 141.0, 8.6, 10.8, fontBold);
+
+      if (men5.sobres !== undefined && men5.sobres !== null && String(men5.sobres).trim() !== '') {
+        this.drawBoxesCentered(page, String(men5.sobres).padStart(2, '0'), 503.8, 129.8, 8.25, fontBold, 6.5, 2);
+      }
     }
-    const medCed = datos.medico_cedula || 'CED1732599';
-    this.drawBoxes(page, medCed, 302.0, 44.0, 8.16, fontBold, 6.5, 10);
-    this.drawAt(page, 'FIRMA Y SELLO', 450.0, 44.0, fontBold, 6.5);
+
+    // 16. PROFESIONAL DE LA SALUD RESPONSABLE (sin colisión con "NOMBRE:", casillas CURP y CÉDULA exactas)
+    const medResp = String(datos.medico_responsable || paciente.medico_tratante || '').trim();
+    if (medResp) {
+      const medParts = this.splitNombre(medResp);
+      this.drawAt(page, medParts.nombres.toUpperCase(), 88.0, 62.8, fontBold, 7.0, 158);
+      this.drawAt(page, medParts.primerApellido.toUpperCase(), 255.0, 62.8, fontBold, 7.0, 152);
+      this.drawAt(page, medParts.segundoApellido.toUpperCase(), 418.0, 62.8, fontBold, 7.0, 142);
+    }
+    if (datos.medico_curp) {
+      // C.U.R.P. responsable: 18 casillas exactas x=79.50..226.50
+      this.drawBoxesCentered(page, datos.medico_curp, 79.50, 43.2, 8.16, fontBold, 6.5, 18);
+    }
+    const medCed = String(datos.medico_cedula || '').trim();
+    if (medCed) {
+      // CÉDULA PROFESIONAL: 10 casillas exactas x=299.88..381.38
+      this.drawBoxesCentered(page, medCed, 299.88, 43.2, 8.15, fontBold, 6.5, 10);
+    }
 
     const bytes = await doc.save();
     this.sendDoc(res, `SINBA16_${paciente.expediente_clinico || 'doc'}`, bytes);
@@ -1054,10 +1349,10 @@ export class OfficialPdfService {
     } else if (paciente.edad_dias) {
       this.drawBoxes(page, String(paciente.edad_dias).padStart(2, '0'), 176.0, 888.7, 8.16, fontBold, 6.5, 2);
     }
-    const sexo = String(paciente.sexo || '').toUpperCase();
-    if (sexo.startsWith('H') || sexo === 'MASCULINO') {
+    const sexo = String(paciente.sexo || '').trim().toUpperCase();
+    if (sexo === 'M' || sexo === 'H' || sexo.startsWith('MASC') || sexo.startsWith('HOMBRE')) {
       this.drawX(page, 413.0, 888.7, fontBold);
-    } else if (sexo.startsWith('M') || sexo.startsWith('F') || sexo === 'FEMENINO') {
+    } else if (sexo === 'F' || sexo.startsWith('FEM') || sexo.startsWith('MUJ')) {
       this.drawX(page, 453.0, 888.7, fontBold);
     } else if (sexo.includes('INTER')) {
       this.drawX(page, 493.0, 888.7, fontBold);
