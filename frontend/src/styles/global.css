@@ -550,6 +550,15 @@ a:hover {
   gap: 12px;
 }
 
+.form-actions-bar button,
+.form-actions-bar a.btn {
+  flex-shrink: 0;
+}
+
+.form-actions-bar > div:empty {
+  display: none;
+}
+
 .search-control-wrap {
   position: relative;
   flex: 1 1 260px;

@@ -1030,6 +1030,22 @@
     flex-direction: column;
     align-items: center;
     width: 100%;
+    max-width: 436px;
+    background: linear-gradient(135deg, #004D35 0%, #066A4B 100%);
+    border-radius: 18px;
+    padding: 20px 18px;
+    box-sizing: border-box;
+    box-shadow: 0 12px 28px rgba(0, 77, 53, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+  }
+
+  .wave-norm-tag {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 100%;
+    padding: 6px 10px;
+    font-size: 11px;
+    gap: 5px;
   }
 
   .bg-photo-layer {
@@ -1040,7 +1056,7 @@
   }
 
   .bg-wave-svg {
-    height: 45%;
+    display: none;
   }
 
   .unified-bottom-bar {
@@ -1057,10 +1073,19 @@
     width: 100%;
   }
 
+  .motto-content {
+    color: #004D35;
+    font-weight: 600;
+  }
+
+  .motto-pulse-icon {
+    color: #087F5B;
+  }
+
   .bottom-bar-divider {
     margin: 0 auto;
     width: min(320px, 100%);
-    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.25) 50%, transparent 100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(0, 77, 53, 0.25) 50%, transparent 100%);
   }
 
   .bottom-bar-right {
