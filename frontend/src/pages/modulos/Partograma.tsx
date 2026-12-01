@@ -1,6 +1,11 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { partograma, openOfficialPdf } from '../../services/api';
+import {
+  calcularFppDesdeFum,
+  calcularSdgDesdeFum,
+  esFechaFutura,
+} from '../../utils/obstetricia';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente } from '../../utils/pacienteDisplay';
@@ -83,6 +88,8 @@ export default function PartogramaMod() {
   };
 
   const [ingreso, setIngreso] = useState(defaultIngreso);
+  const [fppManualOverride, setFppManualOverride] = useState(false);
+  const [sdgManualOverride, setSdgManualOverride] = useState(false);
 
   // Formulario de Medición Horaria (Página 2 / Bitácora)
   const defaultForm = {
@@ -102,7 +109,12 @@ export default function PartogramaMod() {
 
   const [form, setForm] = useState(defaultForm);
 
-  useEffect(() => { loadData(); }, [id]);
+  useEffect(() => {
+    loadData();
+    const handleSynced = () => loadData(false);
+    window.addEventListener('offline:synced', handleSynced);
+    return () => window.removeEventListener('offline:synced', handleSynced);
+  }, [id]);
 
   async function loadData(showSpinner = true) {
     if (showSpinner) setLoading(true);
@@ -119,6 +131,18 @@ export default function PartogramaMod() {
         }
         if (resIngreso.data) {
           const d = resIngreso.data;
+          const fumLoaded = d.fecha_ultima_menstruacion
+            ? String(d.fecha_ultima_menstruacion).substring(0, 10)
+            : (resIngreso.paciente?.fecha_ultima_menstruacion
+                ? String(resIngreso.paciente.fecha_ultima_menstruacion).substring(0, 10)
+                : '');
+          const fppAuto = calcularFppDesdeFum(fumLoaded);
+          const fppLoaded = d.fecha_probable_parto
+            ? String(d.fecha_probable_parto).substring(0, 10)
+            : fppAuto;
+          setFppManualOverride(Boolean(fppLoaded && fppAuto && fppLoaded !== fppAuto));
+          setSdgManualOverride(Boolean(d.semanas_gestacion));
+
           setIngreso({
             unidad_medica: d.unidad_medica || 'Hospital General San Felipe del Progreso',
             fecha: d.fecha ? String(d.fecha).substring(0, 10) : today,
@@ -129,8 +153,8 @@ export default function PartogramaMod() {
             abortos: d.abortos ?? 0,
             hijos_vivos: d.hijos_vivos ?? 1,
             fecha_ultimo_parto: d.fecha_ultimo_parto ? String(d.fecha_ultimo_parto).substring(0, 10) : '',
-            fecha_ultima_menstruacion: d.fecha_ultima_menstruacion ? String(d.fecha_ultima_menstruacion).substring(0, 10) : '',
-            fecha_probable_parto: d.fecha_probable_parto ? String(d.fecha_probable_parto).substring(0, 10) : '',
+            fecha_ultima_menstruacion: fumLoaded,
+            fecha_probable_parto: fppLoaded,
             semanas_gestacion: d.semanas_gestacion || '',
             control_prenatal: d.control_prenatal !== false,
             num_consultas: d.num_consultas ?? 0,
@@ -170,8 +194,18 @@ export default function PartogramaMod() {
             medico_cedula: d.medico_cedula || d.medico_cedula_val || resIngreso.cedula_sugerida || '',
           });
         } else {
+          const pacFum = resIngreso.paciente?.fecha_ultima_menstruacion
+            ? String(resIngreso.paciente.fecha_ultima_menstruacion).substring(0, 10)
+            : '';
+          const fppAuto = calcularFppDesdeFum(pacFum);
+          const sdgAuto = calcularSdgDesdeFum(pacFum, today);
+          setFppManualOverride(false);
+          setSdgManualOverride(false);
           setIngreso(prev => ({
             ...prev,
+            fecha_ultima_menstruacion: prev.fecha_ultima_menstruacion || pacFum,
+            fecha_probable_parto: prev.fecha_probable_parto || fppAuto,
+            semanas_gestacion: prev.semanas_gestacion || (sdgAuto && sdgAuto.semanas >= 10 && sdgAuto.semanas <= 45 ? sdgAuto.formato : ''),
             medico_responsable: resIngreso.medico_sugerido || prev.medico_responsable || '',
             medico_cedula: resIngreso.cedula_sugerida || prev.medico_cedula || '',
           }));
@@ -701,11 +735,45 @@ export default function PartogramaMod() {
                     onKeyDown={e => { if (['e', 'E', '+', '-'].includes(e.key)) e.preventDefault(); }}
                     onChange={e => {
                       const v = e.target.value.replace(/[^0-9.]/g, '');
+                      setSdgManualOverride(Boolean(v));
                       setIngreso(p => ({ ...p, semanas_gestacion: v }));
                     }} 
                     style={{ textAlign: 'center', fontWeight: 700, fontSize: 14, background: '#fdf2f8', borderColor: '#f472b6' }} 
                     required
                   />
+                  {(() => {
+                    const sdgCalc = calcularSdgDesdeFum(ingreso.fecha_ultima_menstruacion, ingreso.fecha || today);
+                    if (!sdgCalc || sdgCalc.semanas < 10 || sdgCalc.semanas > 45) return null;
+                    if (ingreso.semanas_gestacion === sdgCalc.formato) {
+                      return (
+                        <small style={{ fontSize: 10, color: '#9d174d', textAlign: 'center', marginTop: 3, display: 'block' }}>
+                          Auto FUM ({sdgCalc.texto})
+                        </small>
+                      );
+                    }
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSdgManualOverride(false);
+                          setIngreso(p => ({ ...p, semanas_gestacion: sdgCalc.formato }));
+                        }}
+                        style={{
+                          marginTop: 3,
+                          fontSize: 10,
+                          color: '#be185d',
+                          background: 'transparent',
+                          border: 'none',
+                          padding: 0,
+                          cursor: 'pointer',
+                          textDecoration: 'underline',
+                          width: '100%',
+                        }}
+                      >
+                        Usar FUM: {sdgCalc.formato}
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
             </div>
@@ -718,17 +786,95 @@ export default function PartogramaMod() {
                   id="parto-fum"
                   type="date" 
                   value={ingreso.fecha_ultima_menstruacion} 
-                  onChange={e => setIngreso(p => ({ ...p, fecha_ultima_menstruacion: e.target.value }))} 
+                  onChange={e => {
+                    const nuevaFum = e.target.value;
+                    const fppAuto = calcularFppDesdeFum(nuevaFum);
+                    const sdgAuto = calcularSdgDesdeFum(nuevaFum, ingreso.fecha || today);
+                    setFppManualOverride(false);
+                    setIngreso(p => ({
+                      ...p,
+                      fecha_ultima_menstruacion: nuevaFum,
+                      fecha_probable_parto: nuevaFum ? fppAuto : (fppManualOverride ? p.fecha_probable_parto : ''),
+                      semanas_gestacion:
+                        nuevaFum && sdgAuto && sdgAuto.semanas >= 10 && sdgAuto.semanas <= 45 && (!sdgManualOverride || !p.semanas_gestacion)
+                          ? sdgAuto.formato
+                          : p.semanas_gestacion,
+                    }));
+                  }} 
                 />
+                {esFechaFutura(ingreso.fecha_ultima_menstruacion) && (
+                  <small style={{ color: '#b45309', fontSize: 11, marginTop: 3, display: 'block', fontWeight: 600 }}>
+                    La F.U.M. es posterior a hoy; verifica la fecha capturada.
+                  </small>
+                )}
               </div>
               <div className="form-group">
-                <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>F.P.P. (Fecha Probable de Parto)</label>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                  <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', margin: 0 }}>
+                    F.P.P. (Fecha Probable de Parto)
+                  </label>
+                  {ingreso.fecha_ultima_menstruacion && !fppManualOverride && ingreso.fecha_probable_parto && (
+                    <span
+                      data-testid="fpp-auto-badge"
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: '#065f46',
+                        background: '#d1fae5',
+                        border: '1px solid #6ee7b7',
+                        borderRadius: 999,
+                        padding: '1px 7px',
+                      }}
+                    >
+                      AUTO · 40 sem
+                    </span>
+                  )}
+                  {ingreso.fecha_ultima_menstruacion && fppManualOverride && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fppAuto = calcularFppDesdeFum(ingreso.fecha_ultima_menstruacion);
+                        setFppManualOverride(false);
+                        setIngreso(p => ({ ...p, fecha_probable_parto: fppAuto }));
+                      }}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: '#0f3f2f',
+                        background: '#ecfdf5',
+                        border: '1px solid #a7f3d0',
+                        borderRadius: 999,
+                        padding: '1px 7px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Recalcular por F.U.M.
+                    </button>
+                  )}
+                </div>
                 <input 
                   id="parto-fpp"
                   type="date" 
                   value={ingreso.fecha_probable_parto} 
-                  onChange={e => setIngreso(p => ({ ...p, fecha_probable_parto: e.target.value }))} 
+                  onChange={e => {
+                    const nuevaFpp = e.target.value;
+                    const fppEsperada = calcularFppDesdeFum(ingreso.fecha_ultima_menstruacion);
+                    setFppManualOverride(Boolean(nuevaFpp && fppEsperada && nuevaFpp !== fppEsperada));
+                    setIngreso(p => ({ ...p, fecha_probable_parto: nuevaFpp }));
+                  }} 
+                  style={
+                    ingreso.fecha_ultima_menstruacion && !fppManualOverride && ingreso.fecha_probable_parto
+                      ? { background: '#f0fdf4', borderColor: '#86efac', fontWeight: 600 }
+                      : undefined
+                  }
                 />
+                {ingreso.fecha_ultima_menstruacion && ingreso.fecha_probable_parto && (
+                  <small style={{ color: fppManualOverride ? '#64748b' : '#047857', fontSize: 11, marginTop: 3, display: 'block' }}>
+                    {fppManualOverride
+                      ? 'Editada manualmente (ej. por ultrasonido).'
+                      : 'Calculada automáticamente desde F.U.M. (+280 días / Regla de Naegele).'}
+                  </small>
+                )}
               </div>
               <div className="form-group">
                 <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>Fecha Último Parto</label>

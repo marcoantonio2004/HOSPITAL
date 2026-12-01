@@ -59,6 +59,27 @@ function soloTelefonoValido(tel?: string | null): boolean {
   return /^\d{10}$/.test(digits);
 }
 
+/**
+ * Calcula la Fecha Probable de Parto (F.P.P.) a partir de la F.U.M. (YYYY-MM-DD).
+ * Estándar clínico NOM-007-SSA2 / IMSS: F.U.M. + 280 días exactos (40 semanas, Regla de Naegele).
+ */
+function calcularFppDesdeFum(fum?: string | Date | null): string | null {
+  if (!fum) return null;
+  const iso = fum instanceof Date ? fum.toISOString().slice(0, 10) : String(fum).trim().slice(0, 10);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const y = parseInt(match[1], 10);
+  const m = parseInt(match[2], 10);
+  const d = parseInt(match[3], 10);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  const fpp = new Date(dt.getTime() + 280 * 86_400_000);
+  const fy = fpp.getUTCFullYear();
+  const fm = String(fpp.getUTCMonth() + 1).padStart(2, '0');
+  const fd = String(fpp.getUTCDate()).padStart(2, '0');
+  return `${fy}-${fm}-${fd}`;
+}
+
 // ============================================================
 // PACIENTES
 // ============================================================
@@ -805,7 +826,8 @@ router.post('/', authorize('admin', 'admision', 'medico'), async (req: AuthReque
         toInt(data.menarca, null), data.ritmo_menstrual || null, toInt(data.ivsa, null),
         toInt(data.num_parejas, null), toBool(data.citologia_cervical, false),
         toBool(data.autoexploracion_mamaria, false), data.metodo_planificacion_familiar || null,
-        data.fecha_ultima_menstruacion || null, data.fecha_probable_parto || null,
+        data.fecha_ultima_menstruacion || null,
+        data.fecha_probable_parto || calcularFppDesdeFum(data.fecha_ultima_menstruacion) || null,
         data.fecha_ultimo_parto || null,
         toInt(data.gesta, 0), toInt(data.para, 0), toInt(data.cesarea, 0), toInt(data.aborto, 0),
         toInt(data.num_controles_prenatales, 0), data.lugar_control || null, toInt(data.hijos_vivos, 0),
@@ -992,7 +1014,11 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
         data.autoexploracion_mamaria !== undefined ? toBoolOrNull(data.autoexploracion_mamaria) : current.rows[0].autoexploracion_mamaria,
         data.metodo_planificacion_familiar !== undefined ? data.metodo_planificacion_familiar : current.rows[0].metodo_planificacion_familiar,
         data.fecha_ultima_menstruacion !== undefined ? toDateOrNull(data.fecha_ultima_menstruacion) : current.rows[0].fecha_ultima_menstruacion,
-        data.fecha_probable_parto !== undefined ? toDateOrNull(data.fecha_probable_parto) : current.rows[0].fecha_probable_parto,
+        data.fecha_probable_parto !== undefined
+          ? (toDateOrNull(data.fecha_probable_parto) || calcularFppDesdeFum(data.fecha_ultima_menstruacion))
+          : (data.fecha_ultima_menstruacion !== undefined && !current.rows[0].fecha_probable_parto
+              ? calcularFppDesdeFum(data.fecha_ultima_menstruacion)
+              : current.rows[0].fecha_probable_parto),
         data.fecha_ultimo_parto !== undefined ? toDateOrNull(data.fecha_ultimo_parto) : current.rows[0].fecha_ultimo_parto,
         data.gesta !== undefined ? toIntOrNull(data.gesta) : current.rows[0].gesta,
         data.para !== undefined ? toIntOrNull(data.para) : current.rows[0].para,
@@ -2589,6 +2615,7 @@ router.get('/encuentros/:id/partograma/ingreso', async (req: AuthRequest, res: R
 
     const qPac = await pool.query(
       `SELECT p.nombre, p.apellido_paterno, p.apellido_materno, p.edad, p.expediente_clinico,
+              p.fecha_ultima_menstruacion, p.fecha_probable_parto,
               e.fecha_hora_ingreso,
               CONCAT('Dr. ', pmEnc.nombre, ' ', pmEnc.apellido_paterno, ' ', COALESCE(pmEnc.apellido_materno, '')) as medico_encuentro_nombre,
               pmEnc.cedula_profesional as medico_encuentro_cedula
@@ -2641,6 +2668,8 @@ router.post('/encuentros/:id/partograma/ingreso', authorize('admin', 'medico', '
     const membranasVal = esIntacta ? 'intactas' : (b.membranas || 'rotas');
     const liqVal = esIntacta ? null : (b.liquido_amniotico || null);
     const rpmVal = !esIntacta;
+    const fumVal = b.fecha_ultima_menstruacion || null;
+    const fppVal = b.fecha_probable_parto || calcularFppDesdeFum(fumVal) || null;
 
     const result = await pool.query(
       `INSERT INTO doc_partograma_ingreso (
@@ -2734,7 +2763,7 @@ router.post('/encuentros/:id/partograma/ingreso', authorize('admin', 'medico', '
       [
         encId, b.unidad_medica || 'Hospital General San Felipe del Progreso', b.fecha || new Date(), b.hora || '12:00',
         parseInt(b.gesta) || 0, parseInt(b.para) || 0, parseInt(b.cesareas) || 0, parseInt(b.abortos) || 0, parseInt(b.hijos_vivos) || 0,
-        b.fecha_ultimo_parto || null, b.fecha_ultima_menstruacion || null, b.fecha_probable_parto || null, b.semanas_gestacion || null,
+        b.fecha_ultimo_parto || null, fumVal, fppVal, b.semanas_gestacion || null,
         Boolean(b.control_prenatal), parseInt(b.num_consultas) || 0, b.donde_control || null, parseInt(b.consultas_este_hospital) || 0,
         b.complicaciones_embarazo || null, b.tratamiento_administrado || null,
         b.actividad_uterina_inicio || null, b.contracciones_10min || null,
@@ -2751,6 +2780,17 @@ router.post('/encuentros/:id/partograma/ingreso', authorize('admin', 'medico', '
         b.planos_hodge || 'Plano I', b.posicion || 'OA'
       ]
     );
+
+    // Sincronizar FUM y FPP calculada en la ficha maestra del paciente si fueron capturadas
+    if (fumVal || fppVal) {
+      await pool.query(
+        `UPDATE paciente
+         SET fecha_ultima_menstruacion = COALESCE($1, fecha_ultima_menstruacion),
+             fecha_probable_parto = COALESCE($2, fecha_probable_parto)
+         WHERE id_paciente = (SELECT id_paciente FROM encuentro WHERE id_encuentro = $3)`,
+        [fumVal, fppVal, encId]
+      ).catch(() => {});
+    }
 
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
