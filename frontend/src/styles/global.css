@@ -382,10 +382,19 @@ a:hover {
   justify-content: space-between;
 }
 
+.card-header svg {
+  flex-shrink: 0;
+}
+
+.card-header > svg + h3 {
+  flex: 1 1 0%;
+}
+
 .card-header h3 {
   font-size: 16px;
   font-weight: 600;
   color: var(--primary-dark);
+  min-width: 0;
 }
 
 .card-body {
@@ -1315,25 +1324,131 @@ table tr:hover td {
   }
 
   .form-actions-bar {
-    flex-direction: column-reverse;
+    flex-direction: column;
     align-items: stretch;
-    padding: 12px 14px !important;
+    padding: 14px !important;
+    gap: 10px !important;
   }
 
   .form-actions-bar > *,
-  .form-actions-bar button {
+  .form-actions-bar button,
+  .form-actions-bar a.btn {
     width: 100%;
     justify-content: center;
   }
 
   .form-actions-bar > div {
+    display: flex;
     flex-direction: column;
     align-items: stretch !important;
+    gap: 10px !important;
+    width: 100%;
+  }
+
+  .form-actions-summary {
+    text-align: center;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 768px) {
+  .sinba-row-4,
+  .sinba-row-4-even,
+  .sinba-row-5 {
+    grid-template-columns: 1fr auto !important;
     gap: 8px !important;
+    padding: 10px 12px !important;
+  }
+
+  .sinba-row-4 > input,
+  .sinba-row-4 > select,
+  .sinba-row-4-even > input,
+  .sinba-row-4-even > select,
+  .sinba-row-5 > input,
+  .sinba-row-5 > select {
+    grid-column: 1 / -1;
+    width: 100% !important;
+  }
+
+  .sinba-row-4 > span:first-child,
+  .sinba-row-4-even > span:first-child,
+  .sinba-row-5 > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .sinba-row-4 > button:last-child,
+  .sinba-row-4-even > button:last-child,
+  .sinba-row-5 > button:last-child {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
+
+  .doc-index-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+
+  .doc-index-row-actions {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .form-actions-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px !important;
+    gap: 10px !important;
+  }
+
+  .form-actions-bar > *,
+  .form-actions-bar button,
+  .form-actions-bar a.btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .form-actions-bar > div {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100%;
+  }
+
+  .form-actions-summary {
+    text-align: center;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 12px;
+    line-height: 1.45;
   }
 }
 
 @media (max-width: 640px) {
+  /* Evitar truncamiento "Ex..." del título en la barra móvil superior */
+  .mobile-header .mobile-brand-logo-pill {
+    display: none;
+  }
+
+  .mobile-header .mobile-brand-text h2 {
+    font-size: 14px;
+  }
+
+  .mobile-header .mobile-brand-text span {
+    font-size: 10px;
+  }
+
   h1 {
     font-size: 20px !important;
   }

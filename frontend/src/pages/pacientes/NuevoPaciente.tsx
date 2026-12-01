@@ -338,12 +338,12 @@ export default function NuevoPaciente() {
               type="checkbox"
               checked={esRecienNacidoSinCurp}
               onChange={(e) => handleToggleRecienNacido(e.target.checked)}
-              style={{ width: 18, height: 18, marginTop: 2, accentColor: '#0284c7', cursor: 'pointer' }}
+              style={{ width: 18, height: 18, marginTop: 2, accentColor: '#0284c7', cursor: 'pointer', flexShrink: 0 }}
             />
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, color: esRecienNacidoSinCurp ? '#0369a1' : '#1e293b' }}>
-                <Baby size={18} color={esRecienNacidoSinCurp ? '#0284c7' : '#64748b'} />
-                Caso especial: Ingreso de recién nacido / bebé sin CURP ni registro civil
+                <Baby size={18} color={esRecienNacidoSinCurp ? '#0284c7' : '#64748b'} style={{ flexShrink: 0 }} />
+                <span>Caso especial: Ingreso de recién nacido / bebé sin CURP ni registro civil</span>
               </div>
               <div style={{ fontSize: 12, color: esRecienNacidoSinCurp ? '#0c4a6e' : '#64748b', marginTop: 3, lineHeight: 1.4 }}>
                 Marque esta casilla únicamente cuando ingrese un bebé que aún no cuenta con CURP o nombre registrado. Los campos de CURP, nombre y apellidos dejarán de ser obligatorios y podrá actualizarlos más adelante con el formulario habitual.
@@ -432,7 +432,7 @@ export default function NuevoPaciente() {
                   />
                 </div>
                 <div className="form-group">
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
                     <span>Fecha de Nacimiento *</span>
                     {edadCalculada !== null && (
                       <span style={{ fontSize: 11, fontWeight: 700, color: edadCalculada < 18 ? '#0284c7' : '#15803d' }}>
@@ -754,14 +754,14 @@ export default function NuevoPaciente() {
           </div>
           <div className="card-body">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
-              <div>
-                <label style={{ fontSize: 13, fontWeight: 700, color: '#166534', display: 'block', marginBottom: 6 }}>
+              <div className="form-group">
+                <label style={{ fontSize: 13, fontWeight: 700, color: '#166534', display: 'block', marginBottom: 4 }}>
                   Área hospitalaria de ingreso / destino *
                 </label>
                 <select
                   value={areaIngreso}
                   onChange={(e) => setAreaIngreso(e.target.value)}
-                  style={{ width: '100%', borderColor: '#86efac', fontWeight: 700, background: '#fff', fontSize: 14, padding: '8px 12px', borderRadius: 6 }}
+                  style={{ width: '100%', maxWidth: '100%', minWidth: 0, borderColor: '#86efac', fontWeight: 700, background: '#fff', fontSize: 14, padding: '8px 12px', borderRadius: 6 }}
                   required
                 >
                   <option value="urgencias">Urgencias médicas</option>
@@ -781,18 +781,18 @@ export default function NuevoPaciente() {
                 </span>
               </div>
 
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, flexWrap: 'wrap', gap: 6 }}>
+              <div className="form-group" style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: '6px 12px' }}>
                   <label style={{ fontSize: 13, fontWeight: 700, color: '#166534', margin: 0 }}>
                     Médico responsable asignado
                   </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, color: '#15803d', cursor: 'pointer', fontWeight: 600 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px 14px', flexWrap: 'wrap' }}>
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#15803d', cursor: 'pointer', fontWeight: 600 }}>
                       <input
                         type="checkbox"
                         checked={filtrarPorArea}
                         onChange={(e) => setFiltrarPorArea(e.target.checked)}
-                        style={{ accentColor: '#166534' }}
+                        style={{ accentColor: '#166534', width: 16, height: 16, flexShrink: 0 }}
                       />
                       <span>Filtrar por área de hospitalización</span>
                     </label>
@@ -800,10 +800,10 @@ export default function NuevoPaciente() {
                       <Link
                         to="/personal-medico"
                         target="_blank"
-                        style={{ fontSize: 11.5, color: '#15803d', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                        style={{ fontSize: 12, color: '#15803d', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4, textDecoration: 'none', whiteSpace: 'nowrap' }}
                         title="Solo el Administrador tiene permisos para dar de alta personal y usuarios"
                       >
-                        <UserPlus size={12} /> Gestionar plantilla
+                        <UserPlus size={13} style={{ flexShrink: 0 }} /> Gestionar plantilla
                       </Link>
                     )}
                   </div>
@@ -812,7 +812,7 @@ export default function NuevoPaciente() {
                   value={idMedicoResponsable}
                   onChange={(e) => setIdMedicoResponsable(e.target.value)}
                   disabled={cargandoMedicos}
-                  style={{ width: '100%', borderColor: '#86efac', fontWeight: 600, background: '#fff', fontSize: 14, padding: '8px 12px', borderRadius: 6 }}
+                  style={{ width: '100%', maxWidth: '100%', minWidth: 0, borderColor: '#86efac', fontWeight: 600, background: '#fff', fontSize: 14, padding: '8px 12px', borderRadius: 6 }}
                 >
                   <option value="">-- Sin asignar (Médico de guardia) --</option>
                   {medicosDisponibles.map((m) => (
@@ -851,14 +851,14 @@ export default function NuevoPaciente() {
             ← Cancelar
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: 'var(--text-light)' }}>
+            <span className="form-actions-summary" style={{ fontSize: 12.5, color: 'var(--text-light)' }}>
               Ingreso: <strong style={{ color: '#0f3f2f', textTransform: 'uppercase' }}>{areaIngreso}</strong>
               {idMedicoResponsable && medicos.find((m) => String(m.id_medico) === String(idMedicoResponsable)) && (
                 <> • Médico: <strong style={{ color: '#0f3f2f' }}>Dr(a). {medicos.find((m) => String(m.id_medico) === String(idMedicoResponsable))?.nombre} {medicos.find((m) => String(m.id_medico) === String(idMedicoResponsable))?.apellido_paterno}</strong></>
               )}
             </span>
-            <button type="submit" className="btn btn-success" disabled={saving} style={{ padding: '8px 24px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              {saving ? 'Guardando...' : <><Save size={16} /> Registrar y abrir expediente</>}
+            <button type="submit" className="btn btn-success" disabled={saving} style={{ padding: '10px 24px', fontSize: 14, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {saving ? 'Guardando...' : <><Save size={16} style={{ flexShrink: 0 }} /> Registrar y abrir expediente</>}
             </button>
           </div>
         </div>
