@@ -826,7 +826,7 @@ export default function PartogramaMod() {
                         padding: '1px 7px',
                       }}
                     >
-                      AUTO · 40 sem
+                      AUTO · Naegele
                     </span>
                   )}
                   {ingreso.fecha_ultima_menstruacion && fppManualOverride && (
@@ -872,7 +872,7 @@ export default function PartogramaMod() {
                   <small style={{ color: fppManualOverride ? '#64748b' : '#047857', fontSize: 11, marginTop: 3, display: 'block' }}>
                     {fppManualOverride
                       ? 'Editada manualmente (ej. por ultrasonido).'
-                      : 'Calculada automáticamente desde F.U.M. (+280 días / Regla de Naegele).'}
+                      : 'Calculada automáticamente por Regla de Naegele (F.U.M. + 7 días − 3 meses + 1 año).'}
                   </small>
                 )}
               </div>

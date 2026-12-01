@@ -60,8 +60,8 @@ function soloTelefonoValido(tel?: string | null): boolean {
 }
 
 /**
- * Calcula la Fecha Probable de Parto (F.P.P.) a partir de la F.U.M. (YYYY-MM-DD).
- * Estándar clínico NOM-007-SSA2 / IMSS: F.U.M. + 280 días exactos (40 semanas, Regla de Naegele).
+ * Calcula la Fecha Probable de Parto (F.P.P.) a partir de la F.U.M. (YYYY-MM-DD)
+ * aplicando la Regla de Naegele exacta: F.U.M. + 7 días - 3 meses + 1 año (+9 meses calendario).
  */
 function calcularFppDesdeFum(fum?: string | Date | null): string | null {
   if (!fum) return null;
@@ -73,11 +73,21 @@ function calcularFppDesdeFum(fum?: string | Date | null): string | null {
   const d = parseInt(match[3], 10);
   const dt = new Date(Date.UTC(y, m - 1, d));
   if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
-  const fpp = new Date(dt.getTime() + 280 * 86_400_000);
-  const fy = fpp.getUTCFullYear();
-  const fm = String(fpp.getUTCMonth() + 1).padStart(2, '0');
-  const fd = String(fpp.getUTCDate()).padStart(2, '0');
-  return `${fy}-${fm}-${fd}`;
+
+  // Paso 1: + 7 días
+  const plus7 = new Date(dt.getTime() + 7 * 86_400_000);
+  const py = plus7.getUTCFullYear();
+  const pm = plus7.getUTCMonth();
+  const pd = plus7.getUTCDate();
+
+  // Paso 2: - 3 meses + 1 año (+9 meses calendario con ajuste seguro de fin de mes)
+  const totalMeses = py * 12 + pm + 9;
+  const fy = Math.floor(totalMeses / 12);
+  const fmZero = totalMeses % 12;
+  const maxDiaMes = new Date(Date.UTC(fy, fmZero + 1, 0)).getUTCDate();
+  const fd = Math.min(pd, maxDiaMes);
+
+  return `${fy}-${String(fmZero + 1).padStart(2, '0')}-${String(fd).padStart(2, '0')}`;
 }
 
 // ============================================================

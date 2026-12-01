@@ -5,7 +5,6 @@
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const MS_PER_DAY = 86_400_000;
-export const DIAS_GESTACION_FPP = 280; // 40 semanas exactas (Regla de Naegele estándar)
 
 function parseIsoUtc(iso?: string | null): Date | null {
   if (!iso) return null;
@@ -33,15 +32,33 @@ function formatUtcIso(dt: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+function diasEnMesUtc(year: number, monthZeroBased: number): number {
+  return new Date(Date.UTC(year, monthZeroBased + 1, 0)).getUTCDate();
+}
+
 /**
- * Calcula la Fecha Probable de Parto (F.P.P.) a partir de la F.U.M.
- * Estándar clínico: F.U.M. + 280 días exactos (40.0 semanas de gestación).
+ * Calcula la Fecha Probable de Parto (F.P.P.) a partir de la F.U.M. usando la Regla de Naegele:
+ *   1. Sumar 7 días a la F.U.M.
+ *   2. Restar 3 meses y sumar 1 año (equivalente calendario exacto: +9 meses)
+ * Ajusta el día al último día válido del mes destino (ej. 28/29 feb) si la suma cae en 29-31.
  */
 export function calcularFppDesdeFum(fumIso?: string | null): string {
   const fum = parseIsoUtc(fumIso);
   if (!fum) return '';
-  const fpp = new Date(fum.getTime() + DIAS_GESTACION_FPP * MS_PER_DAY);
-  return formatUtcIso(fpp);
+
+  // Paso 1: F.U.M. + 7 días
+  const plus7 = new Date(fum.getTime() + 7 * MS_PER_DAY);
+  const y = plus7.getUTCFullYear();
+  const m = plus7.getUTCMonth(); // 0..11
+  const d = plus7.getUTCDate();
+
+  // Paso 2: - 3 meses + 1 año (equivalente exacto a +9 meses en los 12 meses del año)
+  const totalMeses = y * 12 + m + 9;
+  const targetY = Math.floor(totalMeses / 12);
+  const targetM = totalMeses % 12;
+  const targetD = Math.min(d, diasEnMesUtc(targetY, targetM));
+
+  return formatUtcIso(new Date(Date.UTC(targetY, targetM, targetD)));
 }
 
 export interface ResultadoSdg {

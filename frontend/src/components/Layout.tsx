@@ -8,7 +8,7 @@ import CredencialesModal from './CredencialesModal';
 import CambioPasswordObligatorioModal from './CambioPasswordObligatorioModal';
 import SmoothImage from './SmoothImage';
 import PageLoader from './PageLoader';
-import { notificacionesApi } from '../services/api';
+import { notificacionesApi, pacientes as pacientesApi } from '../services/api';
 import {
   LayoutDashboard,
   Users,
@@ -74,6 +74,8 @@ export default function Layout() {
       }
     }
     checkNotificaciones();
+    // Precargar catálogo de personal médico en IndexedDB para que los selectores funcionen offline
+    pacientesApi.getPersonalMedico().catch(() => {});
     const interval = setInterval(checkNotificaciones, 30000);
     const handleFocus = () => checkNotificaciones();
     window.addEventListener('focus', handleFocus);
