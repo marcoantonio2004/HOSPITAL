@@ -2,6 +2,30 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Printer, Download, ExternalLink, X, FileText, Loader2, AlertCircle, RefreshCw, WifiOff } from 'lucide-react';
 import { useOffline } from '../context/OfflineContext';
 import { listOutbox } from '../utils/offlineStore';
+import { getApiCacheVersion } from '../services/api';
+
+// Caché breve en memoria de PDFs ya descargados (se invalida al guardar cualquier cambio clínico)
+const PDF_CACHE_TTL_MS = 60_000;
+const PDF_CACHE_MAX = 6;
+const pdfBlobCache = new Map<string, { blob: Blob; expiresAt: number }>();
+
+function getCachedPdfBlob(cacheKey: string): Blob | null {
+  const hit = pdfBlobCache.get(cacheKey);
+  if (!hit) return null;
+  if (Date.now() > hit.expiresAt) {
+    pdfBlobCache.delete(cacheKey);
+    return null;
+  }
+  return hit.blob;
+}
+
+function setCachedPdfBlob(cacheKey: string, blob: Blob) {
+  if (pdfBlobCache.size >= PDF_CACHE_MAX) {
+    const oldestKey = pdfBlobCache.keys().next().value;
+    if (oldestKey) pdfBlobCache.delete(oldestKey);
+  }
+  pdfBlobCache.set(cacheKey, { blob, expiresAt: Date.now() + PDF_CACHE_TTL_MS });
+}
 
 interface PdfModalProps {
   isOpen: boolean;
@@ -73,6 +97,13 @@ export default function PdfModal({
         await syncNow(true);
       }
 
+      // Revisar caché breve en memoria (invalida automáticamente tras cualquier guardado)
+      const cacheKey = `${pdfUrl}|v${getApiCacheVersion()}`;
+      const cachedBlob = getCachedPdfBlob(cacheKey);
+      if (cachedBlob) {
+        return cachedBlob;
+      }
+
       const res = await fetch(pdfUrl, { credentials: 'include' });
       if (!res.ok) {
         const txt = await res.text().catch(() => '');
@@ -85,7 +116,9 @@ export default function PdfModal({
         }
         throw new Error(`Error ${res.status}: ${msg}`);
       }
-      return res.blob();
+      const blob = await res.blob();
+      setCachedPdfBlob(cacheKey, blob);
+      return blob;
     })()
       .then((blob) => {
         if (!isMounted) return;

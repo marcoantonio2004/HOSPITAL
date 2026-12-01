@@ -10,6 +10,7 @@ import { logAudit } from '../middleware/audit';
 import { AuthRequest } from '../types';
 import { PDFGeneratorService } from '../services/pdfGenerator';
 import { OfficialPdfService } from '../services/officialPdfService';
+import { LogoConfigService } from '../services/logoConfig';
 
 const router = Router();
 router.use(authenticate);
@@ -1330,246 +1331,305 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
   const { id, tipo } = req.params;
 
   try {
-    const paciente = await getPacientePorEncuentro(id);
-    if (!paciente) {
-      return res.status(404).json({ success: false, error: 'Encuentro o paciente no encontrado' });
-    }
+    // Lanzar inicialización de logos y consulta de paciente en paralelo con la consulta del documento
+    const logoPromise = LogoConfigService.isReady()
+      ? Promise.resolve()
+      : LogoConfigService.ensureInitialized().catch(() => {});
+    const pacPromise = getPacientePorEncuentro(id);
+
+    const resolveBase = async <T>(docPromise: Promise<T>): Promise<{ paciente: any; docRes: T } | null> => {
+      const [, paciente, docRes] = await Promise.all([logoPromise, pacPromise, docPromise]);
+      if (!paciente) {
+        res.status(404).json({ success: false, error: 'Encuentro o paciente no encontrado' });
+        return null;
+      }
+      return { paciente, docRes };
+    };
 
     switch (tipo) {
       case 'aviso-privacidad': {
-        const q = await pool.query('SELECT * FROM doc_aviso_privacidad WHERE id_encuentro = $1 ORDER BY id_aviso DESC LIMIT 1', [id]);
-        return PDFGeneratorService.generarAvisoPrivacidad(res, q.rows[0] || {}, paciente);
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_aviso_privacidad WHERE id_encuentro = $1 ORDER BY id_aviso DESC LIMIT 1', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarAvisoPrivacidad(res, ctx.docRes.rows[0] || {}, ctx.paciente);
       }
       case 'consentimiento': {
-        const q = await pool.query('SELECT * FROM doc_consentimiento_informado WHERE id_encuentro = $1 ORDER BY id_consentimiento DESC LIMIT 1', [id]);
-        return PDFGeneratorService.generarConsentimiento(res, q.rows[0] || {}, paciente);
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_consentimiento_informado WHERE id_encuentro = $1 ORDER BY id_consentimiento DESC LIMIT 1', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarConsentimiento(res, ctx.docRes.rows[0] || {}, ctx.paciente);
       }
       case 'hoja-frontal': {
-        const q = await pool.query('SELECT * FROM doc_hoja_frontal WHERE id_encuentro = $1', [id]);
-        return PDFGeneratorService.generarHojaFrontal(res, q.rows[0] || {}, paciente);
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_hoja_frontal WHERE id_encuentro = $1', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarHojaFrontal(res, ctx.docRes.rows[0] || {}, ctx.paciente);
       }
       case 'historia-clinica': {
-        const q = await pool.query(`
-          SELECT hc.*,
-                 COALESCE(hc.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
-                 COALESCE(hc.medico_cedula, pm.cedula_profesional) as medico_cedula_val
-          FROM historia_clinica hc
-          LEFT JOIN usuarios u ON hc.registrado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE hc.id_encuentro = $1
-          ORDER BY hc.id_historia_clinica DESC LIMIT 1
-        `, [id]);
-        const datosHC = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT hc.*,
+                   COALESCE(hc.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
+                   COALESCE(hc.medico_cedula, pm.cedula_profesional) as medico_cedula_val
+            FROM historia_clinica hc
+            LEFT JOIN usuarios u ON hc.registrado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE hc.id_encuentro = $1
+            ORDER BY hc.id_historia_clinica DESC LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosHC = ctx.docRes.rows[0] || {};
         if (datosHC.medico_nombre_completo) datosHC.medico_nombre = datosHC.medico_nombre_completo.trim();
         if (datosHC.medico_cedula_val) datosHC.medico_cedula = datosHC.medico_cedula_val;
-        return PDFGeneratorService.generarHCGeneral(res, datosHC, paciente);
+        return PDFGeneratorService.generarHCGeneral(res, datosHC, ctx.paciente);
       }
       case 'hc-pediatrica': {
-        const q = await pool.query(`
-          SELECT hp.*,
-                 COALESCE(hp.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
-                 COALESCE(hp.medico_cedula, pm.cedula_profesional) as medico_cedula_val
-          FROM doc_historia_clinica_pediatrica hp
-          LEFT JOIN usuarios u ON hp.firmado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE hp.id_encuentro = $1
-          ORDER BY hp.id_hc_pediatrica DESC LIMIT 1
-        `, [id]);
-        const datosHP = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT hp.*,
+                   COALESCE(hp.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
+                   COALESCE(hp.medico_cedula, pm.cedula_profesional) as medico_cedula_val
+            FROM doc_historia_clinica_pediatrica hp
+            LEFT JOIN usuarios u ON hp.firmado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE hp.id_encuentro = $1
+            ORDER BY hp.id_hc_pediatrica DESC LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosHP = ctx.docRes.rows[0] || {};
         if (datosHP.medico_nombre_completo) datosHP.medico_nombre = datosHP.medico_nombre_completo.trim();
         if (datosHP.medico_cedula_val) datosHP.medico_cedula = datosHP.medico_cedula_val;
-        return PDFGeneratorService.generarHCPediatrica(res, datosHP, paciente);
+        return PDFGeneratorService.generarHCPediatrica(res, datosHP, ctx.paciente);
       }
       case 'urgencias': {
-        const q = await pool.query(`
-          SELECT nu.*,
-                 COALESCE(nu.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
-                 COALESCE(nu.medico_cedula, pm.cedula_profesional) as medico_cedula_val
-          FROM nota_urgencias nu
-          LEFT JOIN usuarios u ON nu.registrado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE nu.id_encuentro = $1
-          ORDER BY nu.id_nota_urgencias DESC LIMIT 1
-        `, [id]);
-        const datosUrg = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT nu.*,
+                   COALESCE(nu.medico_nombre, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
+                   COALESCE(nu.medico_cedula, pm.cedula_profesional) as medico_cedula_val
+            FROM nota_urgencias nu
+            LEFT JOIN usuarios u ON nu.registrado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE nu.id_encuentro = $1
+            ORDER BY nu.id_nota_urgencias DESC LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosUrg = ctx.docRes.rows[0] || {};
         if (datosUrg.medico_nombre_completo) datosUrg.medico_nombre = datosUrg.medico_nombre_completo.trim();
         if (datosUrg.medico_cedula_val) datosUrg.medico_cedula = datosUrg.medico_cedula_val;
-        return PDFGeneratorService.generarConsultaUrgencias(res, datosUrg, paciente);
+        return PDFGeneratorService.generarConsultaUrgencias(res, datosUrg, ctx.paciente);
       }
       case 'indicaciones': {
-        const qH = await pool.query('SELECT * FROM doc_hoja_indicaciones WHERE id_encuentro = $1 ORDER BY id_hoja_indicaciones DESC LIMIT 1', [id]);
+        const ctx = await resolveBase(
+          Promise.all([
+            pool.query('SELECT * FROM doc_hoja_indicaciones WHERE id_encuentro = $1 ORDER BY id_hoja_indicaciones DESC LIMIT 1', [id]),
+            pool.query(`
+              SELECT io.*
+              FROM doc_indicacion_orden io
+              WHERE io.id_hoja_indicaciones = (
+                SELECT id_hoja_indicaciones FROM doc_hoja_indicaciones
+                WHERE id_encuentro = $1 ORDER BY id_hoja_indicaciones DESC LIMIT 1
+              )
+              ORDER BY io.id_orden ASC
+            `, [id]),
+            pool.query(`
+              SELECT im.id_indicacion as id_orden, im.fecha_hora_registro::date as fecha, im.fecha_hora_registro::time as hora,
+                     im.indicacion,
+                     COALESCE(CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, '')), u.username, 'Médico tratante') as medico_nombre,
+                     COALESCE(im.medico_cedula, pm.cedula_profesional) as medico_cedula
+              FROM indicaciones_medicas im
+              LEFT JOIN usuarios u ON im.registrado_por = u.id_usuario
+              LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+              WHERE im.id_encuentro = $1
+              ORDER BY im.id_indicacion ASC
+            `, [id]),
+          ])
+        );
+        if (!ctx) return;
+        const [qH, qO, qIM] = ctx.docRes;
         const hoja = qH.rows[0] || {};
-        let ordenes: any[] = [];
-        if (hoja.id_hoja_indicaciones) {
-          const qO = await pool.query('SELECT * FROM doc_indicacion_orden WHERE id_hoja_indicaciones = $1 ORDER BY id_orden ASC', [hoja.id_hoja_indicaciones]);
-          ordenes = qO.rows;
-        }
-        if (ordenes.length === 0) {
-          const qIM = await pool.query(`
-            SELECT im.id_indicacion as id_orden, im.fecha_hora_registro::date as fecha, im.fecha_hora_registro::time as hora,
-                   im.indicacion,
-                   COALESCE(CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, '')), u.username, 'Médico tratante') as medico_nombre,
-                   COALESCE(im.medico_cedula, pm.cedula_profesional) as medico_cedula
-            FROM indicaciones_medicas im
-            LEFT JOIN usuarios u ON im.registrado_por = u.id_usuario
-            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-            WHERE im.id_encuentro = $1
-            ORDER BY im.id_indicacion ASC
-          `, [id]);
-          ordenes = qIM.rows;
-        }
-        hoja.ordenes = ordenes;
-        return PDFGeneratorService.generarIndicaciones(res, hoja, paciente);
+        hoja.ordenes = qO.rows.length > 0 ? qO.rows : qIM.rows;
+        return PDFGeneratorService.generarIndicaciones(res, hoja, ctx.paciente);
       }
       case 'nota-egreso': {
-        const q = await pool.query(`
-          SELECT dne.*,
-                 COALESCE(dne.diagnostico_ingreso, 'En estudio') as diagnostico_ingreso,
-                 COALESCE(dne.fecha_ingreso, e.fecha_hora_ingreso::date, CURRENT_DATE) as fecha_ingreso,
-                 COALESCE(dne.unidad_medica, 'Hospital General San Felipe del Progreso') as unidad_medica,
-                 COALESCE(dne.medico_responsable, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
-                 COALESCE(dne.medico_cedula, pm.cedula_profesional) as medico_cedula_val
-          FROM doc_nota_egreso dne
-          RIGHT JOIN encuentro e ON e.id_encuentro = $1
-          LEFT JOIN usuarios u ON dne.firmado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE dne.id_encuentro = $1
-          LIMIT 1
-        `, [id]);
-        const datosEgreso = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT dne.*,
+                   COALESCE(dne.diagnostico_ingreso, 'En estudio') as diagnostico_ingreso,
+                   COALESCE(dne.fecha_ingreso, e.fecha_hora_ingreso::date, CURRENT_DATE) as fecha_ingreso,
+                   COALESCE(dne.unidad_medica, 'Hospital General San Felipe del Progreso') as unidad_medica,
+                   COALESCE(dne.medico_responsable, CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
+                   COALESCE(dne.medico_cedula, pm.cedula_profesional) as medico_cedula_val
+            FROM doc_nota_egreso dne
+            RIGHT JOIN encuentro e ON e.id_encuentro = $1
+            LEFT JOIN usuarios u ON dne.firmado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE dne.id_encuentro = $1
+            LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosEgreso = ctx.docRes.rows[0] || {};
         if (datosEgreso.medico_nombre_completo && !datosEgreso.medico_responsable) {
           datosEgreso.medico_responsable = datosEgreso.medico_nombre_completo.trim();
         }
         if (datosEgreso.medico_cedula_val && !datosEgreso.medico_cedula) {
           datosEgreso.medico_cedula = datosEgreso.medico_cedula_val;
         }
-        return PDFGeneratorService.generarNotaEgreso(res, datosEgreso, paciente);
+        return PDFGeneratorService.generarNotaEgreso(res, datosEgreso, ctx.paciente);
       }
       case 'evolucion': {
-        const q = await pool.query('SELECT * FROM nota_evolucion_diaria WHERE id_encuentro = $1 ORDER BY id_nota_evolucion ASC', [id]);
-        return PDFGeneratorService.generarNotasEvolucion(res, q.rows, paciente);
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM nota_evolucion_diaria WHERE id_encuentro = $1 ORDER BY id_nota_evolucion ASC', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarNotasEvolucion(res, ctx.docRes.rows, ctx.paciente);
       }
       case 'partograma': {
-        const qIngreso = await pool.query(`
-          SELECT dpi.*,
-                 COALESCE(dpi.medico_responsable, CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
-                 COALESCE(dpi.medico_cedula, pm.cedula_profesional) as medico_cedula
-          FROM doc_partograma_ingreso dpi
-          LEFT JOIN usuarios u ON dpi.registrado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON (u.id_medico = pm.id_medico OR dpi.registrado_por = pm.id_medico)
-          WHERE dpi.id_encuentro = $1
-          LIMIT 1
-        `, [id]);
-        let datos = qIngreso.rows[0];
-        if (!datos) {
-          const qPart = await pool.query(`
-            SELECT p.*,
-                   CASE
-                     WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
-                     ELSE NULL
-                   END as medico_nombre
-            FROM partograma p
-            LEFT JOIN usuarios u ON p.registrado_por = u.id_usuario
-            LEFT JOIN personal_medico pm ON (u.id_medico = pm.id_medico OR p.registrado_por = pm.id_medico)
-            WHERE p.id_encuentro = $1
-            ORDER BY p.id_partograma DESC
-            LIMIT 1
-          `, [id]);
-          datos = qPart.rows[0] || {};
-        }
+        const ctx = await resolveBase(
+          Promise.all([
+            pool.query(`
+              SELECT dpi.*,
+                     COALESCE(dpi.medico_responsable, CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) as medico_nombre_completo,
+                     COALESCE(dpi.medico_cedula, pm.cedula_profesional) as medico_cedula
+              FROM doc_partograma_ingreso dpi
+              LEFT JOIN usuarios u ON dpi.registrado_por = u.id_usuario
+              LEFT JOIN personal_medico pm ON (u.id_medico = pm.id_medico OR dpi.registrado_por = pm.id_medico)
+              WHERE dpi.id_encuentro = $1
+              LIMIT 1
+            `, [id]),
+            pool.query(`
+              SELECT p.*,
+                     CASE
+                       WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
+                       ELSE NULL
+                     END as medico_nombre
+              FROM partograma p
+              LEFT JOIN usuarios u ON p.registrado_por = u.id_usuario
+              LEFT JOIN personal_medico pm ON (u.id_medico = pm.id_medico OR p.registrado_por = pm.id_medico)
+              WHERE p.id_encuentro = $1
+              ORDER BY p.id_partograma DESC
+              LIMIT 1
+            `, [id]),
+          ])
+        );
+        if (!ctx) return;
+        const [qIngreso, qPart] = ctx.docRes;
+        const datos = qIngreso.rows[0] || qPart.rows[0] || {};
         if (datos.medico_nombre_completo && !datos.medico_responsable) {
           datos.medico_responsable = datos.medico_nombre_completo;
         }
-        return PDFGeneratorService.generarPartograma(res, datos, paciente);
+        return PDFGeneratorService.generarPartograma(res, datos, ctx.paciente);
       }
       case 'gabinete': {
-        const q = await pool.query(`
-          SELECT g.*,
-                 CASE
-                   WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
-                   ELSE g.medico_solicitante
-                 END as medico_nombre_completo
-          FROM doc_solicitud_gabinete g
-          LEFT JOIN usuarios u ON (g.firmado_por = u.id_usuario OR g.medico_solicitante = u.username)
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE g.id_encuentro = $1
-          ORDER BY g.id_solicitud DESC
-          LIMIT 1
-        `, [id]);
-        const datosGab = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT g.*,
+                   CASE
+                     WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
+                     ELSE g.medico_solicitante
+                   END as medico_nombre_completo
+            FROM doc_solicitud_gabinete g
+            LEFT JOIN usuarios u ON (g.firmado_por = u.id_usuario OR g.medico_solicitante = u.username)
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE g.id_encuentro = $1
+            ORDER BY g.id_solicitud DESC
+            LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosGab = ctx.docRes.rows[0] || {};
         if (datosGab.medico_nombre_completo) {
           datosGab.medico_solicitante = datosGab.medico_nombre_completo.trim();
         }
-        return PDFGeneratorService.generarGabinete(res, datosGab, paciente);
+        return PDFGeneratorService.generarGabinete(res, datosGab, ctx.paciente);
       }
       case 'laboratorio': {
-        const q = await pool.query(`
-          SELECT l.*,
-                 CASE
-                   WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
-                   ELSE l.medico_solicitante
-                 END as medico_nombre_completo,
-                 COALESCE(l.medico_cedula, pm.cedula_profesional) as medico_cedula_calc
-          FROM doc_solicitud_laboratorio l
-          LEFT JOIN usuarios u ON (l.firmado_por = u.id_usuario OR l.medico_solicitante = u.username)
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE l.id_encuentro = $1
-          ORDER BY l.id_solicitud_lab DESC
-          LIMIT 1
-        `, [id]);
-        const datosLab = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT l.*,
+                   CASE
+                     WHEN pm.id_medico IS NOT NULL THEN CONCAT('DR. ', pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))
+                     ELSE l.medico_solicitante
+                   END as medico_nombre_completo,
+                   COALESCE(l.medico_cedula, pm.cedula_profesional) as medico_cedula_calc
+            FROM doc_solicitud_laboratorio l
+            LEFT JOIN usuarios u ON (l.firmado_por = u.id_usuario OR l.medico_solicitante = u.username)
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE l.id_encuentro = $1
+            ORDER BY l.id_solicitud_lab DESC
+            LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosLab = ctx.docRes.rows[0] || {};
         if (datosLab.medico_nombre_completo) {
           datosLab.medico_solicitante = datosLab.medico_nombre_completo.trim();
         }
         if (datosLab.medico_cedula_calc && !datosLab.medico_cedula) {
           datosLab.medico_cedula = datosLab.medico_cedula_calc;
         }
-        return PDFGeneratorService.generarLaboratorio(res, datosLab, paciente);
+        return PDFGeneratorService.generarLaboratorio(res, datosLab, ctx.paciente);
       }
       case 'interconsulta': {
-        const q = await pool.query(`
-          SELECT ic.*,
-                 COALESCE(ic.medico_solicitante_nombre, CONCAT(pms.nombre, ' ', pms.apellido_paterno, ' ', COALESCE(pms.apellido_materno, ''))) as medico_solicitante_calc,
-                 COALESCE(ic.medico_receptor_nombre, CONCAT(pmr.nombre, ' ', pmr.apellido_paterno, ' ', COALESCE(pmr.apellido_materno, ''))) as medico_receptor_calc
-          FROM interconsulta ic
-          LEFT JOIN personal_medico pms ON ic.medico_solicitante = pms.id_medico
-          LEFT JOIN personal_medico pmr ON ic.medico_receptor = pmr.id_medico
-          WHERE ic.id_encuentro = $1
-          ORDER BY ic.id_interconsulta DESC
-          LIMIT 1
-        `, [id]);
-        const datosIC = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT ic.*,
+                   COALESCE(ic.medico_solicitante_nombre, CONCAT(pms.nombre, ' ', pms.apellido_paterno, ' ', COALESCE(pms.apellido_materno, ''))) as medico_solicitante_calc,
+                   COALESCE(ic.medico_receptor_nombre, CONCAT(pmr.nombre, ' ', pmr.apellido_paterno, ' ', COALESCE(pmr.apellido_materno, ''))) as medico_receptor_calc
+            FROM interconsulta ic
+            LEFT JOIN personal_medico pms ON ic.medico_solicitante = pms.id_medico
+            LEFT JOIN personal_medico pmr ON ic.medico_receptor = pmr.id_medico
+            WHERE ic.id_encuentro = $1
+            ORDER BY ic.id_interconsulta DESC
+            LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosIC = ctx.docRes.rows[0] || {};
         if (datosIC.medico_solicitante_calc && !datosIC.medico_solicitante_nombre) {
           datosIC.medico_solicitante_nombre = datosIC.medico_solicitante_calc.trim();
         }
         if (datosIC.medico_receptor_calc && !datosIC.medico_receptor_nombre) {
           datosIC.medico_receptor_nombre = datosIC.medico_receptor_calc.trim();
         }
-        return PDFGeneratorService.generarInterconsulta(res, datosIC, paciente);
+        return PDFGeneratorService.generarInterconsulta(res, datosIC, ctx.paciente);
       }
       case 'sinba-14': {
-        const q = await pool.query('SELECT * FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1', [id]);
-        return await OfficialPdfService.generarSINBA14(res, q.rows[0] || {}, paciente);
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1', [id])
+        );
+        if (!ctx) return;
+        return await OfficialPdfService.generarSINBA14(res, ctx.docRes.rows[0] || {}, ctx.paciente);
       }
       case 'sinba-16': {
-        const q = await pool.query(`
-          SELECT s.*,
-                 COALESCE(NULLIF(TRIM(s.medico_responsable), ''), CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) AS medico_responsable_calc,
-                 COALESCE(NULLIF(TRIM(s.medico_cedula), ''), pm.cedula_profesional) AS medico_cedula_calc
-          FROM doc_hoja_diaria_urgencias_sinba16 s
-          LEFT JOIN usuarios u ON s.firmado_por = u.id_usuario
-          LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
-          WHERE s.id_encuentro = $1
-          LIMIT 1
-        `, [id]);
-        const datosS16 = q.rows[0] || {};
+        const ctx = await resolveBase(
+          pool.query(`
+            SELECT s.*,
+                   COALESCE(NULLIF(TRIM(s.medico_responsable), ''), CONCAT(pm.nombre, ' ', pm.apellido_paterno, ' ', COALESCE(pm.apellido_materno, ''))) AS medico_responsable_calc,
+                   COALESCE(NULLIF(TRIM(s.medico_cedula), ''), pm.cedula_profesional) AS medico_cedula_calc
+            FROM doc_hoja_diaria_urgencias_sinba16 s
+            LEFT JOIN usuarios u ON s.firmado_por = u.id_usuario
+            LEFT JOIN personal_medico pm ON u.id_medico = pm.id_medico
+            WHERE s.id_encuentro = $1
+            LIMIT 1
+          `, [id])
+        );
+        if (!ctx) return;
+        const datosS16 = ctx.docRes.rows[0] || {};
         if (datosS16.medico_responsable_calc && !datosS16.medico_responsable) {
           datosS16.medico_responsable = datosS16.medico_responsable_calc.trim();
         }
         if (datosS16.medico_cedula_calc && !datosS16.medico_cedula) {
           datosS16.medico_cedula = datosS16.medico_cedula_calc.trim();
         }
-        return await OfficialPdfService.generarSINBA16(res, datosS16, paciente);
+        return await OfficialPdfService.generarSINBA16(res, datosS16, ctx.paciente);
       }
       default:
         return res.status(400).json({ success: false, error: `Tipo de documento inválido: ${tipo}` });

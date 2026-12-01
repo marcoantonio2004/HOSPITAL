@@ -63,8 +63,72 @@ export class LogoConfigService {
   private static cachedLogoDerBuffer: Buffer | null = null;
   private static cachedLogoCentralBuffer: Buffer | null = null;
   private static cachedLogoCentral2Buffer: Buffer | null = null;
+  // Caché en RAM de los logos institucionales predeterminados en JPEG RGB (10x más ligeros y rápidos en PDFKit)
+  private static defaultBannerPdfBuffer: Buffer | null | undefined = undefined;
+  private static defaultLogoIzqPdfBuffer: Buffer | null | undefined = undefined;
+  private static defaultLogoDerPdfBuffer: Buffer | null | undefined = undefined;
   private static isInitialized = false;
   private static initPromise: Promise<void> | null = null;
+
+  private static loadOptimizedAssetBuffer(preferredFiles: string[]): Buffer | null {
+    for (const filename of preferredFiles) {
+      const candidates = [
+        path.resolve(__dirname, '../assets', filename),
+        path.resolve(__dirname, 'assets', filename),
+        path.resolve(__dirname, 'backend/src/assets', filename),
+        path.resolve(__dirname, 'backend/dist/assets', filename),
+        path.resolve(__dirname, '../../src/assets', filename),
+        path.resolve(process.cwd(), 'backend/src/assets', filename),
+        path.resolve(process.cwd(), 'backend/dist/assets', filename),
+        path.resolve(process.cwd(), 'src/assets', filename),
+        path.resolve(process.cwd(), 'dist/assets', filename),
+        path.resolve('/var/task/backend/src/assets', filename),
+        path.resolve('/var/task/backend/dist/assets', filename),
+      ];
+      for (const p of candidates) {
+        if (fs.existsSync(p)) {
+          try {
+            return fs.readFileSync(p);
+          } catch {
+            // probar siguiente
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  private static getDefaultLogoIzqPdfBuffer(): Buffer | null {
+    if (this.defaultLogoIzqPdfBuffer === undefined) {
+      this.defaultLogoIzqPdfBuffer = this.loadOptimizedAssetBuffer([
+        'logo_gobierno_mexico.jpg',
+        'logo_gobierno_mexico.png',
+      ]);
+    }
+    return this.defaultLogoIzqPdfBuffer;
+  }
+
+  private static getDefaultLogoDerPdfBuffer(): Buffer | null {
+    if (this.defaultLogoDerPdfBuffer === undefined) {
+      this.defaultLogoDerPdfBuffer = this.loadOptimizedAssetBuffer([
+        'logo_imss_bienestar.jpg',
+        'logo_imss_bienestar.png',
+        'imss-bienestar-logo.png',
+      ]);
+    }
+    return this.defaultLogoDerPdfBuffer;
+  }
+
+  private static getDefaultBannerPdfBuffer(): Buffer | null {
+    if (this.defaultBannerPdfBuffer === undefined) {
+      this.defaultBannerPdfBuffer = this.loadOptimizedAssetBuffer([
+        'imss_bienestar_banner.jpg',
+        'imss_bienestar_banner.png',
+        'isem_header_banner.png',
+      ]);
+    }
+    return this.defaultBannerPdfBuffer;
+  }
 
   public static isReady(): boolean {
     return this.isInitialized;
@@ -200,19 +264,26 @@ export class LogoConfigService {
    */
   public static async init() {
     try {
-      // 1. Asegurar tabla en la base de datos
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS configuracion_sistema (
-          clave VARCHAR(100) PRIMARY KEY,
-          valor TEXT,
-          descripcion VARCHAR(255),
-          updated_at TIMESTAMPTZ DEFAULT NOW(),
-          updated_by INT REFERENCES usuarios(id_usuario)
-        );
-      `);
-
-      // 2. Leer registros de configuración
-      const res = await pool.query('SELECT clave, valor, updated_at, updated_by FROM configuracion_sistema');
+      // 1. Leer configuración directamente (solo crea la tabla si aún no existe -> evita 1 viaje a BD en cada arranque frío)
+      let res;
+      try {
+        res = await pool.query('SELECT clave, valor, updated_at, updated_by FROM configuracion_sistema');
+      } catch (qErr: any) {
+        if (qErr?.code === '42P01') {
+          await pool.query(`
+            CREATE TABLE IF NOT EXISTS configuracion_sistema (
+              clave VARCHAR(100) PRIMARY KEY,
+              valor TEXT,
+              descripcion VARCHAR(255),
+              updated_at TIMESTAMPTZ DEFAULT NOW(),
+              updated_by INT REFERENCES usuarios(id_usuario)
+            );
+          `);
+          res = await pool.query('SELECT clave, valor, updated_at, updated_by FROM configuracion_sistema');
+        } else {
+          throw qErr;
+        }
+      }
       const rows = res.rows;
       const configMap: Record<string, string> = {};
       let lastUpdated: string | undefined;
@@ -697,10 +768,10 @@ export class LogoConfigService {
         const maxH = 38;
         const logoIzq = (!cfg.usar_predeterminado && this.cachedLogoIzqBuffer)
           ? this.cachedLogoIzqBuffer
-          : this.getLogoGobiernoMexicoPath();
+          : this.getDefaultLogoIzqPdfBuffer();
         const logoDer = (!cfg.usar_predeterminado && this.cachedLogoDerBuffer)
           ? this.cachedLogoDerBuffer
-          : this.getLogoImssBienestarPath();
+          : this.getDefaultLogoDerPdfBuffer();
         const logoCent1 = !cfg.usar_predeterminado ? this.cachedLogoCentralBuffer : null;
         const logoCent2 = !cfg.usar_predeterminado ? this.cachedLogoCentral2Buffer : null;
 
@@ -755,9 +826,9 @@ export class LogoConfigService {
         }
       } catch (err) {
         console.error('Error al dibujar encabezado oficial en PDF:', err);
-        const bannerPath = this.getDefaultBannerPath();
-        if (bannerPath) {
-          doc.image(bannerPath, startX, 14, { fit: [w, 38], align: 'center', valign: 'center' });
+        const bannerBuf = this.getDefaultBannerPdfBuffer();
+        if (bannerBuf) {
+          doc.image(bannerBuf, startX, 14, { fit: [w, 38], align: 'center', valign: 'center' });
         }
       }
     }

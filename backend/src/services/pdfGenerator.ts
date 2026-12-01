@@ -12,6 +12,69 @@ import { LogoConfigService } from './logoConfig';
 import { OfficialPdfService } from './officialPdfService';
 
 export class PDFGeneratorService {
+  // Caché en RAM de fuentes Montserrat y recursos pesados (evita re-lectura de disco en cada PDF)
+  private static cachedMontserratFonts: {
+    reg: Buffer;
+    med: Buffer;
+    semi: Buffer;
+    bold: Buffer;
+  } | null | undefined = undefined;
+  private static cachedPartogramaDiagBuffer: Buffer | null | undefined = undefined;
+
+  private static getMontserratFonts(): { reg: Buffer; med: Buffer; semi: Buffer; bold: Buffer } | null {
+    if (this.cachedMontserratFonts !== undefined) return this.cachedMontserratFonts;
+    const fontCandidates = [
+      path.resolve(__dirname, '../assets/fonts'),
+      path.resolve(__dirname, 'assets/fonts'),
+      path.resolve(__dirname, 'backend/src/assets/fonts'),
+      path.resolve(__dirname, 'backend/dist/assets/fonts'),
+      path.resolve(__dirname, '../../src/assets/fonts'),
+      path.resolve(process.cwd(), 'backend/src/assets/fonts'),
+      path.resolve(process.cwd(), 'backend/dist/assets/fonts'),
+      path.resolve(process.cwd(), 'src/assets/fonts'),
+      '/var/task/backend/src/assets/fonts',
+      '/var/task/backend/dist/assets/fonts',
+    ];
+    for (const dir of fontCandidates) {
+      const reg = path.join(dir, 'Montserrat-Regular.ttf');
+      const med = path.join(dir, 'Montserrat-Medium.ttf');
+      const semi = path.join(dir, 'Montserrat-SemiBold.ttf');
+      const bold = path.join(dir, 'Montserrat-Bold.ttf');
+      if (fs.existsSync(reg) && fs.existsSync(med) && fs.existsSync(semi) && fs.existsSync(bold)) {
+        try {
+          this.cachedMontserratFonts = {
+            reg: fs.readFileSync(reg),
+            med: fs.readFileSync(med),
+            semi: fs.readFileSync(semi),
+            bold: fs.readFileSync(bold),
+          };
+          return this.cachedMontserratFonts;
+        } catch {
+          // intentar siguiente candidato
+        }
+      }
+    }
+    this.cachedMontserratFonts = null;
+    return null;
+  }
+
+  private static getPartogramaDiagramBuffer(): Buffer | null {
+    if (this.cachedPartogramaDiagBuffer !== undefined) return this.cachedPartogramaDiagBuffer;
+    const jpgPath = this.getAssetPath('partograma_diagrams_block.jpg');
+    const pngPath = jpgPath ? null : this.getAssetPath('partograma_diagrams_block.png');
+    const chosen = jpgPath || pngPath;
+    if (chosen && fs.existsSync(chosen)) {
+      try {
+        this.cachedPartogramaDiagBuffer = fs.readFileSync(chosen);
+        return this.cachedPartogramaDiagBuffer;
+      } catch {
+        // fallback
+      }
+    }
+    this.cachedPartogramaDiagBuffer = null;
+    return null;
+  }
+
   /**
    * Resuelve la ruta de cualquier activo de imagen institucional
    */
@@ -94,36 +157,33 @@ export class PDFGeneratorService {
       },
     });
 
-    const fontCandidates = [
-      path.resolve(__dirname, '../assets/fonts'),
-      path.resolve(__dirname, 'assets/fonts'),
-      path.resolve(__dirname, 'backend/src/assets/fonts'),
-      path.resolve(__dirname, 'backend/dist/assets/fonts'),
-      path.resolve(__dirname, '../../src/assets/fonts'),
-      path.resolve(process.cwd(), 'backend/src/assets/fonts'),
-      path.resolve(process.cwd(), 'backend/dist/assets/fonts'),
-      path.resolve(process.cwd(), 'src/assets/fonts'),
-      '/var/task/backend/src/assets/fonts',
-      '/var/task/backend/dist/assets/fonts',
-    ];
-    for (const dir of fontCandidates) {
-      const reg = path.join(dir, 'Montserrat-Regular.ttf');
-      const med = path.join(dir, 'Montserrat-Medium.ttf');
-      const semi = path.join(dir, 'Montserrat-SemiBold.ttf');
-      const bold = path.join(dir, 'Montserrat-Bold.ttf');
-      if (fs.existsSync(reg) && fs.existsSync(med) && fs.existsSync(semi) && fs.existsSync(bold)) {
-        doc.registerFont('Montserrat-Regular', reg);
-        doc.registerFont('Montserrat-Medium', med);
-        doc.registerFont('Montserrat-SemiBold', semi);
-        doc.registerFont('Montserrat-Bold', bold);
-        break;
-      }
+    const fonts = this.getMontserratFonts();
+    if (fonts) {
+      doc.registerFont('Montserrat-Regular', fonts.reg);
+      doc.registerFont('Montserrat-Medium', fonts.med);
+      doc.registerFont('Montserrat-SemiBold', fonts.semi);
+      doc.registerFont('Montserrat-Bold', fonts.bold);
     }
 
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `inline; filename="${filename}.pdf"`);
+    // Ensamblar el PDF en un solo buffer con Content-Length evita ~34 chunks lentos sobre proxy serverless
+    const chunks: Buffer[] = [];
+    doc.on('data', (chunk: Buffer) => chunks.push(chunk));
+    doc.on('error', (err: Error) => {
+      console.error(`Error generando PDF ${filename}:`, err);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: 'Error al generar documento PDF' });
+      } else {
+        res.end();
+      }
+    });
+    doc.on('end', () => {
+      const pdfBuf = Buffer.concat(chunks);
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `inline; filename="${filename}.pdf"`);
+      res.setHeader('Content-Length', String(pdfBuf.length));
+      res.send(pdfBuf);
+    });
 
-    doc.pipe(res);
     return doc;
   }
 
@@ -2662,9 +2722,9 @@ export class PDFGeneratorService {
       lineGap: 2.2,
     });
 
-    const diagBlockPath = this.getAssetPath('partograma_diagrams_block.png');
-    if (diagBlockPath && fs.existsSync(diagBlockPath)) {
-      doc.image(diagBlockPath, left + leftColW, diagTop, { width: totalW - leftColW, height: diagHeight });
+    const diagBlockBuf = this.getPartogramaDiagramBuffer();
+    if (diagBlockBuf) {
+      doc.image(diagBlockBuf, left + leftColW, diagTop, { width: totalW - leftColW, height: diagHeight });
     } else {
       vLine(left + leftColW, diagTop, diagTop + diagHeight);
       hLine(diagTop + diagHeight, 0.6, left + leftColW, right);

@@ -17,6 +17,11 @@ const API_BASE = import.meta.env.VITE_API_URL
 const GET_CACHE_TTL_MS = 15_000;
 const getCache = new Map<string, { data: any; expiresAt: number }>();
 const inflightGets = new Map<string, Promise<any>>();
+let apiCacheVersion = 0;
+
+export function getApiCacheVersion(): number {
+  return apiCacheVersion;
+}
 
 function isCacheableGet(path: string): boolean {
   if (path.startsWith('/auth/')) return false;
@@ -50,6 +55,7 @@ function isNetworkFailure(err: any): boolean {
 }
 
 export function invalidateApiCache(prefix?: string): void {
+  apiCacheVersion++;
   if (!prefix) {
     getCache.clear();
     return;

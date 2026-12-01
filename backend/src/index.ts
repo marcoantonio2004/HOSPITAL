@@ -64,9 +64,10 @@ if (!process.env.VERCEL) {
   LogoConfigService.init();
 }
 app.use(async (req, _res, next) => {
+  // Las rutas /pdf/ inicializan LogoConfigService en paralelo con las consultas de BD para reducir latencia
   if (
     !LogoConfigService.isReady() &&
-    (req.path.startsWith('/api/configuracion') || req.path.includes('/pdf/'))
+    req.path.startsWith('/api/configuracion')
   ) {
     try {
       await LogoConfigService.ensureInitialized();
