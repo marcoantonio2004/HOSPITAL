@@ -291,6 +291,15 @@ a:hover {
   pointer-events: none;
 }
 
+.main-content.has-offline-banner .modulo-header-sticky {
+  margin-top: 0;
+  top: 0;
+}
+
+.main-content.has-offline-banner .modulo-header-sticky::before {
+  display: none;
+}
+
 @media (max-width: 768px) {
   .modulo-header-sticky {
     flex-direction: column;

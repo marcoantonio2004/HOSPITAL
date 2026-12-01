@@ -767,13 +767,15 @@ export default function Layout() {
         </div>
       </aside>
 
-      <main ref={mainRef} className="main-content">
+      <main ref={mainRef} className={`main-content ${(isOffline || syncing || pendingCount > 0) ? 'has-offline-banner' : ''}`}>
         {(isOffline || syncing || pendingCount > 0) && (
           <div
             data-testid="offline-status-banner"
             role="status"
             aria-live="polite"
             style={{
+              position: 'relative',
+              zIndex: 120,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
