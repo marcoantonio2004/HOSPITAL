@@ -635,7 +635,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
             <span style={{ fontSize: 11.5, color: '#64748b' }}>Afección principal obligatoria + hasta 5 comorbilidades</span>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
-            <div className="form-grid" style={{ gridTemplateColumns: '3fr 1fr', gap: 14, marginBottom: 16 }}>
+            <div className="form-grid grid-3-1" style={{ marginBottom: 16 }}>
               <div className="form-group">
                 <label>Afección Principal (Diagnóstico de Mayor Consumo de Recursos) *</label>
                 <input
@@ -687,11 +687,8 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
                   {form.comorbilidades.map((item, idx) => (
                     <div
                       key={idx}
+                      className="sinba-row-4"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: '40px 3fr 1fr 40px',
-                        gap: 10,
-                        alignItems: 'center',
                         background: '#f8fafc',
                         padding: '6px 12px',
                         borderRadius: 6,
@@ -738,7 +735,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           </div>
           <div className="card-body" style={{ padding: 18 }}>
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <label>Causa Externa (Mecanismo de la Lesión o Intoxicación)</label>
                 <input
                   type="text"
@@ -922,11 +919,8 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
                 {form.procedimientos_realizados.map((it, idx) => (
                   <div
                     key={idx}
+                    className="sinba-row-4"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '40px 3fr 1fr 40px',
-                      gap: 10,
-                      alignItems: 'center',
                       background: '#f8fafc',
                       padding: '6px 12px',
                       borderRadius: 6,
@@ -990,11 +984,8 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
                 {form.medicamentos_administrados.map((it, idx) => (
                   <div
                     key={idx}
+                    className="sinba-row-4-even"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '40px 2fr 2fr 40px',
-                      gap: 10,
-                      alignItems: 'center',
                       background: '#f8fafc',
                       padding: '6px 12px',
                       borderRadius: 6,
@@ -1040,7 +1031,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           </div>
           <div className="card-body" style={{ padding: 18 }}>
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <SelectorPersonalMedico
                   label="Médico Responsable *"
                   nombre={form.medico_responsable}

@@ -146,12 +146,12 @@ export default function Layout() {
         </button>
 
         <div className="mobile-brand">
-          <div style={{ background: '#ffffff', padding: '3px 8px', borderRadius: 6, display: 'inline-flex', alignItems: 'center' }}>
+          <div className="mobile-brand-logo-pill">
             <img
               src="/imss-bienestar-logo.png"
               alt="IMSS Bienestar"
               className="mobile-brand-logo"
-              style={{ height: 26, width: 'auto', objectFit: 'contain' }}
+              style={{ height: 22, width: 'auto', objectFit: 'contain' }}
             />
           </div>
           <div className="mobile-brand-text">
@@ -160,7 +160,7 @@ export default function Layout() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="mobile-header-actions">
           <button
             type="button"
             onClick={() => setNotifOpen(true)}

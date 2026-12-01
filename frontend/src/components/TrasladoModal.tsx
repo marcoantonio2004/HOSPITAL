@@ -361,7 +361,7 @@ export default function TrasladoModal({
           </div>
 
           {/* Cama y Médico Responsable */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 14 }}>
+          <div className="grid-cols-2" style={{ gap: 14, marginBottom: 14 }}>
             <div>
               <label style={{ display: 'block', fontSize: 12.5, fontWeight: 600, color: '#334155', marginBottom: 6 }}>
                 Nueva cama / camilla (opcional)

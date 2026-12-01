@@ -554,8 +554,8 @@ export default function PersonalMedico() {
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative', minWidth: 260 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 260px', justifyContent: 'flex-end' }}>
+            <div className="search-control-wrap">
               <Search
                 size={15}
                 style={{
@@ -1113,7 +1113,7 @@ export default function PersonalMedico() {
                 </label>
 
                 {form.crearUsuario && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+                  <div className="grid-cols-2" style={{ marginTop: 12 }}>
                     <div className="form-group" style={{ margin: 0 }}>
                       <label style={{ fontSize: 12, fontWeight: 600 }}>Usuario de login *</label>
                       <input
@@ -1207,7 +1207,7 @@ export default function PersonalMedico() {
                           <div style={{ fontWeight: 600, color: '#334155', marginBottom: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
                             <ShieldCheck size={13} color="#0f3f2f" /> Condiciones de seguridad obligatorias:
                           </div>
-                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '3px 8px' }}>
+                          <div className="grid-cols-2" style={{ gap: '3px 8px' }}>
                             <span style={{
                               display: 'inline-flex',
                               alignItems: 'center',

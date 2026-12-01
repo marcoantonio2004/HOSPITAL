@@ -452,14 +452,14 @@ export default function DetallePaciente() {
                 <Bed size={13} /> {encuentroActivo.cama_asignada}
               </span>
             )}
-            <div style={{ height: 16, width: 1, background: '#e2e8f0' }} />
+            <div className="mobile-hide-divider" style={{ height: 16, width: 1, background: '#e2e8f0' }} />
             <span style={{ fontSize: 12, color: '#475569', fontWeight: 500 }}>
               Ingreso: <strong style={{ color: '#1e293b', fontWeight: 600 }}>{formatearFecha(encuentroActivo.fecha_hora_ingreso)}</strong>
             </span>
             <span className={`badge badge-${encuentroActivo.estatus}`}>
               {encuentroActivo.estatus}
             </span>
-            <div style={{ height: 16, width: 1, background: '#e2e8f0' }} />
+            <div className="mobile-hide-divider" style={{ height: 16, width: 1, background: '#e2e8f0' }} />
             {encuentroActivo.medico_responsable || encuentroActivo.medico_nombre ? (
               <span style={{ fontSize: 12, fontWeight: 600, background: '#ecfdf5', color: '#065f46', border: '1px solid #a7f3d0', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <UserCheck size={13} /> Dr(a). {encuentroActivo.medico_responsable || encuentroActivo.medico_nombre}
@@ -541,14 +541,9 @@ export default function DetallePaciente() {
           badgeOptions?: { isLocked?: boolean; lockedText?: string }
         ) => (
           <div
+            className="doc-index-row"
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 14,
-              padding: '10px 18px',
               borderBottom: isLast ? 'none' : '1px solid #f1f5f9',
-              background: '#ffffff',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
@@ -599,7 +594,7 @@ export default function DetallePaciente() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
+            <div className="doc-index-row-actions">
               {renderStatusBadge(docKey, badgeOptions)}
               {renderDocActions(docKey, url, pdfTipo, pdfTitulo, actionOptions)}
             </div>

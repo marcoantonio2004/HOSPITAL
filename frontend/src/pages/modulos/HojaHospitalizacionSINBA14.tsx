@@ -540,7 +540,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
           </div>
           <div className="card-body" style={{ padding: 18 }}>
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <label>Condición al Egreso (Mujer en Edad Fértil)</label>
                 <select
                   value={form.mujer_edad_fertil}
@@ -638,7 +638,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
                 </select>
               </div>
 
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <label>Método de Planificación Familiar al Egreso</label>
                 <select
                   value={form.metodo_planificacion_familiar}
@@ -667,7 +667,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
             <span style={{ fontSize: 11.5, color: '#64748b' }}>Afección principal obligatoria + hasta 6 comorbilidades</span>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
-            <div className="form-grid" style={{ gridTemplateColumns: '3fr 1fr 1fr', gap: 14, marginBottom: 16 }}>
+            <div className="form-grid grid-3-1-1" style={{ marginBottom: 16 }}>
               <div className="form-group">
                 <label>Afección Principal (Diagnóstico de Mayor Consumo de Recursos) *</label>
                 <input
@@ -730,11 +730,8 @@ export default function HojaHospitalizacionSINBA14Mod() {
                   {form.comorbilidades.map((item, idx) => (
                     <div
                       key={idx}
+                      className="sinba-row-4"
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns: '40px 3fr 1fr 40px',
-                        gap: 10,
-                        alignItems: 'center',
                         background: '#f8fafc',
                         padding: '6px 12px',
                         borderRadius: 6,
@@ -770,7 +767,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
               )}
             </div>
 
-            <div className="form-grid" style={{ gridTemplateColumns: '3fr 1fr', gap: 14, marginTop: 16 }}>
+            <div className="form-grid grid-3-1" style={{ marginTop: 16 }}>
               <div className="form-group">
                 <label>Causa Externa (Traumatismos, lesiones o intoxicaciones)</label>
                 <input
@@ -822,11 +819,8 @@ export default function HojaHospitalizacionSINBA14Mod() {
                 {form.procedimientos_quirurgicos.map((it, idx) => (
                   <div
                     key={idx}
+                    className="sinba-row-5"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: '40px 3fr 1fr 140px 40px',
-                      gap: 10,
-                      alignItems: 'center',
                       background: '#f8fafc',
                       padding: '6px 12px',
                       borderRadius: 6,
@@ -920,7 +914,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
           </div>
           <div className="card-body" style={{ padding: 18 }}>
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <SelectorPersonalMedico
                   label="Médico Responsable del Egreso *"
                   nombre={form.medico_responsable}

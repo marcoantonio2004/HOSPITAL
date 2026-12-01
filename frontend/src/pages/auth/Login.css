@@ -990,29 +990,46 @@
    RESPONSIVIDAD Y ADAPTACIÓN EN DISPOSITIVOS MÓVILES
    ============================================================ */
 @media (max-width: 1024px) {
+  .login-unified-container {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-y: auto;
+    overflow-x: clip;
+  }
+
   .unified-top-bar {
-    padding: 16px 20px 0 20px;
+    padding: max(14px, env(safe-area-inset-top, 14px)) 16px 0 16px;
+    justify-content: center;
   }
 
   .unified-main-content {
     flex-direction: column-reverse;
     align-items: center;
     justify-content: center;
-    padding: 20px 20px;
-    gap: 30px;
+    padding: 16px 16px 12px 16px;
+    gap: 20px;
   }
 
   .unified-card-holder {
     margin-right: 0;
+    width: 100%;
+    max-width: 436px;
+  }
+
+  .clean-login-card {
+    width: 100%;
   }
 
   .unified-left-info {
     margin-left: 0;
-    margin-top: 20px;
+    margin-top: 4px;
+    margin-bottom: 8px;
     text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
+    width: 100%;
   }
 
   .bg-photo-layer {
@@ -1029,31 +1046,47 @@
   .unified-bottom-bar {
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     text-align: center;
-    padding: 16px 20px 20px 20px;
+    padding: 12px 16px max(18px, env(safe-area-inset-bottom, 18px)) 16px;
   }
 
   .bottom-bar-left {
     align-items: center;
     padding-left: 0;
+    width: 100%;
   }
 
   .bottom-bar-divider {
     margin: 0 auto;
+    width: min(320px, 100%);
     background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.25) 50%, transparent 100%);
   }
 
   .bottom-bar-right {
     text-align: center;
     padding-right: 0;
+    white-space: normal;
+    line-height: 1.45;
   }
 }
 
 @media (max-width: 520px) {
   .hero-top-logos-card {
-    padding: 6px 14px;
-    gap: 10px;
+    padding: 6px 12px;
+    gap: 8px;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 16px;
+  }
+
+  .top-logo-edomex {
+    height: 24px;
+  }
+
+  .top-logo-imss {
+    height: 20px;
   }
 
   .top-hosp-name {
@@ -1062,12 +1095,72 @@
 
   .clean-login-card {
     width: 100%;
-    padding: 26px 20px 22px 20px;
+    padding: 24px 18px 20px 18px;
     border-radius: 18px;
   }
 
   .greeting-title {
-    font-size: 23px;
+    font-size: 22px;
+  }
+
+  .clean-input-wrapper input {
+    font-size: max(1rem, 1em);
+    height: 48px;
+    padding: 0 14px;
+  }
+
+  .card-form-options {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .clean-checkbox-label,
+  .card-forgot-link {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .wave-text-block h3 {
+    font-size: 17px;
+  }
+
+  .wave-text-block p {
+    font-size: 13px;
+  }
+
+  .forgot-modal-backdrop {
+    padding: 12px;
+  }
+
+  .forgot-modal-header {
+    padding: 14px 16px;
+  }
+
+  .forgot-modal-body {
+    padding: 14px 16px;
+    max-height: 70dvh;
+  }
+
+  .forgot-modal-tabs {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .forgot-form-input,
+  .forgot-form-textarea {
+    font-size: max(1rem, 1em);
+    min-height: 44px;
+  }
+
+  .forgot-modal-footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  .forgot-modal-footer button {
+    flex: 1 1 130px;
+    min-height: 44px;
   }
 }
 

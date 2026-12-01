@@ -753,7 +753,7 @@ export default function NuevoPaciente() {
             </h3>
           </div>
           <div className="card-body">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16, alignItems: 'start' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
               <div>
                 <label style={{ fontSize: 13, fontWeight: 700, color: '#166534', display: 'block', marginBottom: 6 }}>
                   Área hospitalaria de ingreso / destino *
@@ -836,21 +836,21 @@ export default function NuevoPaciente() {
         </div>
 
         {/* BOTONES DE ACCIÓN */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginTop: 'var(--space-lg)',
-          background: '#ffffff',
-          padding: '14px 20px',
-          border: '1px solid #cbd5e1',
-          borderRadius: 8,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-        }}>
+        <div
+          className="form-actions-bar"
+          style={{
+            marginTop: 'var(--space-lg)',
+            background: '#ffffff',
+            padding: '14px 20px',
+            border: '1px solid #cbd5e1',
+            borderRadius: 8,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+          }}
+        >
           <button type="button" className="btn btn-secondary" onClick={() => navigate(-1)}>
             ← Cancelar
           </button>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 12, color: 'var(--text-light)' }}>
               Ingreso: <strong style={{ color: '#0f3f2f', textTransform: 'uppercase' }}>{areaIngreso}</strong>
               {idMedicoResponsable && medicos.find((m) => String(m.id_medico) === String(idMedicoResponsable)) && (

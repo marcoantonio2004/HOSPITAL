@@ -569,7 +569,7 @@ export default function AreaClinica() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))',
               gap: 14,
               marginBottom: 18,
             }}
@@ -794,7 +794,7 @@ export default function AreaClinica() {
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))',
               gap: 12,
             }}
           >

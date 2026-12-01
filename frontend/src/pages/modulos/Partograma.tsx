@@ -536,7 +536,7 @@ export default function PartogramaMod() {
 
           <div className="card-body" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
             {/* Fila 1: Unidad Médica, Fecha, Hora, Médico Tratante y Cédula */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1.4fr) 140px 110px minmax(260px, 1.8fr) 140px', gap: 12 }}>
+            <div className="partograma-header-grid">
               <div className="form-group">
                 <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>Unidad Médica *</label>
                 <input 
@@ -609,7 +609,7 @@ export default function PartogramaMod() {
                   Fórmula Obstétrica y Semanas de Gestación:
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
+              <div className="grid-cols-6">
                 <div className="form-group">
                   <label style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textAlign: 'center' }}>Gesta (G)</label>
                   <input 
@@ -715,7 +715,7 @@ export default function PartogramaMod() {
             </div>
 
             {/* Fila 3: Fechas Gineco-Obstétricas */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 16 }}>
+            <div className="grid-cols-3">
               <div className="form-group">
                 <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>F.U.M. (Fecha Última Menstruación)</label>
                 <input 
@@ -750,12 +750,7 @@ export default function PartogramaMod() {
         {/* ============================================================ */}
         {/* BLOQUE MEDIO: 2 COLUMNAS EQUILIBRADAS (MATERNO vs FETAL)    */}
         {/* ============================================================ */}
-        <div style={{ 
-          display: 'grid', 
-          gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', 
-          gap: 16, 
-          alignItems: 'start' 
-        }}>
+        <div className="partograma-split-grid">
           {/* ---------------------------------------------------------- */}
           {/* COLUMNA IZQUIERDA: DINÁMICA, SIGNOS Y DIAGNÓSTICO MATERNO  */}
           {/* ---------------------------------------------------------- */}
@@ -768,7 +763,7 @@ export default function PartogramaMod() {
                 </h3>
               </div>
               <div className="card-body" style={{ padding: 14 }}>
-                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: 12 }}>
+                <div className="form-grid grid-cols-2">
                   <div className="form-group">
                     <label style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>Inicio Actividad Uterina</label>
                     <input 
@@ -838,7 +833,7 @@ export default function PartogramaMod() {
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>
                     Signos Vitales Maternos al Ingreso (Métricas Numéricas):
                   </span>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 6 }}>
+                  <div className="grid-cols-4" style={{ marginTop: 6 }}>
                     <div className="form-group">
                       <label style={{ fontSize: 10, fontWeight: 700, color: '#64748b' }}>T.A. (mmHg)</label>
                       <input 
@@ -973,7 +968,7 @@ export default function PartogramaMod() {
                 </h3>
                 <span style={{ fontSize: 10, color: '#831843' }}>NOM-007 / 208C0101100000L-033-19</span>
               </div>
-              <div style={{ display: 'flex', gap: 4 }}>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                 <button 
                   type="button" 
                   className={`btn ${activeDiagramTab === 'todos' ? 'btn-primary' : 'btn-secondary'}`} 
@@ -1011,7 +1006,7 @@ export default function PartogramaMod() {
 
             {/* Parámetros de Exploración Obstétrica Directos */}
             <div style={{ padding: '10px 14px', background: '#fafafa', borderBottom: '1px solid #f1f5f9' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginBottom: 8 }}>
+              <div className="grid-cols-4" style={{ marginBottom: 8 }}>
                 <div className="form-group">
                   <label style={{ fontSize: 10, fontWeight: 700, color: '#9d174d' }}>Dilatación (cm) *</label>
                   <input 
@@ -1082,7 +1077,7 @@ export default function PartogramaMod() {
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+              <div className="grid-cols-4">
                 <div className="form-group">
                   <label style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>Pelvis Materna</label>
                   <select 
@@ -1518,7 +1513,7 @@ export default function PartogramaMod() {
                   </button>
                 </div>
 
-                <div className="form-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                <div className="form-grid grid-cols-4 keep-2-cols">
                   <div className="form-group">
                     <label>Fecha de Medición *</label>
                     <input 
@@ -1633,7 +1628,7 @@ export default function PartogramaMod() {
                       <option value="sanguinolento">sanguinolento</option>
                     </select>
                   </div>
-                  <div className="form-group full-width" style={{ gridColumn: 'span 4' }}>
+                  <div className="form-group full-width col-span-4">
                     <label>Observaciones y Medicamentos</label>
                     <input 
                       id="medicion-observaciones"

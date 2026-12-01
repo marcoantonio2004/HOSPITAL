@@ -10,8 +10,8 @@ interface AutoFieldProps {
 
 export default function AutoField({ label, value, badgeText = 'AUTO', width }: AutoFieldProps) {
   return (
-    <div className="form-group" style={{ width: width || '100%', marginBottom: 12 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
+    <div className="form-group" style={{ width: width || '100%', minWidth: 0, marginBottom: 12 }}>
+      <label style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--text)' }}>
         {label}
         <span 
           style={{

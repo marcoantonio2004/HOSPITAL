@@ -224,7 +224,7 @@ export default function HojaFrontalMod() {
           </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, marginBottom: 16 }}>
-              <div className="form-group" style={{ gridColumn: 'span 2' }}>
+              <div className="form-group col-span-2">
                 <label>Unidad Médica *</label>
                 <input
                   type="text"
@@ -265,7 +265,7 @@ export default function HojaFrontalMod() {
             </h3>
           </div>
           <div className="card-body">
-            <div className="form-grid" style={{ gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+            <div className="form-grid grid-2-1">
               <div className="form-group">
                 <label>Dirección Completa (Calle, Número, Colonia, Municipio, Entidad) *</label>
                 <input
@@ -297,7 +297,7 @@ export default function HojaFrontalMod() {
             </h3>
           </div>
           <div className="card-body">
-            <div className="form-grid" style={{ gridTemplateColumns: '2fr 1fr', gap: 12 }}>
+            <div className="form-grid grid-2-1">
               <div className="form-group">
                 <SelectorPersonalMedico
                   label="Personal Médico Tratante"
@@ -413,7 +413,7 @@ export default function HojaFrontalMod() {
             </h3>
           </div>
           <div className="card-body">
-            <div className="form-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 12, marginBottom: 12 }}>
+            <div className="form-grid grid-cols-2" style={{ marginBottom: 12 }}>
               <div className="form-group">
                 <label>Grupo Sanguíneo *</label>
                 <select

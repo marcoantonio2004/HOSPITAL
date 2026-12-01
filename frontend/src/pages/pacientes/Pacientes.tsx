@@ -304,8 +304,8 @@ export default function Pacientes() {
           </div>
 
           {/* Buscador único y botón Nuevo Paciente (mismo diseño que Inicio) */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
+            <div className="search-control-wrap">
               <Search
                 size={15}
                 style={{
@@ -330,7 +330,7 @@ export default function Pacientes() {
                   borderRadius: 8,
                   border: '1px solid var(--border)',
                   outline: 'none',
-                  minWidth: 280,
+                  width: '100%',
                   background: 'var(--bg-light, #f8fafc)',
                 }}
               />

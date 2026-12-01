@@ -355,7 +355,7 @@ export default function ConfiguracionLogos() {
           Modalidad del membrete institucional
         </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: 12 }}>
           <div
             onClick={() => setUsarPredeterminado(true)}
             style={{
@@ -442,7 +442,7 @@ export default function ConfiguracionLogos() {
 
       {!usarPredeterminado && (
         <div className="card" style={{ padding: '16px 20px', marginBottom: 16, background: '#ffffff' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 12 }}>
             <h2 style={{ fontSize: 14, fontWeight: 700, margin: 0, color: '#0f172a' }}>
               Carga de imágenes institucionales
             </h2>
@@ -487,7 +487,7 @@ export default function ConfiguracionLogos() {
 
           {tipoEncabezado === 'logos_individuales' ? (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: 14 }}>
                 <div style={{ border: '1px solid #e2e8f0', borderRadius: 8, padding: 14, background: '#f8fafc' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                     <span style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>Logotipo izquierdo</span>

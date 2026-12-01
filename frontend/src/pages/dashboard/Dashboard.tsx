@@ -411,7 +411,7 @@ export default function Dashboard() {
         />
 
         {/* Lado izquierdo: Bienvenida, Nombre, Rol e Institución */}
-        <div style={{ flex: '1 1 340px', minWidth: 280, zIndex: 1 }}>
+        <div style={{ flex: '1 1 280px', minWidth: 0, zIndex: 1 }}>
           <div
             style={{
               display: 'inline-flex',
@@ -477,9 +477,11 @@ export default function Dashboard() {
             background: 'rgba(0, 0, 0, 0.25)',
             border: '1px solid rgba(255, 255, 255, 0.18)',
             borderRadius: 12,
-            padding: '14px 20px',
+            padding: '14px 18px',
             backdropFilter: 'blur(8px)',
-            minWidth: 260,
+            flex: '0 1 280px',
+            minWidth: 0,
+            maxWidth: '100%',
             textAlign: 'right',
             boxShadow: '0 4px 16px rgba(0,0,0,0.15)',
           }}
@@ -542,7 +544,7 @@ export default function Dashboard() {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))',
           gap: 14,
           marginBottom: 24,
         }}
@@ -753,8 +755,8 @@ export default function Dashboard() {
           </div>
 
           {/* Buscador único y acciones directas */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <div style={{ position: 'relative' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', flex: '1 1 280px', justifyContent: 'flex-end' }}>
+            <div className="search-control-wrap">
               <Search
                 size={15}
                 style={{
@@ -776,7 +778,7 @@ export default function Dashboard() {
                   borderRadius: 8,
                   border: '1px solid var(--border)',
                   outline: 'none',
-                  minWidth: 280,
+                  width: '100%',
                   background: 'var(--bg-light, #f8fafc)',
                 }}
               />

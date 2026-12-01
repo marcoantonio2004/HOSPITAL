@@ -326,7 +326,7 @@ export default function SolicitudLaboratorioMod() {
             <h3 style={{ margin: 0 }}>Checklist de Reactivos Clínicos ({form.estudios_seleccionados.length} seleccionados)</h3>
           </div>
           <div className="card-body">
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 16 }}>
               {CATEGORIAS_LAB.map((cat) => (
                 <div key={cat.categoria} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, padding: 12 }}>
                   <h4 style={{ margin: '0 0 10px 0', fontSize: 13, color: '#0f3f2f', borderBottom: '1px solid #cbd5e1', paddingBottom: 4 }}>

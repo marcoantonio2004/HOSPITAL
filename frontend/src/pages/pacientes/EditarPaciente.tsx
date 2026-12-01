@@ -504,17 +504,17 @@ export default function EditarPaciente() {
         </div>
 
         {/* BOTONES DE ACCIÓN */}
-        <div style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginTop: 'var(--space-lg)',
-          background: '#ffffff',
-          padding: '14px 20px',
-          border: '1px solid #cbd5e1',
-          borderRadius: 8,
-          boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-        }}>
+        <div
+          className="form-actions-bar"
+          style={{
+            marginTop: 'var(--space-lg)',
+            background: '#ffffff',
+            padding: '14px 20px',
+            border: '1px solid #cbd5e1',
+            borderRadius: 8,
+            boxShadow: '0 2px 8px rgba(0,0,0,0.06)',
+          }}
+        >
           <button type="button" className="btn btn-secondary" onClick={() => navigate(`/pacientes/${id}`)}>
             ← Cancelar
           </button>

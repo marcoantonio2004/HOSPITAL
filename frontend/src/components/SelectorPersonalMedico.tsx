@@ -171,7 +171,7 @@ export default function SelectorPersonalMedico({
   };
 
   return (
-    <div style={{ width: '100%' }}>
+    <div style={{ width: '100%', minWidth: 0 }}>
       {label && (
         <label
           htmlFor={id}
@@ -189,6 +189,8 @@ export default function SelectorPersonalMedico({
         required={required && !esOtro}
         style={{
           width: '100%',
+          maxWidth: '100%',
+          minWidth: 0,
           padding: '8px 12px',
           borderRadius: 6,
           border: '1px solid #cbd5e1',

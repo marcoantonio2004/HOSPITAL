@@ -597,11 +597,11 @@ export default function HistoriaClinica() {
           </div>
         )}
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'var(--space-lg)' }}>
+        <div className="form-actions-bar" style={{ marginTop: 'var(--space-lg)' }}>
           <Link to={`/pacientes/${encData.id_paciente}`} className="btn btn-secondary">
             ← Volver al expediente
           </Link>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <Trash2 size={14} /> Eliminar registro

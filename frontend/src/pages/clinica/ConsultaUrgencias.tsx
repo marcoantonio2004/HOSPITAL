@@ -750,7 +750,7 @@ export default function ConsultaUrgencias() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'var(--space-md)' }}>
+          <div className="form-actions-bar" style={{ marginTop: 'var(--space-md)' }}>
             <div>
               {formSection !== 'registro' && (
                 <button
@@ -766,7 +766,7 @@ export default function ConsultaUrgencias() {
                 </button>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               {formSection !== 'firmas' && (
                 <button
                   type="button"
