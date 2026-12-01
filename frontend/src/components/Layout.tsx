@@ -33,7 +33,6 @@ import {
   WifiOff,
   RefreshCw,
   CloudUpload,
-  HelpCircle,
 } from 'lucide-react';
 
 export default function Layout() {
@@ -286,15 +285,24 @@ export default function Layout() {
               justifyContent: 'center',
               width: 32,
               height: 32,
-              borderRadius: 6,
-              background: 'rgba(110, 231, 183, 0.16)',
-              color: '#d1fae5',
-              border: '1px solid rgba(110, 231, 183, 0.35)',
+              borderRadius: 7,
+              background: '#ffffff',
+              border: '1px solid rgba(110, 231, 183, 0.65)',
+              boxShadow: '0 1px 4px rgba(0, 0, 0, 0.18)',
               cursor: 'pointer',
-              padding: 0,
+              padding: 3,
             }}
           >
-            <HelpCircle size={16} />
+            <picture style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+              <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
+              <img
+                src="/imss_eagle_emblem.png"
+                alt=""
+                width={22}
+                height={22}
+                style={{ width: 22, height: 22, objectFit: 'contain', display: 'block' }}
+              />
+            </picture>
           </button>
 
           <button

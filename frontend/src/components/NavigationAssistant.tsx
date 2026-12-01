@@ -11,13 +11,11 @@ import {
   AssistantFaq,
 } from '../utils/assistantGuides';
 import {
-  Compass,
   X,
   HelpCircle,
   Search,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   CheckCircle2,
   MapPin,
   Lightbulb,
@@ -465,7 +463,12 @@ export default function NavigationAssistant() {
             className="assistant-welcome-action"
             onClick={openPanel}
           >
-            <Sparkles size={15} aria-hidden="true" />
+            <span className="assistant-eagle-badge is-sm" aria-hidden="true">
+              <picture>
+                <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
+                <img src="/imss_eagle_emblem.png" alt="" width={18} height={18} />
+              </picture>
+            </span>
             <span>
               <strong>¿Nuevo aquí?</strong> Te guío en esta pantalla
             </span>
@@ -496,7 +499,12 @@ export default function NavigationAssistant() {
           {isOpen ? (
             <X size={19} aria-hidden="true" />
           ) : (
-            <Compass size={19} aria-hidden="true" />
+            <span className="assistant-eagle-badge" aria-hidden="true">
+              <picture>
+                <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
+                <img src="/imss_eagle_emblem.png" alt="" width={24} height={24} />
+              </picture>
+            </span>
           )}
           <span className="assistant-fab-label">{isOpen ? 'Cerrar guía' : 'Asistente'}</span>
         </button>
@@ -516,7 +524,10 @@ export default function NavigationAssistant() {
           <div className="assistant-header-top">
             <div className="assistant-brand">
               <div className="assistant-brand-icon" aria-hidden="true">
-                <Compass size={18} />
+                <picture>
+                  <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
+                  <img src="/imss_eagle_emblem.png" alt="" width={28} height={28} />
+                </picture>
               </div>
               <div className="assistant-brand-text">
                 <span className="assistant-eyebrow">Asistente de navegación</span>
