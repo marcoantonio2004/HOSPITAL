@@ -108,13 +108,14 @@ export default function DetallePaciente() {
 
     if (options?.isLocked) {
       return (
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+        <div className="doc-index-actions-inner">
           {hasWritePermission ? (
             <Link
               to={url}
+              className="doc-action-primary"
               style={{
                 fontSize: 12,
-                padding: '5px 12px',
+                padding: '6px 12px',
                 borderRadius: 7,
                 background: '#0f3f2f',
                 color: '#ffffff',
@@ -125,30 +126,34 @@ export default function DetallePaciente() {
                 whiteSpace: 'nowrap',
                 display: 'inline-flex',
                 alignItems: 'center',
+                justifyContent: 'center',
                 gap: 6,
                 transition: 'all 0.15s ease',
               }}
               title="Registrar nota de egreso y contrarreferencia"
             >
-              <LogOut size={13} />
+              <LogOut size={13} style={{ flexShrink: 0 }} />
               <span>{options.lockedLabel || 'Registrar egreso'}</span>
             </Link>
           ) : (
-            <span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', padding: '4px 8px', whiteSpace: 'nowrap' }}>
+            <span className="doc-action-readonly" style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', padding: '4px 8px', whiteSpace: 'nowrap' }}>
               Solo lectura
             </span>
           )}
           <button
+            type="button"
+            className="doc-action-pdf"
             onClick={() => openPdf(pdfTipo, pdfTitulo)}
             style={{
               fontSize: 11.5,
-              padding: '5px 10px',
+              padding: '6px 12px',
               borderRadius: 7,
               background: '#f8fafc',
               color: '#94a3b8',
               border: '1px solid #e2e8f0',
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 5,
               fontWeight: 600,
               cursor: 'not-allowed',
@@ -156,20 +161,21 @@ export default function DetallePaciente() {
             title="Vista previa PDF oficial (disponible al registrar el egreso)"
             disabled
           >
-            <Printer size={13} color="#94a3b8" /> PDF
+            <Printer size={13} color="#94a3b8" style={{ flexShrink: 0 }} /> PDF
           </button>
         </div>
       );
     }
 
     return (
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+      <div className="doc-index-actions-inner">
         {hasWritePermission ? (
           <Link
             to={url}
+            className="doc-action-primary"
             style={{
               fontSize: 12,
-              padding: '5px 12px',
+              padding: '6px 12px',
               borderRadius: 7,
               background: '#0f3f2f',
               color: '#ffffff',
@@ -177,6 +183,7 @@ export default function DetallePaciente() {
               boxShadow: '0 1px 2px rgba(15, 63, 47, 0.15)',
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: 6,
               fontWeight: 600,
               textDecoration: 'none',
@@ -185,19 +192,21 @@ export default function DetallePaciente() {
             }}
             title="Capturar o consultar información de este formato"
           >
-            {isReg ? <Edit3 size={13} /> : <FilePlus size={13} />}
+            {isReg ? <Edit3 size={13} style={{ flexShrink: 0 }} /> : <FilePlus size={13} style={{ flexShrink: 0 }} />}
             <span>Capturar / ver</span>
           </Link>
         ) : (
-          <span style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', padding: '4px 8px', whiteSpace: 'nowrap' }}>
+          <span className="doc-action-readonly" style={{ fontSize: 11, color: '#94a3b8', fontStyle: 'italic', padding: '4px 8px', whiteSpace: 'nowrap' }}>
             Solo lectura
           </span>
         )}
         <button
+          type="button"
+          className="doc-action-pdf"
           onClick={() => openPdf(pdfTipo, pdfTitulo)}
           style={{
             fontSize: 11.5,
-            padding: '5px 10px',
+            padding: '6px 12px',
             borderRadius: 7,
             background: '#ffffff',
             color: '#334155',
@@ -205,6 +214,7 @@ export default function DetallePaciente() {
             boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
             display: 'inline-flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: 5,
             fontWeight: 600,
             cursor: 'pointer',
@@ -212,7 +222,7 @@ export default function DetallePaciente() {
           }}
           title="Vista previa PDF oficial"
         >
-          <Printer size={13} color="#0f3f2f" /> PDF
+          <Printer size={13} color="#0f3f2f" style={{ flexShrink: 0 }} /> PDF
         </button>
       </div>
     );
@@ -426,21 +436,24 @@ export default function DetallePaciente() {
 
       {/* Barra de Control del Episodio de Atención (1 sola línea ejecutiva) */}
       {encuentroActivo ? (
-        <div style={{
-          background: '#ffffff',
-          border: '1px solid #e2e8f0',
-          borderLeft: '4px solid #0f3f2f',
-          borderRadius: 10,
-          padding: '10px 18px',
-          marginBottom: 16,
-          boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: 12,
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div
+          className="episode-control-bar"
+          style={{
+            background: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderLeft: '4px solid #0f3f2f',
+            borderRadius: 10,
+            padding: '10px 18px',
+            marginBottom: 16,
+            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', minWidth: 0 }}>
             <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#0f3f2f', letterSpacing: 0.4 }}>
               Episodio:
             </span>
@@ -471,7 +484,7 @@ export default function DetallePaciente() {
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <div className="episode-control-actions" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             {encuentros.length > 1 && (
               <select
                 value={encuentroActivo.id_encuentro}
@@ -543,10 +556,10 @@ export default function DetallePaciente() {
           <div
             className="doc-index-row"
             style={{
-              borderBottom: isLast ? 'none' : '1px solid #f1f5f9',
+              borderBottom: isLast ? 'none' : '1px solid #e2e8f0',
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+            <div className="doc-index-id">
               <span style={{
                 width: 26,
                 height: 26,
@@ -576,26 +589,22 @@ export default function DetallePaciente() {
               }}>
                 <IconComponent size={16} color={accentColor} />
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', minWidth: 0 }}>
-                <span style={{ fontWeight: 600, fontSize: 13.5, color: '#0f172a' }}>
-                  {title}
-                </span>
-                <span style={{
-                  fontSize: 10,
-                  fontWeight: 600,
-                  padding: '1px 7px',
-                  borderRadius: 4,
-                  background: '#f1f5f9',
-                  color: '#64748b',
-                  letterSpacing: 0.2,
-                }}>
-                  {normTag}
-                </span>
-              </div>
             </div>
 
-            <div className="doc-index-row-actions">
+            <div className="doc-index-title-group">
+              <span className="doc-index-title">
+                {title}
+              </span>
+              <span className="doc-index-norm">
+                {normTag}
+              </span>
+            </div>
+
+            <div className="doc-index-status">
               {renderStatusBadge(docKey, badgeOptions)}
+            </div>
+
+            <div className="doc-index-buttons">
               {renderDocActions(docKey, url, pdfTipo, pdfTitulo, actionOptions)}
             </div>
           </div>
@@ -614,18 +623,21 @@ export default function DetallePaciente() {
             </div>
 
             {/* Apartado Superior para Seccionar cada Bloque */}
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              marginBottom: 16,
-              padding: 5,
-              background: '#ffffff',
-              border: '1px solid #e2e8f0',
-              borderRadius: 10,
-              boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-              overflowX: 'auto',
-            }}>
+            <div
+              className="doc-filter-tabs"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                marginBottom: 16,
+                padding: 5,
+                background: '#ffffff',
+                border: '1px solid #e2e8f0',
+                borderRadius: 10,
+                boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
+                overflowX: 'auto',
+              }}
+            >
               {[
                 { id: 'todos', label: 'Todos los bloques', count: totalFormatos, icon: BookOpen },
                 { id: 'admision', label: 'Bloque 0 · Ingreso y legal', count: 2, icon: ShieldCheck },
@@ -638,9 +650,10 @@ export default function DetallePaciente() {
                 return (
                   <button
                     key={tab.id}
+                    type="button"
                     onClick={() => setFiltroCategoria(tab.id)}
                     style={{
-                      flex: '1 1 0%',
+                      flex: '1 0 auto',
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -658,7 +671,7 @@ export default function DetallePaciente() {
                       transition: 'all 0.15s ease',
                     }}
                   >
-                    <Icon size={14} />
+                    <Icon size={14} style={{ flexShrink: 0 }} />
                     <span>{tab.label}</span>
                     <span style={{
                       fontSize: 10.5,
@@ -677,19 +690,17 @@ export default function DetallePaciente() {
 
             {/* BLOQUE 0: INGRESO */}
             {(filtroCategoria === 'todos' || filtroCategoria === 'admision') && (
-              <div className="card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #334155', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
-                <div className="card-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 5, background: '#334155', color: '#fff', letterSpacing: 0.4 }}>
-                      BLOQUE 0
-                    </span>
-                    <h3 style={{ margin: 0, fontSize: 13, color: '#1e293b', fontWeight: 700 }}>
-                      Ingreso y consentimientos legales
-                    </h3>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Formatos 1 – 2</span>
+              <div className="card doc-block-card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #334155', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
+                <div className="card-header doc-block-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0' }}>
+                  <span className="doc-block-badge" style={{ background: '#334155' }}>
+                    BLOQUE 0
+                  </span>
+                  <h3 className="doc-block-title" style={{ color: '#1e293b' }}>
+                    Ingreso y consentimientos legales
+                  </h3>
+                  <span className="doc-block-range">Formatos 1 – 2</span>
                 </div>
-                <div className="card-body" style={{ padding: 0 }}>
+                <div className="card-body doc-block-body" style={{ padding: 0 }}>
                   {renderDocRow(1, ShieldCheck, 'Aviso de Privacidad y Consentimiento de Transferencia', 'LGPDPPSO', 'aviso_privacidad', `/encuentros/${encuentroActivo.id_encuentro}/aviso-privacidad`, 'aviso-privacidad', 'Aviso de Privacidad (LGPDPPSO)', '#334155', '#f1f5f9', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
                   {renderDocRow(2, FileText, 'Carta de Consentimiento Informado', 'NOM-004', 'consentimiento', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento`, 'consentimiento', 'Carta de Consentimiento Informado', '#334155', '#f1f5f9', true, { isMulti: true, allowedRoles: ['admin', 'admision', 'medico'] })}
                 </div>
@@ -698,19 +709,17 @@ export default function DetallePaciente() {
 
             {/* BLOQUE 1: NÚCLEO DEL EXPEDIENTE */}
             {(filtroCategoria === 'todos' || filtroCategoria === 'medico') && (
-              <div className="card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #0f3f2f', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
-                <div className="card-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 5, background: '#0f3f2f', color: '#fff', letterSpacing: 0.4 }}>
-                      BLOQUE 1
-                    </span>
-                    <h3 style={{ margin: 0, fontSize: 13, color: '#0f3f2f', fontWeight: 700 }}>
-                      Núcleo del expediente clínico (NOM-004-SSA3-2012)
-                    </h3>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Formatos 3 – 6</span>
+              <div className="card doc-block-card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #0f3f2f', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
+                <div className="card-header doc-block-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0' }}>
+                  <span className="doc-block-badge" style={{ background: '#0f3f2f' }}>
+                    BLOQUE 1
+                  </span>
+                  <h3 className="doc-block-title" style={{ color: '#0f3f2f' }}>
+                    Núcleo del expediente clínico (NOM-004-SSA3-2012)
+                  </h3>
+                  <span className="doc-block-range">Formatos 3 – 6</span>
                 </div>
-                <div className="card-body" style={{ padding: 0 }}>
+                <div className="card-body doc-block-body" style={{ padding: 0 }}>
                   {renderDocRow(3, BookOpen, 'Hoja Frontal (Portada de Resumen)', 'NOM-004', 'hoja_frontal', `/encuentros/${encuentroActivo.id_encuentro}/hoja-frontal`, 'hoja-frontal', 'Hoja Frontal del Expediente', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
                   {!esPediatrico
                     ? renderDocRow(4, Stethoscope, 'Historia Clínica General (Adultos)', 'NOM-004', 'historia_clinica', `/encuentros/${encuentroActivo.id_encuentro}/historia-clinica`, 'historia-clinica', 'Historia Clínica General (Adultos)', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'medico'] })
@@ -738,19 +747,17 @@ export default function DetallePaciente() {
 
             {/* BLOQUE 2: MÓDULOS ESPECÍFICOS SEGÚN ÁREA */}
             {(filtroCategoria === 'todos' || filtroCategoria === 'hospitalizacion') && (
-              <div className="card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #b45309', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
-                <div className="card-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 5, background: '#b45309', color: '#fff', letterSpacing: 0.4 }}>
-                      BLOQUE 2
-                    </span>
-                    <h3 style={{ margin: 0, fontSize: 13, color: '#92400e', fontWeight: 700 }}>
-                      Módulos por área de atención (urgencias y hospitalización)
-                    </h3>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Formatos 7 – {esMujer ? 11 : 10}</span>
+              <div className="card doc-block-card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #b45309', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
+                <div className="card-header doc-block-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0' }}>
+                  <span className="doc-block-badge" style={{ background: '#b45309' }}>
+                    BLOQUE 2
+                  </span>
+                  <h3 className="doc-block-title" style={{ color: '#92400e' }}>
+                    Módulos por área de atención (urgencias y hospitalización)
+                  </h3>
+                  <span className="doc-block-range">Formatos 7 – {esMujer ? 11 : 10}</span>
                 </div>
-                <div className="card-body" style={{ padding: 0 }}>
+                <div className="card-body doc-block-body" style={{ padding: 0 }}>
                   {renderDocRow(7, AlertTriangle, 'Hoja de Consulta de Urgencias (Triage)', 'URGENCIAS', 'urgencias', `/encuentros/${encuentroActivo.id_encuentro}/urgencias`, 'urgencias', 'Consulta de Urgencias (Triage)', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
                   {renderDocRow(8, Siren, 'Hoja Diaria de Urgencias (SINBA-SEUL-16-P)', 'SINBA-DGIS', 'sinba16', `/encuentros/${encuentroActivo.id_encuentro}/sinba-16`, 'sinba-16', 'Hoja Diaria Urgencias SINBA-16', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
                   {renderDocRow(9, Syringe, 'Hoja de Indicaciones Médicas (Hospitalización)', 'HOSPITALIZACIÓN', 'indicaciones', `/encuentros/${encuentroActivo.id_encuentro}/indicaciones`, 'indicaciones', 'Hoja de Indicaciones Médicas', '#b45309', '#fef3c7', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
@@ -762,19 +769,17 @@ export default function DetallePaciente() {
 
             {/* BLOQUE 3: ESTUDIOS Y SOLICITUDES */}
             {(filtroCategoria === 'todos' || filtroCategoria === 'diagnostico') && (
-              <div className="card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #4f46e5', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
-                <div className="card-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ fontSize: 10.5, fontWeight: 800, padding: '2px 8px', borderRadius: 5, background: '#4f46e5', color: '#fff', letterSpacing: 0.4 }}>
-                      BLOQUE 3
-                    </span>
-                    <h3 style={{ margin: 0, fontSize: 13, color: '#4338ca', fontWeight: 700 }}>
-                      Estudios auxiliares, laboratorios e interconsulta
-                    </h3>
-                  </div>
-                  <span style={{ fontSize: 11, color: '#64748b', fontWeight: 600 }}>Formatos {esMujer ? '12 – 14' : '11 – 13'}</span>
+              <div className="card doc-block-card" style={{ marginBottom: 14, borderRadius: 10, border: '1px solid #e2e8f0', borderLeft: '4px solid #4f46e5', overflow: 'hidden', boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)' }}>
+                <div className="card-header doc-block-header" style={{ background: '#f8fafc', padding: '10px 18px', borderBottom: '1px solid #e2e8f0' }}>
+                  <span className="doc-block-badge" style={{ background: '#4f46e5' }}>
+                    BLOQUE 3
+                  </span>
+                  <h3 className="doc-block-title" style={{ color: '#4338ca' }}>
+                    Estudios auxiliares, laboratorios e interconsulta
+                  </h3>
+                  <span className="doc-block-range">Formatos {esMujer ? '12 – 14' : '11 – 13'}</span>
                 </div>
-                <div className="card-body" style={{ padding: 0 }}>
+                <div className="card-body doc-block-body" style={{ padding: 0 }}>
                   {renderDocRow(esMujer ? 12 : 11, FlaskConical, 'Solicitud de Laboratorio Clínico', 'AUX. DIAGNÓSTICO', 'laboratorio', `/encuentros/${encuentroActivo.id_encuentro}/laboratorio`, 'laboratorio', 'Solicitud de Laboratorio Clínico', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
                   {renderDocRow(esMujer ? 13 : 12, Scan, 'Solicitud y Reporte de Gabinete (Imagenología)', 'IMAGENOLOGÍA', 'gabinete', `/encuentros/${encuentroActivo.id_encuentro}/gabinete`, 'gabinete', 'Solicitud y Reporte de Gabinete', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
                   {renderDocRow(esMujer ? 14 : 13, FileSpreadsheet, 'Solicitud - Recepción de Interconsulta Médica', 'INTERCONSULTA', 'interconsulta', `/encuentros/${encuentroActivo.id_encuentro}/interconsultas`, 'interconsulta', 'Interconsulta Médica', '#4f46e5', '#ede9fe', true, { isMulti: true, allowedRoles: ['admin', 'medico'] })}

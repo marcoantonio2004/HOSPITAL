@@ -111,17 +111,23 @@ export class LogoConfigService {
   public static getDefaultBannerPath(): string | null {
     const candidates = [
       path.resolve(__dirname, '../assets/imss_bienestar_banner.png'),
+      path.resolve(__dirname, 'assets/imss_bienestar_banner.png'),
+      path.resolve(__dirname, 'backend/src/assets/imss_bienestar_banner.png'),
       path.resolve(__dirname, '../../src/assets/imss_bienestar_banner.png'),
       path.resolve(process.cwd(), 'backend/src/assets/imss_bienestar_banner.png'),
       path.resolve(process.cwd(), 'src/assets/imss_bienestar_banner.png'),
       path.resolve(process.cwd(), 'backend/dist/assets/imss_bienestar_banner.png'),
       path.resolve(process.cwd(), 'dist/assets/imss_bienestar_banner.png'),
+      '/var/task/backend/src/assets/imss_bienestar_banner.png',
       path.resolve(__dirname, '../assets/isem_header_banner.png'),
+      path.resolve(__dirname, 'assets/isem_header_banner.png'),
+      path.resolve(__dirname, 'backend/src/assets/isem_header_banner.png'),
       path.resolve(__dirname, '../../src/assets/isem_header_banner.png'),
       path.resolve(process.cwd(), 'backend/src/assets/isem_header_banner.png'),
       path.resolve(process.cwd(), 'src/assets/isem_header_banner.png'),
       path.resolve(process.cwd(), 'backend/dist/assets/isem_header_banner.png'),
       path.resolve(process.cwd(), 'dist/assets/isem_header_banner.png'),
+      '/var/task/backend/src/assets/isem_header_banner.png',
     ];
     for (const p of candidates) {
       if (fs.existsSync(p)) return p;
@@ -142,11 +148,14 @@ export class LogoConfigService {
   public static getLogoGobiernoMexicoPath(): string | null {
     const candidates = [
       path.resolve(__dirname, '../assets/logo_gobierno_mexico.png'),
+      path.resolve(__dirname, 'assets/logo_gobierno_mexico.png'),
+      path.resolve(__dirname, 'backend/src/assets/logo_gobierno_mexico.png'),
       path.resolve(__dirname, '../../src/assets/logo_gobierno_mexico.png'),
       path.resolve(process.cwd(), 'backend/src/assets/logo_gobierno_mexico.png'),
       path.resolve(process.cwd(), 'src/assets/logo_gobierno_mexico.png'),
       path.resolve(process.cwd(), 'backend/dist/assets/logo_gobierno_mexico.png'),
       path.resolve(process.cwd(), 'dist/assets/logo_gobierno_mexico.png'),
+      '/var/task/backend/src/assets/logo_gobierno_mexico.png',
       path.resolve(process.cwd(), 'frontend/public/logo_gobierno_mexico.png'),
       path.resolve(__dirname, '../../../frontend/public/logo_gobierno_mexico.png'),
     ];
@@ -162,17 +171,23 @@ export class LogoConfigService {
   public static getLogoImssBienestarPath(): string | null {
     const candidates = [
       path.resolve(__dirname, '../assets/logo_imss_bienestar.png'),
+      path.resolve(__dirname, 'assets/logo_imss_bienestar.png'),
+      path.resolve(__dirname, 'backend/src/assets/logo_imss_bienestar.png'),
       path.resolve(__dirname, '../../src/assets/logo_imss_bienestar.png'),
       path.resolve(process.cwd(), 'backend/src/assets/logo_imss_bienestar.png'),
       path.resolve(process.cwd(), 'src/assets/logo_imss_bienestar.png'),
       path.resolve(process.cwd(), 'backend/dist/assets/logo_imss_bienestar.png'),
       path.resolve(process.cwd(), 'dist/assets/logo_imss_bienestar.png'),
+      '/var/task/backend/src/assets/logo_imss_bienestar.png',
       path.resolve(process.cwd(), 'frontend/public/logo_imss_bienestar.png'),
       path.resolve(__dirname, '../../../frontend/public/logo_imss_bienestar.png'),
       path.resolve(__dirname, '../assets/imss-bienestar-logo.png'),
+      path.resolve(__dirname, 'assets/imss-bienestar-logo.png'),
+      path.resolve(__dirname, 'backend/src/assets/imss-bienestar-logo.png'),
       path.resolve(__dirname, '../../src/assets/imss-bienestar-logo.png'),
       path.resolve(process.cwd(), 'backend/src/assets/imss-bienestar-logo.png'),
       path.resolve(process.cwd(), 'src/assets/imss-bienestar-logo.png'),
+      '/var/task/backend/src/assets/imss-bienestar-logo.png',
     ];
     for (const p of candidates) {
       if (fs.existsSync(p)) return p;

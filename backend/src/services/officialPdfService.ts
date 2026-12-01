@@ -9,11 +9,16 @@ export class OfficialPdfService {
   private static getTemplatePath(filename: string): string | null {
         const candidates = [
             path.resolve(__dirname, '../assets/templates', filename),
+            path.resolve(__dirname, 'assets/templates', filename),
+            path.resolve(__dirname, 'backend/src/assets/templates', filename),
+            path.resolve(__dirname, 'backend/dist/assets/templates', filename),
             path.resolve(__dirname, '../../src/assets/templates', filename),
             path.resolve(process.cwd(), 'backend/src/assets/templates', filename),
             path.resolve(process.cwd(), 'backend/dist/assets/templates', filename),
             path.resolve(process.cwd(), 'src/assets/templates', filename),
             path.resolve(process.cwd(), 'dist/assets/templates', filename),
+            path.resolve('/var/task/backend/src/assets/templates', filename),
+            path.resolve('/var/task/backend/dist/assets/templates', filename),
         ];
         for (const c of candidates) {
             if (fs.existsSync(c))
@@ -764,7 +769,9 @@ export class OfficialPdfService {
 
   public static async generarSINBA16(res: Response, datos: any, paciente: any): Promise<void> {
     const tPath = this.getTemplatePath('sinba16.template.pdf');
-    if (!tPath) return PDFGeneratorService.generarSINBA16(res, datos, paciente);
+    if (!tPath) {
+      throw new Error('Plantilla oficial sinba16.template.pdf no encontrada en el servidor');
+    }
 
     const doc = await PDFDocument.load(fs.readFileSync(tPath));
     const page = doc.getPage(0);
@@ -1007,7 +1014,9 @@ export class OfficialPdfService {
 
   public static async generarSINBA14(res: Response, datos: any, paciente: any): Promise<void> {
     const tPath = this.getTemplatePath('sinba14.template.pdf');
-    if (!tPath) return PDFGeneratorService.generarSINBA14(res, datos, paciente);
+    if (!tPath) {
+      throw new Error('Plantilla oficial sinba14.template.pdf no encontrada en el servidor');
+    }
 
     const doc = await PDFDocument.load(fs.readFileSync(tPath));
     const page = doc.getPage(0);

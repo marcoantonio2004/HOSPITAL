@@ -17,9 +17,14 @@ router.use(authenticate);
 /** Helper para obtener paciente con edad calculada de un encuentro */
 async function getPacientePorEncuentro(encuentroId: string | number) {
   const query = `
-    SELECT e.*, p.*
+    SELECT
+      e.*,
+      p.*,
+      DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad,
+      DATE_PART('month', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_meses,
+      DATE_PART('day', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad_dias
     FROM encuentro e
-    JOIN v_paciente_detalle p ON e.id_paciente = p.id_paciente
+    JOIN paciente p ON e.id_paciente = p.id_paciente
     WHERE e.id_encuentro = $1
   `;
   const res = await pool.query(query, [encuentroId]);
@@ -1531,18 +1536,20 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
       }
       case 'sinba-14': {
         const q = await pool.query('SELECT * FROM doc_hoja_hospitalizacion_sinba14 WHERE id_encuentro = $1', [id]);
-        return OfficialPdfService.generarSINBA14(res, q.rows[0] || {}, paciente);
+        return await OfficialPdfService.generarSINBA14(res, q.rows[0] || {}, paciente);
       }
       case 'sinba-16': {
         const q = await pool.query('SELECT * FROM doc_hoja_diaria_urgencias_sinba16 WHERE id_encuentro = $1', [id]);
-        return OfficialPdfService.generarSINBA16(res, q.rows[0] || {}, paciente);
+        return await OfficialPdfService.generarSINBA16(res, q.rows[0] || {}, paciente);
       }
       default:
         return res.status(400).json({ success: false, error: `Tipo de documento inválido: ${tipo}` });
     }
-  } catch (err) {
+  } catch (err: any) {
     console.error('Error al generar PDF:', err);
-    res.status(500).json({ success: false, error: 'Error al generar documento PDF' });
+    if (!res.headersSent) {
+      res.status(500).json({ success: false, error: 'Error al generar documento PDF' });
+    }
   }
 });
 

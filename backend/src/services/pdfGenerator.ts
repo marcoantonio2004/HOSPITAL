@@ -18,11 +18,16 @@ export class PDFGeneratorService {
   private static getAssetPath(filename: string): string | null {
     const candidates = [
       path.resolve(__dirname, '../assets', filename),
+      path.resolve(__dirname, 'assets', filename),
+      path.resolve(__dirname, 'backend/src/assets', filename),
+      path.resolve(__dirname, 'backend/dist/assets', filename),
       path.resolve(__dirname, '../../src/assets', filename),
       path.resolve(process.cwd(), 'backend/src/assets', filename),
       path.resolve(process.cwd(), 'src/assets', filename),
       path.resolve(process.cwd(), 'backend/dist/assets', filename),
       path.resolve(process.cwd(), 'dist/assets', filename),
+      path.resolve('/var/task/backend/src/assets', filename),
+      path.resolve('/var/task/backend/dist/assets', filename),
     ];
     for (const p of candidates) {
       if (fs.existsSync(p)) return p;
@@ -91,18 +96,26 @@ export class PDFGeneratorService {
 
     const fontCandidates = [
       path.resolve(__dirname, '../assets/fonts'),
+      path.resolve(__dirname, 'assets/fonts'),
+      path.resolve(__dirname, 'backend/src/assets/fonts'),
+      path.resolve(__dirname, 'backend/dist/assets/fonts'),
       path.resolve(__dirname, '../../src/assets/fonts'),
       path.resolve(process.cwd(), 'backend/src/assets/fonts'),
       path.resolve(process.cwd(), 'backend/dist/assets/fonts'),
       path.resolve(process.cwd(), 'src/assets/fonts'),
+      '/var/task/backend/src/assets/fonts',
+      '/var/task/backend/dist/assets/fonts',
     ];
     for (const dir of fontCandidates) {
       const reg = path.join(dir, 'Montserrat-Regular.ttf');
-      if (fs.existsSync(reg)) {
+      const med = path.join(dir, 'Montserrat-Medium.ttf');
+      const semi = path.join(dir, 'Montserrat-SemiBold.ttf');
+      const bold = path.join(dir, 'Montserrat-Bold.ttf');
+      if (fs.existsSync(reg) && fs.existsSync(med) && fs.existsSync(semi) && fs.existsSync(bold)) {
         doc.registerFont('Montserrat-Regular', reg);
-        doc.registerFont('Montserrat-Medium', path.join(dir, 'Montserrat-Medium.ttf'));
-        doc.registerFont('Montserrat-SemiBold', path.join(dir, 'Montserrat-SemiBold.ttf'));
-        doc.registerFont('Montserrat-Bold', path.join(dir, 'Montserrat-Bold.ttf'));
+        doc.registerFont('Montserrat-Medium', med);
+        doc.registerFont('Montserrat-SemiBold', semi);
+        doc.registerFont('Montserrat-Bold', bold);
         break;
       }
     }

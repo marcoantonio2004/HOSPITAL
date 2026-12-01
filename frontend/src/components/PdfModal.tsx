@@ -51,7 +51,14 @@ export default function PdfModal({
       .then(async (res) => {
         if (!res.ok) {
           const txt = await res.text().catch(() => '');
-          throw new Error(`Error ${res.status}: ${txt || res.statusText || 'No se pudo generar el PDF'}`);
+          let msg = txt || res.statusText || 'No se pudo generar el PDF';
+          try {
+            const parsed = JSON.parse(txt);
+            if (parsed?.error) msg = parsed.error;
+          } catch {
+            // texto plano
+          }
+          throw new Error(`Error ${res.status}: ${msg}`);
         }
         return res.blob();
       })
@@ -121,12 +128,12 @@ export default function PdfModal({
       }}
     >
       <div
-        className="modal-content"
+        className="modal-content pdf-modal-content"
         onClick={(e) => e.stopPropagation()}
         style={{
           width: '96vw',
           maxWidth: '1150px',
-          height: '92vh',
+          height: '92dvh',
           background: '#ffffff',
           borderRadius: 12,
           display: 'flex',
@@ -138,19 +145,20 @@ export default function PdfModal({
       >
         {/* Cabecera del Visor de PDF */}
         <div
+          className="pdf-modal-header"
           style={{
-            padding: '12px 20px',
+            padding: '12px 18px',
             background: '#0f3f2f',
             color: '#ffffff',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: 12,
+            gap: 10,
             borderBottom: '1px solid rgba(255,255,255,0.15)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 220px' }}>
             <div
               style={{
                 width: 32,
@@ -165,12 +173,12 @@ export default function PdfModal({
             >
               <FileText size={18} color="#6ee7b7" />
             </div>
-            <div style={{ minWidth: 0 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 700, color: '#ffffff', lineHeight: 1.25 }}>
                 {title}
               </h3>
               {(pacienteNombre || expediente) && (
-                <div style={{ fontSize: 11.5, color: '#d1fae5', opacity: 0.9, marginTop: 2 }}>
+                <div style={{ fontSize: 11.5, color: '#d1fae5', opacity: 0.9, marginTop: 2, overflowWrap: 'anywhere' }}>
                   {expediente && <span style={{ fontFamily: 'monospace', fontWeight: 600, marginRight: 8 }}>[{expediente}]</span>}
                   {pacienteNombre}
                 </div>
@@ -179,7 +187,7 @@ export default function PdfModal({
           </div>
 
           {/* Barra de Herramientas */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="pdf-modal-toolbar" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <button
               onClick={handlePrint}
               disabled={loading || Boolean(error)}
