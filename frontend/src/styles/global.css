@@ -2521,9 +2521,22 @@ table tr:hover td {
   initial-value: , progress-dash 2.4s ease-in-out infinite;
 }
 
-progress.loading-spinner:indeterminate::-webkit-progress-bar,
-progress.loading-spinner:indeterminate::-webkit-progress-value,
+progress.loading-spinner:indeterminate::-webkit-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate::-webkit-progress-value {
+  display: none;
+  background: none;
+}
+
 progress.loading-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.loading-spinner:indeterminate::slider-fill {
   display: none;
   background: none;
 }
