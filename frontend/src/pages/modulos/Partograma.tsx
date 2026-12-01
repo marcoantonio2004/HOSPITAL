@@ -2,9 +2,10 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { partograma, getPdfUrl } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente } from '../../utils/pacienteDisplay';
 import { 
-  Save, Plus, Trash2, Baby, Printer, ArrowLeft, Eye, Edit3, 
+  Save, Plus, Trash2, Baby, Printer, Eye, Edit3, 
   CheckCircle2, FileText, Clock, AlertCircle, ChevronDown, ChevronUp, Stethoscope 
 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -470,13 +471,7 @@ export default function PartogramaMod() {
       {/* ============================================================ */}
       <div className="modulo-header-sticky">
         <div>
-          <button 
-            type="button"
-            onClick={() => navigate(-1)} 
-            style={{ background: 'none', border: 'none', color: '#db2777', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 600, marginBottom: 2, padding: 0 }}
-          >
-            <ArrowLeft size={14}/> Volver al Expediente
-          </button>
+          <VolverExpedienteButton pacienteId={pacienteInfo?.id_paciente} encuentroId={id} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20, color: '#1e293b' }}>
               <Baby size={24} color="#db2777" /> Partograma Oficial (NOM-007 / IMSS-BIENESTAR)
@@ -1697,12 +1692,6 @@ export default function PartogramaMod() {
             )}
           </div>
         )}
-      </div>
-
-      <div style={{ marginTop: 20 }}>
-        <button onClick={() => navigate(-1)} className="btn btn-secondary" style={{ fontSize: 12 }}>
-          Volver al Expediente
-        </button>
       </div>
     </div>
   );

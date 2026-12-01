@@ -1,10 +1,11 @@
 import React, { useState, useEffect, FormEvent } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { hojaIndicaciones, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
-import { Syringe, Save, Plus, Printer, ArrowLeft, ShieldAlert, Edit3, Trash2, Activity } from 'lucide-react';
+import { Syringe, Save, Plus, Printer, ShieldAlert, Edit3, Trash2, Activity } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -181,9 +182,7 @@ export default function IndicacionesMedicasMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--primary)', textDecoration: 'none', marginBottom: 4 }}>
-            <ArrowLeft size={14} /> Volver al expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <Syringe size={24} style={{ color: '#0f3f2f' }} />
             Hoja de Indicaciones Médicas (Formato 208C0101100000L-047-19)

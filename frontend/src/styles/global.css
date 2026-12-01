@@ -301,6 +301,41 @@ a:hover {
 }
 
 /* ============================================================
+   Botón Estandarizado "Volver al expediente" (top-left fijo en header)
+   ============================================================ */
+.btn-volver-expediente {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #0f3f2f !important;
+  border: 1px solid #a7f3d0;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-decoration: none !important;
+  cursor: pointer;
+  margin-bottom: 8px;
+  width: fit-content;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-volver-expediente:hover {
+  background: #d1fae5;
+  border-color: #6ee7b7;
+  color: #064e3b !important;
+  text-decoration: none !important;
+}
+
+.btn-volver-expediente:focus-visible {
+  outline: 2px solid #0f3f2f;
+  outline-offset: 2px;
+}
+
+/* ============================================================
    Validación con Redirección y Resaltado en Vivo
    ============================================================ */
 .field-validation-error {

@@ -1,10 +1,11 @@
 import React, { useState, useEffect, FormEvent } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { hojaFrontal, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
-import { BookOpen, Save, Printer, ArrowLeft, Plus, Trash2, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { BookOpen, Save, Printer, Plus, Trash2, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -179,9 +180,7 @@ export default function HojaFrontalMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--primary)', textDecoration: 'none', marginBottom: 4 }}>
-            <ArrowLeft size={14} /> Volver al Expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <BookOpen size={24} style={{ color: '#0f3f2f' }} />
             4.3 Hoja Frontal (Portada del Expediente Clínico)
@@ -478,10 +477,7 @@ export default function HojaFrontalMod() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 }}>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} className="btn btn-secondary">
-            Volver al Expediente
-          </Link>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
           <div style={{ display: 'flex', gap: 12 }}>
             {isEditing && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

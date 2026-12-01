@@ -2,7 +2,8 @@ import { useState, useEffect, FormEvent, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { pacientes } from '../../services/api';
 import { useToast } from '../../components/Toast';
-import { Save, UserCheck, ArrowLeft, FileText, Phone, Droplet } from 'lucide-react';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import { Save, UserCheck, FileText, Phone, Droplet } from 'lucide-react';
 
 const EMPTY = {
   id_paciente: 0,
@@ -211,28 +212,20 @@ export default function EditarPaciente() {
 
   return (
     <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 40 }}>
-      {/* Encabezado */}
-      <div style={{ marginBottom: 'var(--space-md)' }}>
-        <button
-          type="button"
-          onClick={() => navigate(`/pacientes/${id}`)}
-          style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, marginBottom: 6, padding: 0 }}
-        >
-          <ArrowLeft size={14} /> Volver al expediente clínico
-        </button>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-          <div>
-            <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <UserCheck size={26} color="#0f3f2f" /> Modificar datos del paciente
-            </h1>
-            <p style={{ margin: '4px 0 0 0', fontSize: 13, color: 'var(--text-light)' }}>
-              Actualización de datos demográficos y de contacto en el Registro Maestro de Pacientes
-            </p>
-          </div>
-          <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '6px 14px', borderRadius: 6 }}>
-            <span style={{ fontSize: 11, color: 'var(--text-light)', display: 'block', fontWeight: 600 }}>Expediente clínico</span>
-            <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: '#0f3f2f' }}>{form.expediente_clinico}</span>
-          </div>
+      {/* Encabezado estandarizado */}
+      <div className="modulo-header-sticky">
+        <div>
+          <VolverExpedienteButton pacienteId={id} />
+          <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 20 }}>
+            <UserCheck size={24} color="#0f3f2f" /> Modificar datos del paciente
+          </h1>
+          <p style={{ margin: '2px 0 0 0', fontSize: 12, color: 'var(--text-light)' }}>
+            Actualización de datos demográficos y de contacto en el Registro Maestro de Pacientes
+          </p>
+        </div>
+        <div style={{ background: '#f1f5f9', border: '1px solid #cbd5e1', padding: '6px 14px', borderRadius: 6 }}>
+          <span style={{ fontSize: 11, color: 'var(--text-light)', display: 'block', fontWeight: 600 }}>Expediente clínico</span>
+          <span style={{ fontSize: 15, fontWeight: 700, fontFamily: 'monospace', color: '#0f3f2f' }}>{form.expediente_clinico}</span>
         </div>
       </div>
 

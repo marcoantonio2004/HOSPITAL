@@ -1,7 +1,8 @@
 import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { internamiento, pacientes } from '../../services/api';
-import { Save, Stethoscope, CheckCircle2, Trash2, ArrowLeft } from 'lucide-react';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import { Save, Stethoscope, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -90,13 +91,7 @@ export default function InternamientoMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <button 
-            type="button" 
-            onClick={() => navigate(-1)} 
-            style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, marginBottom: 4, padding: 0 }}
-          >
-            <ArrowLeft size={14} /> Volver al Expediente
-          </button>
+          <VolverExpedienteButton encuentroId={id} />
           <h1 style={{ margin: 0, display:'flex', alignItems:'center', gap:8, fontSize: 20 }}>
             <Stethoscope size={24} style={{ color: '#0f3f2f' }} /> Orden de Internamiento
           </h1>
@@ -174,8 +169,7 @@ export default function InternamientoMod() {
             </div>
           </div>
         </div>
-        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:'var(--space-lg)' }}>
-          <button type="button" onClick={() => navigate(-1)} className="btn btn-secondary">Volver</button>
+        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', marginTop:'var(--space-lg)' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

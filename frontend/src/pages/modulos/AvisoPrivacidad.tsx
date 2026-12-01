@@ -1,9 +1,10 @@
 import React, { useState, useEffect, FormEvent } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { avisoPrivacidad, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
-import { ShieldCheck, Save, Printer, ArrowLeft, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
+import { ShieldCheck, Save, Printer, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -109,9 +110,7 @@ export default function AvisoPrivacidadMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--primary)', textDecoration: 'none', marginBottom: 4 }}>
-            <ArrowLeft size={14} /> Volver al Expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <ShieldCheck size={24} style={{ color: '#0f3f2f' }} />
             4.1 Aviso de Privacidad y Autorización (LGPDPPSO)
@@ -282,10 +281,7 @@ export default function AvisoPrivacidadMod() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 40 }}>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} className="btn btn-secondary">
-            Volver al Expediente
-          </Link>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
           <div style={{ display: 'flex', gap: 12 }}>
             {form.firmado && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

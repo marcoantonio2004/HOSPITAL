@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { pacientes } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
-import { Save, FileText, Phone, Stethoscope, ArrowLeft, UserPlus, Baby, Info } from 'lucide-react';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import { Save, FileText, Phone, Stethoscope, UserPlus, Baby, Info } from 'lucide-react';
 
 const EMPTY = {
   curp: '',
@@ -289,13 +290,7 @@ export default function NuevoPaciente() {
     <div style={{ maxWidth: 960, margin: '0 auto', paddingBottom: 40 }}>
       {/* Encabezado */}
       <div style={{ marginBottom: 'var(--space-md)' }}>
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13, marginBottom: 6, padding: 0 }}
-        >
-          <ArrowLeft size={14} /> Volver a la lista de pacientes
-        </button>
+        <VolverExpedienteButton to="/pacientes" label="Volver a la lista de pacientes" />
         <h1 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
           <UserPlus size={26} color="#0f3f2f" /> Ficha de admisión y registro de paciente
         </h1>

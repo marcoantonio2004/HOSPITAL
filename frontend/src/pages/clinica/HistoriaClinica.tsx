@@ -1,8 +1,10 @@
 import { useState, useEffect, FormEvent } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { encuentro, historiaClinica } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
-import { FileText, Save, CheckCircle2, Trash2, Printer, ArrowLeft } from 'lucide-react';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import { formatAreaNombre, formatEdadPaciente } from '../../utils/pacienteDisplay';
+import { FileText, Save, CheckCircle2, Trash2, Printer } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -232,38 +234,9 @@ export default function HistoriaClinica() {
 
   return (
     <div>
-      <div className="patient-banner">
-        <div className="banner-field">
-          <span className="banner-label">Expediente</span>
-          <span className="banner-value highlight">{encData.expediente_clinico}</span>
-        </div>
-        <div className="banner-separator" />
-        <div className="banner-field">
-          <span className="banner-label">CURP</span>
-          <span className="banner-value" style={{ fontFamily: 'monospace', fontSize: 13 }}>{encData.curp || 'S/E'}</span>
-        </div>
-        <div className="banner-separator" />
-        <div className="banner-field">
-          <span className="banner-label">Nombre</span>
-          <span className="banner-value">{encData.apellido_paterno} {encData.apellido_materno || ''} {encData.nombre}</span>
-        </div>
-        <div className="banner-separator" />
-        <div className="banner-field">
-          <span className="banner-label">Edad</span>
-          <span className="banner-value">{calcularEdad(encData.fecha_nacimiento)}</span>
-        </div>
-        <div className="banner-separator" />
-        <div className="banner-field">
-          <span className="banner-label">Área de ingreso</span>
-          <span className="banner-value">{encData.area_ingreso}</span>
-        </div>
-      </div>
-
       <div className="modulo-header-sticky">
         <div>
-          <Link to={`/pacientes/${encData.id_paciente}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--primary)', textDecoration: 'none', marginBottom: 4, fontWeight: 600 }}>
-            <ArrowLeft size={14} /> Volver al Expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={encData.id_paciente} encuentroId={id} />
           <h2 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: 20 }}>
             <FileText size={24} style={{ color: '#0f3f2f' }} /> Historia clínica general
           </h2>
@@ -284,6 +257,33 @@ export default function HistoriaClinica() {
           >
             <Save size={14} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar Historia Clínica' : 'Guardar y Certificar')}
           </button>
+        </div>
+      </div>
+
+      <div className="patient-banner">
+        <div className="banner-field">
+          <span className="banner-label">Expediente</span>
+          <span className="banner-value highlight">{encData.expediente_clinico}</span>
+        </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">CURP</span>
+          <span className="banner-value" style={{ fontFamily: 'monospace', fontSize: 13 }}>{encData.curp || 'S/E'}</span>
+        </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">Nombre</span>
+          <span className="banner-value">{encData.apellido_paterno} {encData.apellido_materno || ''} {encData.nombre}</span>
+        </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">Edad</span>
+          <span className="banner-value">{formatEdadPaciente(encData)}</span>
+        </div>
+        <div className="banner-separator" />
+        <div className="banner-field">
+          <span className="banner-label">Área de ingreso</span>
+          <span className="banner-value">{formatAreaNombre(encData.servicio_actual || encData.area_ingreso)}</span>
         </div>
       </div>
 
@@ -597,10 +597,7 @@ export default function HistoriaClinica() {
           </div>
         )}
 
-        <div className="form-actions-bar" style={{ marginTop: 'var(--space-lg)' }}>
-          <Link to={`/pacientes/${encData.id_paciente}`} className="btn btn-secondary">
-            ← Volver al expediente
-          </Link>
+        <div className="form-actions-bar" style={{ marginTop: 'var(--space-lg)', justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

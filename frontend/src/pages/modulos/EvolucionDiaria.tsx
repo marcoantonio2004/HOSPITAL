@@ -1,10 +1,11 @@
 import React, { useState, useEffect, FormEvent } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { evolucion, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente, formatFechaHoraEs } from '../../utils/pacienteDisplay';
-import { FileText, Save, Plus, Printer, ArrowLeft, ShieldCheck, Edit3, CheckCircle2, Trash2 } from 'lucide-react';
+import { FileText, Save, Plus, Printer, ShieldCheck, Edit3, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
@@ -179,9 +180,7 @@ export default function EvolucionDiariaMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, color: 'var(--primary)', textDecoration: 'none', marginBottom: 4 }}>
-            <ArrowLeft size={14} /> Volver al Expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <FileText size={24} style={{ color: '#0f3f2f' }} />
             4.9 Notas de Evolución Médica

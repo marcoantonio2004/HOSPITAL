@@ -1,14 +1,14 @@
 import React, { useState, useEffect, FormEvent } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { sinba14, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   Building2,
   Save,
   Printer,
-  ArrowLeft,
   CheckCircle2,
   Trash2,
   Plus,
@@ -288,21 +288,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
       {/* Encabezado Principal */}
       <div className="modulo-header-sticky">
         <div>
-          <Link
-            to={`/pacientes/${pacienteData?.id_paciente}`}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              fontSize: 13,
-              color: '#0f3f2f',
-              textDecoration: 'none',
-              marginBottom: 4,
-              fontWeight: 600,
-            }}
-          >
-            <ArrowLeft size={14} /> Volver al Expediente
-          </Link>
+          <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, fontSize: 20, color: '#0f172a' }}>
             <Building2 size={24} style={{ color: '#0f3f2f' }} />
             4.14 Hoja de Hospitalización (SINBA-SEUL-14-P DGIS)
@@ -961,7 +947,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
         <div
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             alignItems: 'center',
             padding: '16px 20px',
             background: '#ffffff',
@@ -970,10 +956,6 @@ export default function HojaHospitalizacionSINBA14Mod() {
             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
           }}
         >
-          <Link to={`/pacientes/${pacienteData?.id_paciente}`} className="btn btn-secondary">
-            <ArrowLeft size={14} style={{ marginRight: 6 }} /> Volver al Expediente
-          </Link>
-
           <div style={{ display: 'flex', gap: 12 }}>
             {isEdit && (
               <button

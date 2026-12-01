@@ -1,14 +1,14 @@
 import { useState, useEffect, FormEvent } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { interconsultas, getPdfUrl } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
-import { Save, Plus, Trash2, Stethoscope, Edit3, CheckCircle2, Printer, ArrowLeft } from 'lucide-react';
+import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import { Save, Plus, Trash2, Stethoscope, Edit3, CheckCircle2, Printer } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
 
 export default function InterconsultasMod() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { showToast } = useToast();
   const { confirm, promptConfirm } = useConfirm();
   const [lista, setLista] = useState<any[]>([]);
@@ -154,13 +154,7 @@ export default function InterconsultasMod() {
     <div>
       <div className="modulo-header-sticky">
         <div>
-          <button 
-            type="button" 
-            onClick={() => navigate(-1)} 
-            style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 600, marginBottom: 4, padding: 0 }}
-          >
-            <ArrowLeft size={14} /> Volver al Expediente
-          </button>
+          <VolverExpedienteButton encuentroId={id} />
           <h1 style={{ display:'flex', alignItems:'center', gap:8, margin: 0, fontSize: 20 }}>
             <Stethoscope size={24} style={{ color: '#0f3f2f' }} /> 4.10 Interconsultas Médicas
           </h1>
@@ -301,7 +295,6 @@ export default function InterconsultasMod() {
           )}
         </div>
       </div>
-      <div style={{ marginTop:'var(--space-lg)' }}><button onClick={()=>navigate(-1)} className="btn btn-secondary">Volver</button></div>
     </div>
   );
 }
