@@ -776,8 +776,10 @@ export default function ConfiguracionLogos() {
             color: '#004d35',
           }}
         >
-          <FileCheck2 size={15} />
-          <span>Este encabezado se aplica de forma uniforme a los 15 formatos oficiales del expediente clínico.</span>
+          <FileCheck2 size={15} style={{ flexShrink: 0 }} />
+          <span>
+            Este encabezado se aplica de forma uniforme a los 15 formatos oficiales del catálogo institucional (en cada expediente se muestran 13 para pacientes masculinos o 14 para femeninos: Historia Clínica de Adultos o Pediátrica según edad, y Partograma para obstetricia).
+          </span>
         </div>
       </div>
 

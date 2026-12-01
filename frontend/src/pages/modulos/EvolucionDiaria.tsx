@@ -3,7 +3,7 @@ import { useParams, Link } from 'react-router-dom';
 import { evolucion, encuentro as encuentroApi, getPdfUrl } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
-import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
+import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente, formatFechaHoraEs } from '../../utils/pacienteDisplay';
 import { FileText, Save, Plus, Printer, ArrowLeft, ShieldCheck, Edit3, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -132,11 +132,12 @@ export default function EvolucionDiariaMod() {
     if (!ok) return;
     try {
       await evolucion.remove(notaId);
+      setLista((prev) => prev.filter((item) => item.id_nota_evolucion !== notaId));
       showToast('Nota de evolución eliminada correctamente.', 'success');
       if (editingId === notaId) {
         handleCancelForm();
       }
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al eliminar nota de evolución.', 'error');
     }
@@ -151,16 +152,20 @@ export default function EvolucionDiariaMod() {
         payload[k] = payload[k] ? parseFloat(payload[k]) : null;
       });
       if (editingId) {
-        await evolucion.update(editingId, payload);
+        const res = await evolucion.update(editingId, payload);
+        const updated = res?.data || { ...payload, id_nota_evolucion: editingId };
+        setLista((prev) => prev.map((item) => (item.id_nota_evolucion === editingId ? { ...item, ...updated } : item)));
         showToast('Nota de evolución actualizada correctamente.', 'success');
       } else {
-        await evolucion.create(parseInt(id!), payload);
+        const res = await evolucion.create(parseInt(id!), payload);
+        const created = res?.data || { ...payload, id_nota_evolucion: Date.now(), created_at: new Date().toISOString() };
+        setLista((prev) => [...prev, created]);
         showToast('Nota de evolución firmada y anexada al expediente.', 'success');
       }
       setEditingId(null);
       setForm(initialForm);
       setShowForm(false);
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al guardar nota de evolución.', 'error');
     } finally {
@@ -322,7 +327,7 @@ export default function EvolucionDiariaMod() {
               <div key={n.id_nota_evolucion || idx} className="card" style={{ marginBottom: 'var(--space-md)', border: '1px solid #e2e8f0' }}>
                 <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
                   <h3 style={{ margin: 0, fontSize: 13, color: '#0f3f2f' }}>
-                    NOTA #{idx + 1} — {n.fecha} ({n.turno ? n.turno.toUpperCase() : 'GENERAL'})
+                    NOTA #{idx + 1} — {formatFechaHoraEs(n.fecha, n.hora, n.created_at)} ({n.turno ? n.turno.toUpperCase() : 'GENERAL'})
                   </h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className="badge badge-success" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -361,7 +366,7 @@ export default function EvolucionDiariaMod() {
                   {n.objetivo && <p style={{ margin: '4px 0' }}><strong>Objetivo:</strong> {n.objetivo}</p>}
                   {n.analisis && <p style={{ margin: '4px 0' }}><strong>Análisis:</strong> {n.analisis}</p>}
                   {n.plan && <p style={{ margin: '4px 0' }}><strong>Plan:</strong> {n.plan}</p>}
-                  {n.nota_evolucion_texto && <p style={{ margin: '4px 0' }}>{n.nota_evolucion_texto}</p>}
+                  {n.nota_evolucion_texto && <p style={{ margin: '4px 0' }}><strong>Motivo:</strong> {n.nota_evolucion_texto}</p>}
 
                   <div style={{ marginTop: 10, paddingTop: 6, borderTop: '1px dashed #e2e8f0', fontSize: 11, color: '#64748b' }}>
                     Registrado por: {n.medico_nombre || 'Médico tratante'}

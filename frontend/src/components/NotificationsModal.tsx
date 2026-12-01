@@ -13,7 +13,11 @@ import {
   CheckCheck,
   RefreshCw,
   XCircle,
-  AlertTriangle
+  AlertTriangle,
+  Copy,
+  Check,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface NotificationsModalProps {
@@ -33,11 +37,18 @@ export default function NotificationsModal({
   const [notificaciones, setNotificaciones] = useState<any[]>([]);
   const [solicitudes, setSolicitudes] = useState<any[]>([]);
   const [noLeidas, setNoLeidas] = useState(0);
+  const [noLeidasGenerales, setNoLeidasGenerales] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState<'todas' | 'solicitudes'>('todas');
+  const [activeTab, setActiveTab] = useState<'todas' | 'solicitudes'>(isAdmin ? 'solicitudes' : 'todas');
   const [procesandoId, setProcesandoId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
   const [solicitudAAtender, setSolicitudAAtender] = useState<any | null>(null);
+  const [modoReset, setModoReset] = useState<'auto' | 'manual'>('auto');
+  const [manualPassword, setManualPassword] = useState('');
+  const [showManualPassword, setShowManualPassword] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const [resultadoReset, setResultadoReset] = useState<{ username: string; password: string } | null>(null);
+  const [copiado, setCopiado] = useState(false);
   const [solicitudARechazar, setSolicitudARechazar] = useState<any | null>(null);
   const [motivoRechazo, setMotivoRechazo] = useState('');
   const [isRendered, setIsRendered] = useState(isOpen);
@@ -83,23 +94,32 @@ export default function NotificationsModal({
     setLoading(true);
     setFeedback(null);
     try {
-      const resNotif = await notificacionesApi.getNotificaciones();
-      if (resNotif.success) {
-        setNotificaciones(resNotif.data || []);
-        const unread = resNotif.no_leidas || 0;
-        setNoLeidas(unread);
-        if (onUpdateCount) onUpdateCount(unread);
+      const [resNotif, resSol] = await Promise.all([
+        notificacionesApi.getNotificaciones(),
+        isAdmin ? notificacionesApi.getSolicitudesPendientes() : Promise.resolve({ success: true, data: [] }),
+      ]);
+
+      const sols = resSol.success && Array.isArray(resSol.data) ? resSol.data : [];
+      if (isAdmin) {
+        setSolicitudes(sols);
+        if (sols.length > 0 && activeTab === 'todas') {
+          setActiveTab('solicitudes');
+        }
       }
 
-      if (isAdmin) {
-        const resSol = await notificacionesApi.getSolicitudesPendientes();
-        if (resSol.success) {
-          const sols = resSol.data || [];
-          setSolicitudes(sols);
-          if (sols.length > 0 && activeTab === 'todas') {
-            setActiveTab('solicitudes');
-          }
-        }
+      if (resNotif.success) {
+        setNotificaciones(resNotif.data || []);
+        const unreadGen =
+          typeof resNotif.no_leidas_generales === 'number'
+            ? resNotif.no_leidas_generales
+            : (resNotif.no_leidas || 0);
+        const unifiedBadge = isAdmin
+          ? (typeof resNotif.badge_count === 'number' ? resNotif.badge_count : sols.length + unreadGen)
+          : (resNotif.no_leidas || 0);
+
+        setNoLeidasGenerales(unreadGen);
+        setNoLeidas(unifiedBadge);
+        if (onUpdateCount) onUpdateCount(unifiedBadge);
       }
     } catch (err: any) {
       console.error(err);
@@ -110,15 +130,18 @@ export default function NotificationsModal({
 
   async function handleMarcarLeida(id: number) {
     try {
+      const target = notificaciones.find((n) => n.id_notificacion === id);
       await notificacionesApi.marcarLeida(id);
       setNotificaciones((prev) =>
         prev.map((n) => (n.id_notificacion === id ? { ...n, leida: true } : n))
       );
-      setNoLeidas((prev) => {
-        const nuevo = Math.max(0, prev - 1);
-        if (onUpdateCount) onUpdateCount(nuevo);
-        return nuevo;
-      });
+      if (target && !target.leida && target.tipo !== 'solicitud_password') {
+        const nextGen = Math.max(0, noLeidasGenerales - 1);
+        setNoLeidasGenerales(nextGen);
+        const nextBadge = isAdmin ? solicitudes.length + nextGen : nextGen;
+        setNoLeidas(nextBadge);
+        if (onUpdateCount) onUpdateCount(nextBadge);
+      }
     } catch (err: any) {
       console.error(err);
     }
@@ -128,40 +151,87 @@ export default function NotificationsModal({
     try {
       await notificacionesApi.marcarTodasLeidas();
       setNotificaciones((prev) => prev.map((n) => ({ ...n, leida: true })));
-      setNoLeidas(0);
-      if (onUpdateCount) onUpdateCount(0);
+      setNoLeidasGenerales(0);
+      const nextBadge = isAdmin ? solicitudes.length : 0;
+      setNoLeidas(nextBadge);
+      if (onUpdateCount) onUpdateCount(nextBadge);
     } catch (err: any) {
       console.error(err);
     }
   }
 
+  function abrirModalAtender(sol: any) {
+    setSolicitudAAtender(sol);
+    setModoReset('auto');
+    setManualPassword('');
+    setShowManualPassword(false);
+    setResetError('');
+    setResultadoReset(null);
+    setCopiado(false);
+  }
+
+  function cerrarModalAtender() {
+    setSolicitudAAtender(null);
+    setResultadoReset(null);
+    setManualPassword('');
+    setResetError('');
+    setCopiado(false);
+  }
+
   async function handleConfirmarAtender() {
     if (!solicitudAAtender) return;
+    setResetError('');
+
+    const payload: { nueva_password?: string } = {};
+    if (modoReset === 'manual') {
+      const clean = manualPassword.trim();
+      const userNorm = (solicitudAAtender.username || '').trim().toLowerCase();
+      if (clean.length < 8) {
+        setResetError('La contraseña temporal debe tener al menos 8 caracteres.');
+        return;
+      }
+      if (clean.toLowerCase() === userNorm) {
+        setResetError('Por seguridad, la contraseña no puede ser igual al nombre de usuario.');
+        return;
+      }
+      if (!/[A-Z]/.test(clean) || !/[a-z]/.test(clean) || !/[0-9]/.test(clean)) {
+        setResetError('Debe incluir al menos una mayúscula, una minúscula y un número.');
+        return;
+      }
+      payload.nueva_password = clean;
+    }
 
     setProcesandoId(solicitudAAtender.id_solicitud);
     setFeedback(null);
     try {
-      const res = await notificacionesApi.atenderSolicitud(solicitudAAtender.id_solicitud);
+      const res = await notificacionesApi.atenderSolicitud(solicitudAAtender.id_solicitud, payload);
       if (res.success) {
         setFeedback({
           tipo: 'success',
-          texto: res.message || `Contraseña de @${solicitudAAtender.username} restablecida con éxito.`,
+          texto: res.message || `Contraseña temporal generada para @${solicitudAAtender.username}.`,
         });
-        setSolicitudAAtender(null);
+        setResultadoReset({
+          username: res.username || solicitudAAtender.username,
+          password: res.password_temporal || payload.nueva_password || '',
+        });
         await cargarDatos();
       } else {
-        setFeedback({
-          tipo: 'error',
-          texto: res.message || 'No se pudo restablecer la contraseña.',
-        });
+        setResetError(res.error || res.message || 'No se pudo restablecer la contraseña.');
       }
     } catch (err: any) {
-      setFeedback({
-        tipo: 'error',
-        texto: err.message || 'Error al comunicarse con el servidor.',
-      });
+      setResetError(err.message || 'Error al comunicarse con el servidor.');
     } finally {
       setProcesandoId(null);
+    }
+  }
+
+  async function copiarPasswordTemporal(pwd: string) {
+    try {
+      await navigator.clipboard.writeText(pwd);
+      setCopiado(true);
+      setTimeout(() => setCopiado(false), 2500);
+    } catch {
+      // Fallback silencioso
     }
   }
 
@@ -386,7 +456,7 @@ export default function NotificationsModal({
             >
               <Bell size={14} />
               <span>Notificaciones</span>
-              {noLeidas > 0 && (
+              {noLeidasGenerales > 0 && (
                 <span
                   style={{
                     background: '#004d35',
@@ -397,7 +467,7 @@ export default function NotificationsModal({
                     fontWeight: 700,
                   }}
                 >
-                  {noLeidas}
+                  {noLeidasGenerales}
                 </span>
               )}
             </button>
@@ -561,7 +631,7 @@ export default function NotificationsModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => setSolicitudAAtender(sol)}
+                          onClick={() => abrirModalAtender(sol)}
                           disabled={procesandoId === sol.id_solicitud}
                           style={{
                             background: '#004d35',
@@ -578,7 +648,7 @@ export default function NotificationsModal({
                           }}
                         >
                           <RotateCcw size={13} />
-                          <span>Restablecer contraseña a @{sol.username}</span>
+                          <span>Atender y asignar clave temporal</span>
                         </button>
                       </div>
                     </div>
@@ -599,7 +669,7 @@ export default function NotificationsModal({
                 <div style={{ fontSize: 13, fontWeight: 700, color: '#1e293b' }}>
                   Historial de notificaciones ({notificaciones.length})
                 </div>
-                {noLeidas > 0 && (
+                {noLeidasGenerales > 0 && (
                   <button
                     type="button"
                     onClick={handleMarcarTodasLeidas}
@@ -707,6 +777,7 @@ export default function NotificationsModal({
                                 alignItems: 'center',
                                 justifyContent: 'space-between',
                                 gap: 6,
+                                flexWrap: 'wrap',
                               }}
                             >
                               <div
@@ -718,18 +789,55 @@ export default function NotificationsModal({
                               >
                                 {n.titulo}
                               </div>
-                              {!n.leida && (
-                                <span
-                                  style={{
-                                    width: 7,
-                                    height: 7,
-                                    borderRadius: '50%',
-                                    background: '#004d35',
-                                    flexShrink: 0,
-                                  }}
-                                  title="No leída"
-                                />
-                              )}
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                {esSolicitud && n.solicitante_estatus && (
+                                  <span
+                                    style={{
+                                      fontSize: 10.5,
+                                      fontWeight: 700,
+                                      padding: '1px 7px',
+                                      borderRadius: 999,
+                                      background:
+                                        n.solicitante_estatus === 'pendiente'
+                                          ? '#fef3c7'
+                                          : n.solicitante_estatus === 'atendida'
+                                          ? '#dcfce7'
+                                          : '#fee2e2',
+                                      color:
+                                        n.solicitante_estatus === 'pendiente'
+                                          ? '#92400e'
+                                          : n.solicitante_estatus === 'atendida'
+                                          ? '#166534'
+                                          : '#991b1b',
+                                      border: `1px solid ${
+                                        n.solicitante_estatus === 'pendiente'
+                                          ? '#fde68a'
+                                          : n.solicitante_estatus === 'atendida'
+                                          ? '#bbf7d0'
+                                          : '#fecaca'
+                                      }`,
+                                    }}
+                                  >
+                                    {n.solicitante_estatus === 'pendiente'
+                                      ? 'Pendiente'
+                                      : n.solicitante_estatus === 'atendida'
+                                      ? 'Atendida'
+                                      : 'Rechazada'}
+                                  </span>
+                                )}
+                                {!n.leida && (
+                                  <span
+                                    style={{
+                                      width: 7,
+                                      height: 7,
+                                      borderRadius: '50%',
+                                      background: '#004d35',
+                                      flexShrink: 0,
+                                    }}
+                                    title="No leída"
+                                  />
+                                )}
+                              </div>
                             </div>
 
                             <p
@@ -812,7 +920,7 @@ export default function NotificationsModal({
             padding: 16,
           }}
           onClick={() => {
-            if (!procesandoId) setSolicitudAAtender(null);
+            if (!procesandoId) cerrarModalAtender();
           }}
         >
           <div
@@ -854,7 +962,7 @@ export default function NotificationsModal({
                 </div>
                 <div>
                   <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: '#004d35' }}>
-                    Restablecer credenciales de acceso
+                    {resultadoReset ? 'Contraseña temporal generada' : 'Restablecer credenciales de acceso'}
                   </h4>
                   <div style={{ fontSize: 11.5, color: '#047857' }}>
                     Hospital General San Felipe del Progreso
@@ -864,7 +972,7 @@ export default function NotificationsModal({
 
               <button
                 type="button"
-                onClick={() => setSolicitudAAtender(null)}
+                onClick={cerrarModalAtender}
                 disabled={procesandoId === solicitudAAtender.id_solicitud}
                 aria-label="Cerrar"
                 style={{
@@ -883,159 +991,343 @@ export default function NotificationsModal({
               </button>
             </div>
 
-            <div style={{ padding: '20px 22px' }}>
-              <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#1e293b', lineHeight: 1.5 }}>
-                ¿Desea restablecer la contraseña del usuario institucional conforme a la normativa oficial <strong>NOM-004-SSA3-2012</strong> y <strong>NOM-024-SSA3-2012</strong>?
-              </p>
-
-              <div
-                style={{
-                  background: '#f8fafc',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: 10,
-                  padding: '14px 16px',
-                  marginBottom: 14,
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <span
+            {resultadoReset ? (
+              <div style={{ padding: '20px 22px' }}>
+                <div
+                  style={{
+                    background: '#f0fdf4',
+                    border: '1px solid #86efac',
+                    borderRadius: 10,
+                    padding: '14px 16px',
+                    marginBottom: 14,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#166534', marginBottom: 6 }}>
+                    Clave temporal de un solo uso para @{resultadoReset.username}
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <code
+                      style={{
+                        flex: 1,
+                        background: '#ffffff',
+                        border: '1px solid #bbf7d0',
+                        borderRadius: 8,
+                        padding: '10px 12px',
+                        fontSize: 16,
+                        fontWeight: 700,
+                        letterSpacing: 1,
+                        color: '#0f3f2f',
+                        userSelect: 'all',
+                      }}
+                    >
+                      {resultadoReset.password}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copiarPasswordTemporal(resultadoReset.password)}
+                      style={{
+                        background: copiado ? '#15803d' : '#004d35',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: 8,
+                        padding: '10px 14px',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {copiado ? <><Check size={14} /> Copiada</> : <><Copy size={14} /> Copiar</>}
+                    </button>
+                  </div>
+                </div>
+                <div
+                  style={{
+                    background: '#fffbeb',
+                    border: '1px solid #fde68a',
+                    borderRadius: 8,
+                    padding: '10px 14px',
+                    fontSize: 12,
+                    color: '#92400e',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <strong>Importante:</strong> Esta clave solo se muestra una vez. Entréguela de forma privada al titular de la cuenta. Al iniciar sesión, el sistema exigirá crear una contraseña personal nueva.
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+                  <button
+                    type="button"
+                    onClick={cerrarModalAtender}
                     style={{
-                      background: '#e6f4ea',
-                      color: '#004d35',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      padding: '2px 8px',
-                      borderRadius: 6,
+                      background: '#004d35',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '8px 22px',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
                     }}
                   >
-                    @{solicitudAAtender.username}
-                  </span>
-                  {solicitudAAtender.fecha_solicitud && (
-                    <span style={{ fontSize: 11, color: '#64748b' }}>
-                      {formatearFecha(solicitudAAtender.fecha_solicitud)}
-                    </span>
-                  )}
+                    Entendido
+                  </button>
                 </div>
+              </div>
+            ) : (
+              <>
+                <div style={{ padding: '20px 22px' }}>
+                  <p style={{ margin: '0 0 14px', fontSize: 13.5, color: '#1e293b', lineHeight: 1.5 }}>
+                    Asigne una contraseña temporal segura conforme a <strong>NOM-004-SSA3-2012</strong> y <strong>NOM-024-SSA3-2012</strong>. Al ingresar, el usuario estará obligado a cambiarla.
+                  </p>
 
-                <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
-                  {solicitudAAtender.nombre_solicitante || 'Personal hospitalario'}
-                </div>
-
-                {(solicitudAAtender.especialidad || solicitudAAtender.cedula_profesional) && (
-                  <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
-                    {solicitudAAtender.especialidad}
-                    {solicitudAAtender.cedula_profesional ? ` • Cédula: ${solicitudAAtender.cedula_profesional}` : ''}
-                  </div>
-                )}
-
-                {solicitudAAtender.motivo && (
                   <div
                     style={{
-                      marginTop: 8,
-                      paddingTop: 8,
-                      borderTop: '1px dashed #cbd5e1',
-                      fontSize: 12,
-                      color: '#334155',
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: 10,
+                      padding: '14px 16px',
+                      marginBottom: 14,
                     }}
                   >
-                    <strong>Motivo reportado:</strong> {solicitudAAtender.motivo}
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                      <span
+                        style={{
+                          background: '#e6f4ea',
+                          color: '#004d35',
+                          fontWeight: 700,
+                          fontSize: 12,
+                          padding: '2px 8px',
+                          borderRadius: 6,
+                        }}
+                      >
+                        @{solicitudAAtender.username}
+                      </span>
+                      {solicitudAAtender.fecha_solicitud && (
+                        <span style={{ fontSize: 11, color: '#64748b' }}>
+                          {formatearFecha(solicitudAAtender.fecha_solicitud)}
+                        </span>
+                      )}
+                    </div>
+
+                    <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>
+                      {solicitudAAtender.nombre_solicitante || 'Personal hospitalario'}
+                    </div>
+
+                    {(solicitudAAtender.especialidad || solicitudAAtender.cedula_profesional) && (
+                      <div style={{ fontSize: 12, color: '#475569', marginTop: 2 }}>
+                        {solicitudAAtender.especialidad}
+                        {solicitudAAtender.cedula_profesional ? ` • Cédula: ${solicitudAAtender.cedula_profesional}` : ''}
+                      </div>
+                    )}
+
+                    {solicitudAAtender.motivo && (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          paddingTop: 8,
+                          borderTop: '1px dashed #cbd5e1',
+                          fontSize: 12,
+                          color: '#334155',
+                        }}
+                      >
+                        <strong>Motivo reportado:</strong> {solicitudAAtender.motivo}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div
-                style={{
-                  background: '#f0fdf4',
-                  border: '1px solid #bbf7d0',
-                  borderRadius: 8,
-                  padding: '10px 14px',
-                  marginBottom: 14,
-                  fontSize: 12.5,
-                  color: '#166534',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                }}
-              >
-                <CheckCircle2 size={16} style={{ flexShrink: 0 }} />
-                <div>
-                  Nueva contraseña asignada:{' '}
-                  <strong style={{ fontFamily: 'monospace', fontSize: 13, color: '#004d35' }}>
-                    {solicitudAAtender.username.toLowerCase()}
-                  </strong>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: `1.5px solid ${modoReset === 'auto' ? '#047857' : '#e2e8f0'}`,
+                        background: modoReset === 'auto' ? '#f0fdf4' : '#ffffff',
+                        cursor: 'pointer',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="modoResetNotif"
+                        checked={modoReset === 'auto'}
+                        onChange={() => { setModoReset('auto'); setResetError(''); }}
+                        style={{ marginTop: 2 }}
+                      />
+                      <span>
+                        <strong style={{ color: '#065f46' }}>Generar contraseña temporal segura automáticamente</strong>
+                        <span style={{ display: 'block', fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                          Crea una clave aleatoria de 12 caracteres (mayúsculas, minúsculas, números y símbolo) de un solo uso.
+                        </span>
+                      </span>
+                    </label>
+
+                    <label
+                      style={{
+                        display: 'flex',
+                        alignItems: 'flex-start',
+                        gap: 8,
+                        padding: '10px 12px',
+                        borderRadius: 8,
+                        border: `1.5px solid ${modoReset === 'manual' ? '#047857' : '#e2e8f0'}`,
+                        background: modoReset === 'manual' ? '#f0fdf4' : '#ffffff',
+                        cursor: 'pointer',
+                        fontSize: 12.5,
+                      }}
+                    >
+                      <input
+                        type="radio"
+                        name="modoResetNotif"
+                        checked={modoReset === 'manual'}
+                        onChange={() => { setModoReset('manual'); setResetError(''); }}
+                        style={{ marginTop: 2 }}
+                      />
+                      <span>
+                        <strong style={{ color: '#0f172a' }}>Definir contraseña temporal manualmente</strong>
+                        <span style={{ display: 'block', fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                          Mínimo 8 caracteres, mayúscula, minúscula y número. No puede ser igual al usuario.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+
+                  {modoReset === 'manual' && (
+                    <div style={{ marginBottom: 14 }}>
+                      <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                        Nueva contraseña temporal *
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          type={showManualPassword ? 'text' : 'password'}
+                          value={manualPassword}
+                          onChange={(e) => { setManualPassword(e.target.value); setResetError(''); }}
+                          placeholder="Ej. Hosp2026#Tmp"
+                          autoComplete="new-password"
+                          style={{
+                            width: '100%',
+                            padding: '9px 38px 9px 12px',
+                            borderRadius: 8,
+                            border: '1px solid #cbd5e1',
+                            fontSize: 13,
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowManualPassword((v) => !v)}
+                          aria-label="Mostrar contraseña"
+                          style={{
+                            position: 'absolute',
+                            right: 8,
+                            top: '50%',
+                            transform: 'translateY(-50%)',
+                            background: 'none',
+                            border: 'none',
+                            color: '#64748b',
+                            cursor: 'pointer',
+                            padding: 4,
+                            display: 'flex',
+                          }}
+                        >
+                          {showManualPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {resetError && (
+                    <div
+                      style={{
+                        background: '#fef2f2',
+                        border: '1px solid #fecaca',
+                        color: '#991b1b',
+                        borderRadius: 8,
+                        padding: '8px 12px',
+                        fontSize: 12,
+                        marginBottom: 12,
+                      }}
+                    >
+                      {resetError}
+                    </div>
+                  )}
+
+                  <div
+                    style={{
+                      background: '#fffbeb',
+                      border: '1px solid #fde68a',
+                      borderRadius: 8,
+                      padding: '10px 14px',
+                      fontSize: 12,
+                      color: '#92400e',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <strong>Protocolo de seguridad:</strong> La contraseña nunca se iguala al nombre de usuario y el sistema exigirá cambiarla obligatoriamente en el primer inicio de sesión.
+                  </div>
                 </div>
-              </div>
 
-              <div
-                style={{
-                  background: '#fffbeb',
-                  border: '1px solid #fde68a',
-                  borderRadius: 8,
-                  padding: '10px 14px',
-                  fontSize: 12,
-                  color: '#92400e',
-                  lineHeight: 1.45,
-                }}
-              >
-                <strong>Protocolo de acceso institucional:</strong> El personal podrá ingresar de inmediato al sistema utilizando su nombre de usuario como clave de acceso. Se emitirá una notificación automática a su cuenta.
-              </div>
-            </div>
-
-            <div
-              style={{
-                padding: '14px 22px',
-                borderTop: '1px solid #e2e8f0',
-                background: '#fafafa',
-                display: 'flex',
-                justifyContent: 'flex-end',
-                gap: 10,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setSolicitudAAtender(null)}
-                disabled={procesandoId === solicitudAAtender.id_solicitud}
-                style={{
-                  background: '#f1f5f9',
-                  color: '#334155',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: 8,
-                  padding: '8px 18px',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                }}
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmarAtender}
-                disabled={procesandoId === solicitudAAtender.id_solicitud}
-                style={{
-                  background: '#004d35',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 8,
-                  padding: '8px 22px',
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 7,
-                }}
-              >
-                {procesandoId === solicitudAAtender.id_solicitud ? (
-                  <span>Restableciendo...</span>
-                ) : (
-                  <>
-                    <RotateCcw size={14} />
-                    <span>Confirmar y restablecer</span>
-                  </>
-                )}
-              </button>
-            </div>
+                <div
+                  style={{
+                    padding: '14px 22px',
+                    borderTop: '1px solid #e2e8f0',
+                    background: '#fafafa',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 10,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={cerrarModalAtender}
+                    disabled={procesandoId === solicitudAAtender.id_solicitud}
+                    style={{
+                      background: '#f1f5f9',
+                      color: '#334155',
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      padding: '8px 18px',
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmarAtender}
+                    disabled={procesandoId === solicitudAAtender.id_solicitud}
+                    style={{
+                      background: '#004d35',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: 8,
+                      padding: '8px 22px',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 7,
+                    }}
+                  >
+                    {procesandoId === solicitudAAtender.id_solicitud ? (
+                      <span>Generando...</span>
+                    ) : (
+                      <>
+                        <RotateCcw size={14} />
+                        <span>Generar y restablecer</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}

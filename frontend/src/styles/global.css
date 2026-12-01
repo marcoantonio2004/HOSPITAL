@@ -779,11 +779,32 @@ a:hover {
 .table-container {
   overflow-x: auto;
   overflow-y: visible;
-  overscroll-behavior: auto;
+  overscroll-behavior-x: contain;
   overscroll-behavior-y: auto;
   -webkit-overflow-scrolling: touch;
   max-inline-size: 100%;
-  container-type: inline-size;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #f1f5f9;
+  scrollbar-gutter: stable;
+  padding-block-end: 4px;
+}
+
+.table-container::-webkit-scrollbar {
+  height: 7px;
+}
+
+.table-container::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 999px;
+}
+
+.table-container::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
+}
+
+.table-container > table {
+  min-inline-size: 860px;
 }
 
 table {
@@ -804,6 +825,14 @@ table td {
   text-align: left;
   border-bottom: 1px solid var(--border);
   font-size: 13px;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+table a,
+table code {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 table th {
@@ -813,6 +842,7 @@ table th {
   text-transform: none;
   font-size: 12px;
   letter-spacing: 0.2px;
+  white-space: nowrap;
 }
 
 table tr:hover td {
@@ -909,17 +939,32 @@ table tr:hover td {
 
 .tabs {
   display: flex;
+  justify-content: flex-start;
   gap: 4px;
   border-bottom: 2px solid var(--border);
   margin-bottom: var(--space-lg);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   flex-wrap: nowrap;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  scroll-padding-inline: 12px;
+  padding-block-end: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
 }
 
 .tabs::-webkit-scrollbar {
-  display: none;
+  height: 6px;
+}
+
+.tabs::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.tabs::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
 }
 
 .tab {
@@ -933,6 +978,56 @@ table tr:hover td {
   transition: all 0.2s;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+.chip-scroll-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 6px;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-padding-inline: 12px;
+  padding-block-end: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.chip-scroll-row > * {
+  flex-shrink: 0 !important;
+  white-space: nowrap;
+}
+
+.chip-scroll-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.chip-scroll-row::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-radius: 999px;
+}
+
+.chip-scroll-row::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 999px;
+}
+
+.metric-skeleton {
+  display: inline-block;
+  height: 30px;
+  width: 56px;
+  border-radius: 6px;
+  vertical-align: middle;
+}
+
+@media (max-width: 768px) {
+  .tab {
+    padding: 8px 14px;
+    font-size: 12.5px;
+  }
 }
 
 .tab:hover {

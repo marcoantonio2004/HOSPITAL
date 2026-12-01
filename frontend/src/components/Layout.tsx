@@ -47,7 +47,7 @@ export default function Layout() {
       try {
         const res = await notificacionesApi.getNotificaciones();
         if (res.success && isMounted) {
-          setNotifCount(res.no_leidas || 0);
+          setNotifCount(res.badge_count ?? res.no_leidas ?? 0);
         }
       } catch {
       }

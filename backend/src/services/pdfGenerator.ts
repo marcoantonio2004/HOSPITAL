@@ -509,55 +509,89 @@ export class PDFGeneratorService {
     doc.lineWidth(0.7).moveTo(left, 82.0).lineTo(left + totalW, 82.0).stroke('#000000');
     doc.lineWidth(0.7).moveTo(left, 88.5).lineTo(left + totalW, 88.5).stroke('#000000');
 
+    // Bloque de identificación del paciente (Nombre completo, CURP, Expediente Clínico)
+    const idBoxY = 95.0;
+    const idHdrH = 13.0;
+    const idValH = 29.0;
+    const idBoxH = idHdrH + idValH;
+    const col1W = 282;
+    const col2W = 168;
+    const col3W = totalW - col1W - col2W;
+
+    const nombreCompletoPac = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`.trim() || datos.firma_nombre || 'NO REGISTRADO';
+    const curpPac = (paciente.curp || '').trim() || 'NO ASIGNADA';
+    const expPac = (paciente.expediente_clinico || '').trim() || 'S/N';
+
+    doc.save();
+    doc.rect(left, idBoxY, totalW, idHdrH).fill('#f1f5f9');
+    doc.restore();
+    doc.lineWidth(0.7).rect(left, idBoxY, totalW, idBoxH).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left, idBoxY + idHdrH).lineTo(left + totalW, idBoxY + idHdrH).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left + col1W, idBoxY + idHdrH).lineTo(left + col1W, idBoxY + idBoxH).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left + col1W + col2W, idBoxY + idHdrH).lineTo(left + col1W + col2W, idBoxY + idBoxH).stroke('#000000');
+
+    doc.fontSize(7.3).font(boldF).fillColor('#000000')
+      .text('DATOS DE IDENTIFICACIÓN DEL(A) PACIENTE', left + 5, idBoxY + 3.0, { width: totalW - 10, align: 'left' });
+
+    const valTop = idBoxY + idHdrH + 3.0;
+    doc.fontSize(6.8).font(regF).fillColor('#334155').text('Nombre completo:', left + 5, valTop);
+    this.dibujarTextoAjustado(doc, nombreCompletoPac.toUpperCase(), left + 5, valTop + 10.0, col1W - 10, 14, { maxFontSize: 8.2, minFontSize: 6.0, isBold: true });
+
+    doc.fontSize(6.8).font(regF).fillColor('#334155').text('CURP:', left + col1W + 5, valTop);
+    this.dibujarTextoAjustado(doc, curpPac.toUpperCase(), left + col1W + 5, valTop + 10.0, col2W - 10, 14, { maxFontSize: 8.2, minFontSize: 6.0, isBold: true });
+
+    doc.fontSize(6.8).font(regF).fillColor('#334155').text('No. de Expediente Clínico:', left + col1W + col2W + 5, valTop);
+    this.dibujarTextoAjustado(doc, expPac, left + col1W + col2W + 5, valTop + 10.0, col3W - 10, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
+
     const p1 = 'El Instituto de Salud del Estado de México, con domicilio en Avenida Independencia Oriente 1009, Col. Reforma y Ferrocarriles Nacionales, C.P. 50070, Toluca, Estado de México y conforme a lo dispuesto en el Decreto del Diario Oficial de la Federación, por el que se expide la Ley General de Protección de Datos Personales en Posesión de Sujetos Obligados, Título Primero, Artículo 3, Fracciones VIII, IX Y X, relacionados con el consentimiento, datos personales y sensibles; Al respecto hacemos de su conocimiento que sus datos personales como nombre completo, dirección, teléfonos de hogar, oficina, móviles y correo electrónico, los utilizaremos para las siguientes finalidades:';
 
     doc.fontSize(8.0).font(regF).fillColor('#000000')
-      .text(p1, textLeft, 100.0, { width: textW, align: 'justify', lineGap: 1.8 });
+      .text(p1, textLeft, 146.0, { width: textW, align: 'justify', lineGap: 1.6 });
 
-    let yInc = 165.6;
+    let yInc = 210.0;
 
     doc.fontSize(8.0).font(regF).text('a)', textLeft, yInc);
     doc.text(
       'Prestación de servicios médicos, hospitalización, cirugía, estudios diagnósticos, atención de enfermería, servicios farmacéuticos, servicios de banco de sangre, hemodiálisis, tratamientos oncológicos, análisis de laboratorio, radiología e imagen, estudios y análisis patológicos, terapia, rehabilitación, dieta, nutrición, odontología y demás servicios y prestaciones.',
-      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.8 }
+      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.6 }
     );
-    yInc = 207.2;
+    yInc = 250.0;
 
     doc.text('b)', textLeft, yInc);
     doc.text(
       'Creación, estudio, análisis, actualización y conservación del Expediente Clínico.',
-      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.8 }
+      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.6 }
     );
-    yInc = 229.4;
+    yInc = 268.0;
 
     doc.text('c)', textLeft, yInc);
     doc.text('Estudios, registros, análisis estadísticos y de ', indentX, yInc, { continued: true });
     doc.font(boldF).text('información de Salud.');
     doc.font(regF);
-    yInc = 252.0;
+    yInc = 286.0;
 
     doc.text('d)', textLeft, yInc);
     doc.text(
       'Sus datos personales podrán ser transferidos a terceros (Comisión Nacional de Protección Social en Salud y Regímenes de Protección Social en Salud).',
-      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.8 }
+      indentX, yInc, { width: indentW, align: 'justify', lineGap: 1.6 }
     );
 
     const p2 = 'De manera adicional, utilizaremos su información personal para las siguientes finalidades que no son necesarias, pero que nos permiten y facilitan brindarle una mejor atención:';
-    doc.text(p2, textLeft, 283.8, { width: textW, align: 'justify', lineGap: 1.8 });
+    doc.text(p2, textLeft, 316.0, { width: textW, align: 'justify', lineGap: 1.6 });
 
-    doc.text('a)', textLeft, 315.5);
-    doc.text('Mejora de procesos de atención, académicos o de investigación.', indentX, 315.5, { width: indentW, align: 'justify' });
+    doc.text('a)', textLeft, 345.0);
+    doc.text('Mejora de procesos de atención, académicos o de investigación.', indentX, 345.0, { width: indentW, align: 'justify' });
 
-    doc.lineWidth(0.7).moveTo(left, 336.8).lineTo(left + totalW, 336.8).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left, 364.0).lineTo(left + totalW, 364.0).stroke('#000000');
 
-    doc.font(boldF).fontSize(8.0).text('Si usted ha leído y comprendido los términos anteriores le invitamos a marcar la casilla que considere pertinente', textLeft, 348.0, { width: textW });
+    doc.font(boldF).fontSize(8.0).text('Si usted ha leído y comprendido los términos anteriores le invitamos a marcar la casilla que considere pertinente', textLeft, 373.0, { width: textW });
 
     // Doble línea superior y tabla de casillas abierta en los extremos laterales (fiel al formato oficial)
-    doc.lineWidth(0.7).moveTo(left, 372.0).lineTo(left + totalW, 372.0).stroke('#000000');
-    doc.lineWidth(0.7).moveTo(left, 381.0).lineTo(left + totalW, 381.0).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left, 395.0).lineTo(left + totalW, 395.0).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left, 403.0).lineTo(left + totalW, 403.0).stroke('#000000');
 
-    const boxTop = 381.0;
-    const boxBot = 423.5;
+    const boxTop = 403.0;
+    const boxBot = 445.5;
     const midX = 301.5;
 
     doc.lineWidth(0.7).moveTo(midX, boxTop).lineTo(midX, boxBot).stroke('#000000');
@@ -565,69 +599,78 @@ export class PDFGeneratorService {
 
     const autoriza = datos.autoriza_transferencia !== false;
 
-    doc.lineWidth(0.9).rect(36.1, 385.6, 11.6, 10.9).stroke('#000000');
+    doc.lineWidth(0.9).rect(36.1, 407.6, 11.6, 10.9).stroke('#000000');
     if (autoriza) {
-      doc.font(boldF).fontSize(8.0).text('X', 39.0, 386.8);
+      doc.font(boldF).fontSize(8.0).text('X', 39.0, 408.8);
     }
     doc.font(regF).fontSize(8.0).text(
       'Autorizo y consiento que mis datos personales sean transferidos en los términos que señala el presente aviso de privacidad.',
-      52.9, 386.0, { width: midX - 52.9 - 8, align: 'justify', lineGap: 2.0 }
+      52.9, 408.0, { width: midX - 52.9 - 8, align: 'justify', lineGap: 2.0 }
     );
 
-    doc.lineWidth(0.9).rect(318.0, 385.6, 11.6, 10.9).stroke('#000000');
+    doc.lineWidth(0.9).rect(318.0, 407.6, 11.6, 10.9).stroke('#000000');
     if (!autoriza) {
-      doc.font(boldF).fontSize(8.0).text('X', 320.9, 386.8);
+      doc.font(boldF).fontSize(8.0).text('X', 320.9, 408.8);
     }
     doc.font(regF).fontSize(8.0).text(
       'No autorizo ni consiento que mis datos personales sean transferidos en los Términos que señala el presente aviso de privacidad.',
-      334.8, 386.0, { width: left + totalW - 334.8 - 8, align: 'justify', lineGap: 2.0 }
+      334.8, 408.0, { width: left + totalW - 334.8 - 8, align: 'justify', lineGap: 2.0 }
     );
 
     // Línea superior del párrafo de confidencialidad
-    doc.lineWidth(0.7).moveTo(left, 439.0).lineTo(left + totalW, 439.0).stroke('#000000');
+    doc.lineWidth(0.7).moveTo(left, 460.0).lineTo(left + totalW, 460.0).stroke('#000000');
 
     const p3 = 'El presente Aviso de Privacidad será confidencial y con base en la Normatividad Oficial Mexicana vigente, será resguardado en el Expediente Clínico, propiedad del Instituto de Salud del Estado de México.';
-    doc.font(regF).fontSize(8.0).text(p3, textLeft, 444.5, { width: textW, align: 'justify', lineGap: 1.5 });
+    doc.font(regF).fontSize(8.0).text(p3, textLeft, 465.5, { width: textW, align: 'justify', lineGap: 1.5 });
 
     // 2/ Unidad Médica (etiqueta debajo de la línea superior, valor en el renglón)
-    doc.lineWidth(0.7).moveTo(left, 467.0).lineTo(left + totalW, 467.0).stroke('#000000');
-    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Unidad Médica', textLeft, 469.5);
+    doc.lineWidth(0.7).moveTo(left, 492.0).lineTo(left + totalW, 492.0).stroke('#000000');
+    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Unidad Médica', textLeft, 494.5);
     const umVal = datos.unidad_medica || 'Hospital General San Felipe del Progreso';
-    this.dibujarTextoAjustado(doc, umVal, textLeft, 479.5, textW, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
+    this.dibujarTextoAjustado(doc, umVal, textLeft, 504.5, textW, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
 
     // 3/ Municipio (etiqueta debajo de la línea superior, valor en el renglón)
-    doc.lineWidth(0.7).moveTo(left, 496.0).lineTo(left + totalW, 496.0).stroke('#000000');
-    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Municipio', textLeft, 498.5);
+    doc.lineWidth(0.7).moveTo(left, 521.0).lineTo(left + totalW, 521.0).stroke('#000000');
+    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Municipio', textLeft, 523.5);
     const munVal = datos.municipio || paciente.domicilio_municipio || 'San Felipe del Progreso';
-    this.dibujarTextoAjustado(doc, munVal, textLeft, 508.5, textW, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
+    this.dibujarTextoAjustado(doc, munVal, textLeft, 533.5, textW, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
 
-    // 4/ Fecha extendida debajo de la línea de cierre de Municipio
-    doc.lineWidth(0.7).moveTo(left, 525.0).lineTo(left + totalW, 525.0).stroke('#000000');
+    // 4/ Fecha extendida continua sin partir el año
+    doc.lineWidth(0.7).moveTo(left, 550.0).lineTo(left + totalW, 550.0).stroke('#000000');
 
     let dia = '--';
     let mes = '----------';
-    let anio = '--';
+    let anio4 = String(new Date().getFullYear());
     try {
       const fObj = datos.fecha ? new Date(datos.fecha) : new Date();
       if (!isNaN(fObj.getTime())) {
         dia = String(fObj.getUTCDate()).padStart(2, '0');
         mes = fObj.toLocaleDateString('es-MX', { month: 'long', timeZone: 'UTC' });
-        anio = String(fObj.getUTCFullYear()).slice(-2);
+        anio4 = String(fObj.getUTCFullYear());
       }
     } catch {}
 
-    doc.fontSize(7.8).font(regF).text('Estado de México, a los', textLeft, 540.0);
-    doc.fontSize(8.2).font(boldF).text(dia, textLeft + 98, 539.5, { width: 28, align: 'center' });
-    doc.fontSize(7.8).font(regF).text('días del mes de', textLeft + 130, 540.0);
-    doc.fontSize(8.2).font(boldF).text(mes, textLeft + 196, 539.5, { width: 92, align: 'center' });
-    doc.fontSize(7.8).font(regF).text('del año 20', textLeft + 292, 540.0);
-    doc.fontSize(8.2).font(boldF).text(`${anio}.`, textLeft + 334, 539.5);
+    doc
+      .fontSize(8.2)
+      .font(regF)
+      .fillColor('#000000')
+      .text('Estado de México, a los ', textLeft, 565.0, { width: textW, continued: true })
+      .font(boldF)
+      .text(dia, { continued: true })
+      .font(regF)
+      .text(' días del mes de ', { continued: true })
+      .font(boldF)
+      .text(mes, { continued: true })
+      .font(regF)
+      .text(' del año ', { continued: true })
+      .font(boldF)
+      .text(`${anio4}.`, { continued: false });
 
     // 5/ Firma centrada con amplio espacio libre para firma autógrafa
     const sigW = 374.4;
     const sigLineX0 = left + (totalW - sigW) / 2;
     const sigLineX1 = sigLineX0 + sigW;
-    const sigY = 639.4;
+    const sigY = 668.0;
 
     const nombreFirma = datos.firma_nombre || `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`.trim();
     this.dibujarTextoAjustado(doc, nombreFirma, sigLineX0, sigY - 13, sigW, 12, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true, align: 'center' });

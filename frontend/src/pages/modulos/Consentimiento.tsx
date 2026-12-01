@@ -152,13 +152,19 @@ export default function ConsentimientoMod() {
     setSaving(true);
     try {
       if (editingId) {
-        await consentimientos.update(parseInt(id!), editingId, form);
+        const res = await consentimientos.update(parseInt(id!), editingId, form);
+        const updated = res?.data || { ...form, id_consentimiento: editingId };
+        setLista((prev) => prev.map((it) => (it.id_consentimiento === editingId ? { ...it, ...updated } : it)));
         showToast('Carta de consentimiento informado actualizada correctamente.', 'success');
       } else {
-        await consentimientos.create(parseInt(id!), form);
+        const res = await consentimientos.create(parseInt(id!), form);
+        const created = res?.data || { ...form, id_consentimiento: Date.now() };
+        setLista((prev) => [created, ...prev]);
         showToast('Carta de consentimiento informado registrada exitosamente.', 'success');
       }
-      await loadData();
+      setEditingId(null);
+      setShowForm(false);
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al guardar consentimiento informado.', 'error');
     } finally {
@@ -176,12 +182,13 @@ export default function ConsentimientoMod() {
     if (!ok) return;
     try {
       await consentimientos.remove(parseInt(id!), idConsentimiento);
+      setLista((prev) => prev.filter((it) => it.id_consentimiento !== idConsentimiento));
       showToast('Consentimiento informado eliminado exitosamente.', 'success');
       if (editingId === idConsentimiento) {
         setEditingId(null);
         setForm(defaultForm);
       }
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al eliminar consentimiento informado.', 'error');
     }

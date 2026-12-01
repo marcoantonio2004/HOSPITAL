@@ -2,6 +2,7 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { partograma, getPdfUrl } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import { formatEdadPaciente } from '../../utils/pacienteDisplay';
 import { 
   Save, Plus, Trash2, Baby, Printer, ArrowLeft, Eye, Edit3, 
   CheckCircle2, FileText, Clock, AlertCircle, ChevronDown, ChevronUp, Stethoscope 
@@ -489,7 +490,7 @@ export default function PartogramaMod() {
           </div>
           {pacienteInfo.nombre && (
             <div style={{ fontSize: 12, color: '#475569', marginTop: 4 }}>
-              <strong>Paciente:</strong> {pacienteInfo.nombre} {pacienteInfo.apellido_paterno} {pacienteInfo.apellido_materno || ''} • <strong>Edad:</strong> {pacienteInfo.edad} años • <strong>Expediente:</strong> {pacienteInfo.expediente_clinico}
+              <strong>Paciente:</strong> {pacienteInfo.nombre} {pacienteInfo.apellido_paterno} {pacienteInfo.apellido_materno || ''} • <strong>Edad:</strong> {formatEdadPaciente(pacienteInfo)} • <strong>Expediente:</strong> {pacienteInfo.expediente_clinico}
             </div>
           )}
         </div>

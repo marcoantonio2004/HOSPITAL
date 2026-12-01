@@ -5,6 +5,7 @@ import { authenticate, authorize } from '../middleware/auth';
 import { logAudit } from '../middleware/audit';
 import { AuthRequest } from '../types';
 import { desbloquearIntentosUsuario } from './auth';
+import { generarPasswordTemporal, validarPasswordTemporal } from '../utils/tempPassword';
 
 const router = Router();
 
@@ -140,62 +141,51 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 // GET /api/pacientes/dashboard/estadisticas — Métricas y pacientes catalogados por área para el inicio
 router.get('/dashboard/estadisticas', async (req: AuthRequest, res: Response) => {
   try {
-    const statsQuery = `
-      WITH ultimos_activos AS (
-        SELECT DISTINCT ON (id_paciente) *
-        FROM encuentro
-        WHERE estatus = 'activo'
-        ORDER BY id_paciente, fecha_hora_ingreso DESC
-      )
-      SELECT 
-        (SELECT COUNT(*) FROM paciente)::int as total_pacientes,
-        (SELECT COUNT(*) FROM ultimos_activos)::int as total_activos,
-        (SELECT COUNT(*) FROM ultimos_activos WHERE area_ingreso = 'urgencias')::int as urgencias_activas,
-        (SELECT COUNT(*) FROM ultimos_activos WHERE area_ingreso = 'hospitalizacion')::int as hosp_activas,
-        (SELECT COUNT(*) FROM ultimos_activos WHERE area_ingreso IN ('tococirugia', 'obstetricia'))::int as toco_activas,
-        (SELECT COUNT(*) FROM ultimos_activos WHERE area_ingreso = 'admision')::int as admision_activas
-    `;
-    const activosQuery = `
-      SELECT e.id_encuentro, e.area_ingreso, e.servicio_actual, e.cama_asignada, e.estatus, e.fecha_hora_ingreso,
-             p.id_paciente, p.nombre, p.apellido_paterno, p.apellido_materno, p.expediente_clinico, p.sexo, p.fecha_nacimiento, p.curp
-      FROM (
-        SELECT DISTINCT ON (id_paciente) *
-        FROM encuentro
-        WHERE estatus = 'activo'
-        ORDER BY id_paciente, fecha_hora_ingreso DESC
-      ) e
-      JOIN paciente p ON e.id_paciente = p.id_paciente
-      ORDER BY e.fecha_hora_ingreso DESC
-    `;
-    const recientesQuery = `
-      SELECT e.id_encuentro, e.area_ingreso, e.servicio_actual, e.cama_asignada, e.estatus, e.fecha_hora_ingreso,
-             p.id_paciente, p.nombre, p.apellido_paterno, p.apellido_materno, p.expediente_clinico, p.sexo, p.fecha_nacimiento
-      FROM encuentro e
-      JOIN paciente p ON e.id_paciente = p.id_paciente
-      ORDER BY e.fecha_hora_ingreso DESC
-      LIMIT 5
-    `;
-
-    const [statsResult, activosResult, recientesResult] = await Promise.all([
-      pool.query(statsQuery),
-      pool.query(activosQuery),
-      pool.query(recientesQuery)
+    // Una sola consulta optimizada obtiene censo activo + conteo total del padrón (reduce roundtrips en Vercel/Supabase)
+    const [activosResult, totalPacResult] = await Promise.all([
+      pool.query(`
+        SELECT e.id_encuentro, e.area_ingreso, e.servicio_actual, e.cama_asignada, e.estatus, e.fecha_hora_ingreso,
+               p.id_paciente, p.nombre, p.apellido_paterno, p.apellido_materno, p.expediente_clinico, p.sexo, p.fecha_nacimiento, p.curp
+        FROM (
+          SELECT DISTINCT ON (id_paciente) *
+          FROM encuentro
+          WHERE estatus = 'activo'
+          ORDER BY id_paciente, fecha_hora_ingreso DESC
+        ) e
+        JOIN paciente p ON e.id_paciente = p.id_paciente
+        ORDER BY e.fecha_hora_ingreso DESC
+      `),
+      pool.query('SELECT COUNT(*)::int AS total_pacientes FROM paciente'),
     ]);
+
+    const activos = activosResult.rows;
+    let urgenciasActivas = 0;
+    let hospActivas = 0;
+    let tocoActivas = 0;
+    let admisionActivas = 0;
+
+    for (const row of activos) {
+      const area = (row.area_ingreso || '').toLowerCase();
+      if (area === 'urgencias') urgenciasActivas++;
+      else if (area === 'hospitalizacion') hospActivas++;
+      else if (area === 'tococirugia' || area === 'obstetricia') tocoActivas++;
+      else if (area === 'admision') admisionActivas++;
+    }
 
     res.json({
       success: true,
       data: {
-        metricas: statsResult.rows[0] || {
-          total_pacientes: 0,
-          total_activos: 0,
-          urgencias_activas: 0,
-          hosp_activas: 0,
-          toco_activas: 0,
-          admision_activas: 0,
+        metricas: {
+          total_pacientes: totalPacResult.rows[0]?.total_pacientes || 0,
+          total_activos: activos.length,
+          urgencias_activas: urgenciasActivas,
+          hosp_activas: hospActivas,
+          toco_activas: tocoActivas,
+          admision_activas: admisionActivas,
         },
-        pacientes_activos: activosResult.rows,
-        recientes: recientesResult.rows
-      }
+        pacientes_activos: activos,
+        recientes: activos.slice(0, 5),
+      },
     });
   } catch (err) {
     console.error('Error al obtener estadísticas del dashboard:', err);
@@ -2049,21 +2039,17 @@ router.put('/catalogo/personal-medico/:id', authorize('admin'), async (req: Auth
 
     if (password && password.trim()) {
       const cleanPass = password.trim();
-      if (cleanPass.length < 8) {
+      const userExists = await pool.query('SELECT id_usuario, username FROM usuarios WHERE id_medico = $1', [id]);
+      const targetUser = (username?.trim() || userExists.rows[0]?.username || '').toLowerCase();
+      const check = validarPasswordTemporal(cleanPass, targetUser);
+      if (!check.valid) {
         return res.status(400).json({
           success: false,
-          error: 'La nueva contraseña debe tener un mínimo de 8 caracteres.',
-        });
-      }
-      if (!/[A-Z]/.test(cleanPass) || !/[a-z]/.test(cleanPass) || !/[0-9]/.test(cleanPass)) {
-        return res.status(400).json({
-          success: false,
-          error: 'La nueva contraseña debe cumplir las condiciones de seguridad: mínimo 8 caracteres, al menos una mayúscula, una minúscula y un número.',
+          error: check.error,
         });
       }
 
       const passwordHash = await bcrypt.hash(cleanPass, 10);
-      const userExists = await pool.query('SELECT id_usuario FROM usuarios WHERE id_medico = $1', [id]);
       if (userExists.rows.length > 0) {
         await pool.query('UPDATE usuarios SET password_hash = $1, activo = TRUE, debe_cambiar_password = TRUE WHERE id_medico = $2', [passwordHash, id]);
       } else if (username?.trim()) {
@@ -2086,6 +2072,7 @@ router.put('/catalogo/personal-medico/:id', authorize('admin'), async (req: Auth
 
 router.post('/catalogo/personal-medico/:id/restablecer-password', authorize('admin'), async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
+  const { nueva_password } = req.body || {};
 
   try {
     const userResult = await pool.query(
@@ -2106,7 +2093,19 @@ router.post('/catalogo/personal-medico/:id/restablecer-password', authorize('adm
     const { id_usuario, username, nombre, apellido_paterno } = userResult.rows[0];
     const usernameNorm = username.trim().toLowerCase();
 
-    const passwordHash = await bcrypt.hash(usernameNorm, 10);
+    let passwordTemporal: string;
+    const modoManual = typeof nueva_password === 'string' && nueva_password.trim().length > 0;
+    if (modoManual) {
+      const check = validarPasswordTemporal(nueva_password, usernameNorm);
+      if (!check.valid) {
+        return res.status(400).json({ success: false, error: check.error });
+      }
+      passwordTemporal = nueva_password.trim();
+    } else {
+      passwordTemporal = generarPasswordTemporal(12);
+    }
+
+    const passwordHash = await bcrypt.hash(passwordTemporal, 10);
 
     // Desbloquear intentos fallidos si la cuenta estaba en penalización
     desbloquearIntentosUsuario(usernameNorm);
@@ -2120,41 +2119,56 @@ router.post('/catalogo/personal-medico/:id/restablecer-password', authorize('adm
 
     await logAudit(req, 'RESET_PASSWORD', 'usuarios', id_usuario, null, {
       username: usernameNorm,
+      modo: modoManual ? 'manual_admin' : 'temporal_generada',
+      debe_cambiar_password: true,
       motivo: 'Restablecimiento administrativo NOM-004-SSA3-2012 / NOM-024-SSA3-2012',
     });
 
     // Marcar cualquier solicitud pendiente de este usuario como atendida
-    await pool.query(
+    const attendedRes = await pool.query(
       `UPDATE solicitudes_password 
        SET estatus = 'atendida', atendido_por = $1, fecha_atencion = NOW() 
-       WHERE id_usuario = $2 AND estatus = 'pendiente'`,
+       WHERE id_usuario = $2 AND estatus = 'pendiente'
+       RETURNING id_solicitud`,
       [req.user?.id_usuario || null, id_usuario]
     );
 
-    // Generar notificación directa para el usuario avisándole que su clave fue restablecida
+    // Generar notificación directa para el usuario SIN exponer la contraseña en texto plano
     await pool.query(
       `INSERT INTO notificaciones (id_usuario, tipo, titulo, mensaje)
        VALUES ($1, 'password_restablecida', $2, $3)`,
       [
         id_usuario,
-        'Contraseña restablecida por administración',
-        `La Administración ha restablecido su contraseña a su nombre de usuario provisional (@${usernameNorm}). Puede acceder ingresando este nombre de usuario como contraseña.`,
+        'Contraseña temporal asignada por administración',
+        `La Administración ha asignado una contraseña temporal segura para su cuenta (@${usernameNorm}). Solicite su clave temporal de un solo uso al área de Administración; deberá crear una contraseña personal al ingresar.`,
       ]
     );
 
-    // Marcar las notificaciones del admin asociadas como leídas
-    await pool.query(
-      `UPDATE notificaciones 
-       SET leida = TRUE 
-       WHERE para_rol = 'admin' AND titulo LIKE $1`,
-      [`%@${usernameNorm}%`]
-    );
+    // Marcar las notificaciones del admin asociadas como leídas (por id_solicitud y por username)
+    const attendedIds = attendedRes.rows.map((r: any) => r.id_solicitud);
+    if (attendedIds.length > 0) {
+      await pool.query(
+        `UPDATE notificaciones 
+         SET leida = TRUE 
+         WHERE para_rol = 'admin' AND (id_solicitud = ANY($1::int[]) OR titulo LIKE $2)`,
+        [attendedIds, `%@${usernameNorm}%`]
+      );
+    } else {
+      await pool.query(
+        `UPDATE notificaciones 
+         SET leida = TRUE 
+         WHERE para_rol = 'admin' AND titulo LIKE $1`,
+        [`%@${usernameNorm}%`]
+      );
+    }
 
     res.json({
       success: true,
-      message: `Contraseña de @${usernameNorm} restablecida exitosamente a su nombre de usuario.`,
+      message: `Se asignó una contraseña temporal segura para @${usernameNorm}. Deberá cambiarla en su próximo inicio de sesión.`,
       username: usernameNorm,
       nombreCompleto: `${nombre} ${apellido_paterno}`,
+      password_temporal: passwordTemporal,
+      debe_cambiar_password: true,
     });
   } catch (err: any) {
     console.error('Error al restablecer contraseña:', err);

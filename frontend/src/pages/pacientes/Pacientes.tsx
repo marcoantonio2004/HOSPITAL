@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { pacientes } from '../../services/api';
+import { pacientes, peekApiCache } from '../../services/api';
 import {
   Search,
   Edit,
@@ -25,8 +25,9 @@ export default function Pacientes() {
   const isEnfermeria = userRole === 'enfermeria';
 
   const { showToast } = useToast();
-  const [lista, setLista] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedPacientes = peekApiCache<any>('/pacientes');
+  const [lista, setLista] = useState<any[]>(cachedPacientes?.data || []);
+  const [loading, setLoading] = useState(!cachedPacientes?.data);
   const [buscar, setBuscar] = useState('');
   const [areaSeleccionada, setAreaSeleccionada] = useState('todos');
   const [mostrarTodos, setMostrarTodos] = useState(false);
@@ -47,7 +48,9 @@ export default function Pacientes() {
   }, []);
 
   async function loadData(buscarText?: string) {
-    setLoading(true);
+    if (buscarText || lista.length === 0) {
+      setLoading(true);
+    }
     try {
       const res = await pacientes.list(buscarText ? { buscar: buscarText } : {});
       if (res.success) {
@@ -379,14 +382,11 @@ export default function Pacientes() {
 
         {/* Pestañas de filtrado por servicio (mismo estilo que Inicio) */}
         <div
+          className="chip-scroll-row"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
             background: 'var(--bg-light, #f1f5f9)',
-            padding: 5,
+            padding: '6px 8px 10px',
             borderRadius: 10,
-            overflowX: 'auto',
             marginBottom: 16,
           }}
         >
@@ -445,16 +445,16 @@ export default function Pacientes() {
           </div>
         ) : pacientesFiltrados.length > 0 ? (
           <>
-            <div className="table-container">
-              <table>
+            <div className="table-container" tabIndex={0} role="region" aria-label="Padrón de pacientes">
+              <table style={{ minWidth: 940 }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 130 }}>Expediente</th>
-                    <th>Paciente</th>
-                    <th style={{ width: 130 }}>Edad / sexo</th>
-                    <th style={{ width: 160 }}>Área / cama</th>
-                    <th style={{ width: 145 }}>Fecha de ingreso</th>
-                    <th style={{ textAlign: 'center', width: 220 }}>
+                    <th style={{ minWidth: 125, width: 130 }}>Expediente</th>
+                    <th style={{ minWidth: 230 }}>Paciente</th>
+                    <th style={{ minWidth: 130, width: 135 }}>Edad / sexo</th>
+                    <th style={{ minWidth: 165, width: 170 }}>Área / cama</th>
+                    <th style={{ minWidth: 155, width: 160 }}>Fecha de ingreso</th>
+                    <th style={{ textAlign: 'center', minWidth: 225, width: 230 }}>
                       Acciones
                     </th>
                   </tr>

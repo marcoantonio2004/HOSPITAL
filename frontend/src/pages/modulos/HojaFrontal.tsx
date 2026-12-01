@@ -64,8 +64,13 @@ export default function HojaFrontalMod() {
         return 'POSITIVO (+)';
       };
 
+      const sanitizeDireccion = (val: any) => {
+        const cleaned = String(val ?? '').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+        return cleaned === ',' ? '' : cleaned;
+      };
+
       const medicoDefault = eData?.medico_responsable || eData?.medico_tratante || '';
-      const dirDefault = pData ? formatDomicilioPaciente(pData, '') : '';
+      const dirDefault = sanitizeDireccion(pData ? formatDomicilioPaciente(pData, '') : '');
 
       if (hRes.success && hRes.data) {
         setIsEditing(true);
@@ -73,7 +78,7 @@ export default function HojaFrontalMod() {
         setFecha(hRes.data.fecha ? String(hRes.data.fecha).substring(0, 10) : new Date().toISOString().substring(0, 10));
         setMedicoTratante(hRes.data.personal_medico_tratante || medicoDefault);
         setCedula(hRes.data.cedula_profesional || eData?.medico_cedula || '');
-        setDireccion(hRes.data.direccion || dirDefault);
+        setDireccion(sanitizeDireccion(hRes.data.direccion) || dirDefault);
         setTelefono(hRes.data.telefono || pData?.telefono || '');
         setGrupoSanguineo(hRes.data.grupo_sanguineo || pData?.grupo_sanguineo || 'O');
         setFactorRh(normalizeRhDisplay(hRes.data.factor_rh || pData?.rh));

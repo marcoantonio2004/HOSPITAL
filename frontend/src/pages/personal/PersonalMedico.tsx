@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { pacientes, notificacionesApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
+import { formatAreaNombre } from '../../utils/pacienteDisplay';
 import {
   UserCheck, UserPlus, Search, Stethoscope,
   Award, CheckCircle2, XCircle, RefreshCw, Key, AlertCircle, Edit2,
   Trash2, AlertTriangle, ShieldCheck, RotateCcw, KeyRound, X,
-  Eye, EyeOff
+  Eye, EyeOff, Copy, Check
 } from 'lucide-react';
 
 interface Medico {
@@ -76,6 +77,12 @@ export default function PersonalMedico() {
   const [modalEditar, setModalEditar] = useState<Medico | null>(null);
   const [modalEliminar, setModalEliminar] = useState<Medico | null>(null);
   const [modalRestablecer, setModalRestablecer] = useState<Medico | null>(null);
+  const [modoReset, setModoReset] = useState<'auto' | 'manual'>('auto');
+  const [manualResetPass, setManualResetPass] = useState('');
+  const [showManualResetPass, setShowManualResetPass] = useState(false);
+  const [resetModalError, setResetModalError] = useState('');
+  const [resetResultado, setResetResultado] = useState<{ username: string; nombre: string; password: string } | null>(null);
+  const [copiadoReset, setCopiadoReset] = useState(false);
   const [modalToggleActivo, setModalToggleActivo] = useState<Medico | null>(null);
   const [togglingActivo, setTogglingActivo] = useState(false);
   const [solicitudesPendientes, setSolicitudesPendientes] = useState<any[]>([]);
@@ -104,21 +111,77 @@ export default function PersonalMedico() {
     cargarPlantilla();
   }, []);
 
+  function abrirModalRestablecer(m: Medico) {
+    setModalRestablecer(m);
+    setModoReset('auto');
+    setManualResetPass('');
+    setShowManualResetPass(false);
+    setResetModalError('');
+    setResetResultado(null);
+    setCopiadoReset(false);
+  }
+
+  function cerrarModalRestablecer() {
+    setModalRestablecer(null);
+    setManualResetPass('');
+    setResetModalError('');
+    setResetResultado(null);
+    setCopiadoReset(false);
+  }
+
+  async function copiarClaveTemporal(pwd: string) {
+    try {
+      await navigator.clipboard.writeText(pwd);
+      setCopiadoReset(true);
+      setTimeout(() => setCopiadoReset(false), 2500);
+    } catch {
+      // Fallback silencioso
+    }
+  }
+
   async function handleConfirmarRestablecer() {
     if (!modalRestablecer) return;
+    setResetModalError('');
+    const payload: { nueva_password?: string } = {};
+
+    if (modoReset === 'manual') {
+      const clean = manualResetPass.trim();
+      const userNorm = (modalRestablecer.username || '').trim().toLowerCase();
+      if (clean.length < 8) {
+        setResetModalError('La contraseña temporal debe tener un mínimo de 8 caracteres.');
+        return;
+      }
+      if (userNorm && clean.toLowerCase() === userNorm) {
+        setResetModalError('Por seguridad, la contraseña no puede ser igual al nombre de usuario.');
+        return;
+      }
+      if (!/[A-Z]/.test(clean) || !/[a-z]/.test(clean) || !/[0-9]/.test(clean)) {
+        setResetModalError('Debe incluir al menos una mayúscula, una minúscula y un número.');
+        return;
+      }
+      payload.nueva_password = clean;
+    }
+
     setRestableciendo(true);
     setErrorMsg('');
     try {
-      const res = await pacientes.restablecerPasswordPersonal(modalRestablecer.id_medico);
+      const res = await pacientes.restablecerPasswordPersonal(modalRestablecer.id_medico, payload);
       if (res.success) {
-        setSuccessMsg(`Contraseña de @${modalRestablecer.username} restablecida con éxito a "${modalRestablecer.username}".`);
-        setModalRestablecer(null);
+        const tempPwd = res.password_temporal || payload.nueva_password || '';
+        setSuccessMsg(
+          `Contraseña temporal segura asignada para @${modalRestablecer.username}. Deberá cambiarla en su próximo inicio de sesión.`
+        );
+        setResetResultado({
+          username: res.username || modalRestablecer.username || '',
+          nombre: res.nombreCompleto || `${modalRestablecer.nombre} ${modalRestablecer.apellido_paterno}`.trim(),
+          password: tempPwd,
+        });
         await cargarPlantilla();
       } else {
-        setErrorMsg(res.error || 'Error al restablecer la contraseña');
+        setResetModalError(res.error || 'Error al restablecer la contraseña');
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'Error al restablecer la contraseña');
+      setResetModalError(err.message || 'Error al restablecer la contraseña');
     } finally {
       setRestableciendo(false);
     }
@@ -150,7 +213,11 @@ export default function PersonalMedico() {
       const matchRol = filtroRol === 'todos' || String(m.id_rol) === filtroRol || m.rol_nombre === filtroRol;
       if (!matchRol) return false;
 
-      const matchArea = filtroArea === 'todas' || (m.area_hospitalizacion && m.area_hospitalizacion.toLowerCase() === filtroArea.toLowerCase());
+      const areaLegible = formatAreaNombre(m.area_hospitalizacion || 'Hospitalización General');
+      const matchArea =
+        filtroArea === 'todas' ||
+        (m.area_hospitalizacion && m.area_hospitalizacion.toLowerCase() === filtroArea.toLowerCase()) ||
+        areaLegible.toLowerCase() === formatAreaNombre(filtroArea).toLowerCase();
       if (!matchArea) return false;
 
       if (!q) return true;
@@ -160,6 +227,7 @@ export default function PersonalMedico() {
         m.cedula_profesional?.toLowerCase().includes(q) ||
         m.especialidad?.toLowerCase().includes(q) ||
         m.area_hospitalizacion?.toLowerCase().includes(q) ||
+        areaLegible.toLowerCase().includes(q) ||
         m.username?.toLowerCase().includes(q)
       );
     });
@@ -472,7 +540,7 @@ export default function PersonalMedico() {
                   Solicitudes de restablecimiento pendientes ({solicitudesPendientes.length})
                 </strong>
                 <p style={{ margin: '2px 0 0', fontSize: 12, color: '#78350f' }}>
-                  Conforme a la NOM-004-SSA3-2012, el personal reportó olvido de clave y solicita restablecimiento a su usuario institucional.
+                  Conforme a la NOM-004-SSA3-2012, el personal reportó olvido de clave y solicita asignación de una contraseña temporal segura.
                 </p>
               </div>
             </div>
@@ -484,9 +552,9 @@ export default function PersonalMedico() {
                   onClick={() => {
                     const found = medicos.find((m) => m.id_medico === sol.id_medico || (m.username && m.username.toLowerCase() === sol.username.toLowerCase()));
                     if (found) {
-                      setModalRestablecer(found);
+                      abrirModalRestablecer(found);
                     } else {
-                      setModalRestablecer({
+                      abrirModalRestablecer({
                         id_medico: sol.id_medico,
                         nombre: sol.nombre_solicitante || sol.username,
                         apellido_paterno: '',
@@ -512,7 +580,7 @@ export default function PersonalMedico() {
                   }}
                 >
                   <RotateCcw size={13} />
-                  <span>Restablecer contraseña a @{sol.username}</span>
+                  <span>Asignar clave temporal a @{sol.username}</span>
                 </button>
               ))}
             </div>
@@ -643,18 +711,18 @@ export default function PersonalMedico() {
             </button>
           </div>
         ) : (
-          <div className="table-container">
-            <table className="table" style={{ margin: 0, borderCollapse: 'collapse', width: '100%' }}>
+          <div className="table-container" tabIndex={0} role="region" aria-label="Directorio de personal médico">
+            <table className="table" style={{ margin: 0, borderCollapse: 'collapse', width: '100%', minWidth: 1180 }}>
             <thead>
               <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569', fontSize: 12, letterSpacing: 0.3 }}>
-                <th style={{ padding: '12px 16px', textAlign: 'left' }}>Personal institucional</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', width: '160px' }}>Rol en sistema</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', width: '200px' }}>Especialidad médica</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', width: '190px' }}>Área hospitalaria</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', width: '150px' }}>Cédula profesional</th>
-                <th style={{ padding: '12px 16px', textAlign: 'left', width: '160px' }}>Cuenta de usuario</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', width: '100px' }}>Estatus</th>
-                <th style={{ padding: '12px 16px', textAlign: 'center', width: '180px' }}>Acciones</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 230 }}>Personal institucional</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 165, width: '165px' }}>Rol en sistema</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 190, width: '200px' }}>Especialidad médica</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 175, width: '190px' }}>Área hospitalaria</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 145, width: '150px' }}>Cédula profesional</th>
+                <th style={{ padding: '12px 16px', textAlign: 'left', minWidth: 155, width: '160px' }}>Cuenta de usuario</th>
+                <th style={{ padding: '12px 16px', textAlign: 'center', minWidth: 100, width: '100px' }}>Estatus</th>
+                <th style={{ padding: '12px 16px', textAlign: 'center', minWidth: 185, width: '185px' }}>Acciones</th>
               </tr>
             </thead>
             <tbody>
@@ -748,9 +816,10 @@ export default function PersonalMedico() {
                         fontWeight: 600,
                         background: '#fef3c7',
                         color: '#92400e',
-                        border: '1px solid #fde68a'
+                        border: '1px solid #fde68a',
+                        whiteSpace: 'nowrap',
                       }}>
-                        {m.area_hospitalizacion || 'Hospitalización General'}
+                        {formatAreaNombre(m.area_hospitalizacion || 'Hospitalización General')}
                       </span>
                     </td>
 
@@ -854,7 +923,7 @@ export default function PersonalMedico() {
                           );
                           return (
                             <button
-                              onClick={() => setModalRestablecer(m)}
+                              onClick={() => abrirModalRestablecer(m)}
                               className="btn"
                               style={{
                                 padding: '5px 8px',
@@ -871,7 +940,7 @@ export default function PersonalMedico() {
                               }}
                               title={tieneSolicitud
                                 ? `Atender solicitud de restablecimiento para @${m.username}`
-                                : `Restablecer contraseña automáticamente a su nombre de usuario ("${m.username}")`}
+                                : `Asignar contraseña temporal segura para @${m.username}`}
                             >
                               <RotateCcw size={13} />
                               {tieneSolicitud && (
@@ -1390,121 +1459,325 @@ export default function PersonalMedico() {
         </div>
       )}
 
-      {/* MODAL DE RESTABLECIMIENTO AUTOMÁTICO DE CONTRASEÑA (NOM-004) */}
+      {/* MODAL DE RESTABLECIMIENTO SEGURO DE CONTRASEÑA (NOM-004 / NOM-024) */}
       {modalRestablecer && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(15, 23, 42, 0.7)',
-          backdropFilter: 'blur(3px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1060,
-          padding: 16
-        }}>
-          <div style={{
-            background: '#ffffff',
-            borderRadius: 12,
-            width: '100%',
-            maxWidth: 480,
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
-            border: '1px solid #a7f3d0',
-            overflow: 'hidden'
-          }}>
+        <div
+          style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            background: 'rgba(15, 23, 42, 0.7)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1060,
+            padding: 16
+          }}
+          onClick={() => {
+            if (!restableciendo) cerrarModalRestablecer();
+          }}
+        >
+          <div
+            style={{
+              background: '#ffffff',
+              borderRadius: 12,
+              width: '100%',
+              maxWidth: 490,
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
+              border: '1px solid #a7f3d0',
+              overflow: 'hidden'
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div style={{
               background: '#ecfdf5',
               padding: '16px 20px',
               borderBottom: '1px solid #a7f3d0',
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'space-between',
               gap: 10
             }}>
-              <KeyRound size={22} color="#047857" />
-              <h3 style={{ margin: 0, fontSize: 16, color: '#065f46', fontWeight: 700 }}>
-                Restablecer contraseña de usuario
-              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <KeyRound size={22} color="#047857" />
+                <h3 style={{ margin: 0, fontSize: 16, color: '#065f46', fontWeight: 700 }}>
+                  {resetResultado ? 'Contraseña temporal generada' : 'Restablecer contraseña de usuario'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={cerrarModalRestablecer}
+                disabled={restableciendo}
+                aria-label="Cerrar"
+                style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', padding: 4, display: 'flex' }}
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <div style={{ padding: '20px 22px' }}>
-              <p style={{ margin: '0 0 12px 0', fontSize: 13.5, color: '#1f2937', lineHeight: 1.5 }}>
-                De acuerdo con el protocolo institucional de seguridad <strong>NOM-004-SSA3-2012</strong>, la contraseña del personal será restablecida de forma automática al nombre de usuario:
-              </p>
-
-              <div style={{
-                background: '#f8fafc',
-                padding: '14px 16px',
-                borderRadius: 8,
-                border: '1px solid #e2e8f0',
-                marginBottom: 16
-              }}>
-                <div style={{ fontWeight: 700, fontSize: 14.5, color: '#0f172a' }}>
-                  {modalRestablecer.nombre} {modalRestablecer.apellido_paterno} {modalRestablecer.apellido_materno || ''}
-                </div>
-                <div style={{ fontSize: 12.5, color: '#475569', marginTop: 4 }}>
-                  Usuario de acceso: <strong style={{ color: '#047857' }}>@{modalRestablecer.username}</strong>
-                </div>
+            {resetResultado ? (
+              <div style={{ padding: '20px 22px' }}>
                 <div style={{
-                  fontSize: 12.5,
-                  color: '#15803d',
-                  marginTop: 8,
-                  padding: '6px 10px',
-                  background: '#dcfce7',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  display: 'inline-block'
+                  background: '#f0fdf4',
+                  border: '1px solid #86efac',
+                  borderRadius: 10,
+                  padding: '14px 16px',
+                  marginBottom: 14,
                 }}>
-                  Nueva contraseña asignada: <code>{modalRestablecer.username}</code>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#166534', marginBottom: 4 }}>
+                    Clave temporal de un solo uso para {resetResultado.nombre} (@{resetResultado.username})
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
+                    <code style={{
+                      flex: 1,
+                      background: '#ffffff',
+                      border: '1px solid #bbf7d0',
+                      borderRadius: 8,
+                      padding: '10px 12px',
+                      fontSize: 16,
+                      fontWeight: 700,
+                      letterSpacing: 1,
+                      color: '#0f3f2f',
+                      userSelect: 'all',
+                    }}>
+                      {resetResultado.password}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => copiarClaveTemporal(resetResultado.password)}
+                      style={{
+                        background: copiadoReset ? '#15803d' : '#047857',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: 8,
+                        padding: '10px 14px',
+                        fontSize: 12.5,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        flexShrink: 0,
+                      }}
+                    >
+                      {copiadoReset ? <><Check size={14} /> Copiada</> : <><Copy size={14} /> Copiar</>}
+                    </button>
+                  </div>
+                </div>
+
+                <div style={{
+                  background: '#fffbeb',
+                  border: '1px solid #fde68a',
+                  borderRadius: 6,
+                  padding: '10px 14px',
+                  fontSize: 12,
+                  color: '#92400e',
+                  lineHeight: 1.5,
+                  marginBottom: 18
+                }}>
+                  <strong>Importante:</strong> Esta contraseña temporal se muestra una sola vez. Entréguela de manera confidencial al titular; al iniciar sesión el sistema obligará a definir una contraseña personal nueva.
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={cerrarModalRestablecer}
+                    style={{
+                      background: '#047857',
+                      color: '#ffffff',
+                      border: 'none',
+                      fontWeight: 700,
+                      padding: '8px 22px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Entendido
+                  </button>
                 </div>
               </div>
+            ) : (
+              <div style={{ padding: '20px 22px' }}>
+                <p style={{ margin: '0 0 12px 0', fontSize: 13.5, color: '#1f2937', lineHeight: 1.5 }}>
+                  Conforme al protocolo de seguridad <strong>NOM-004-SSA3-2012</strong> y <strong>NOM-024-SSA3-2012</strong>, asigne una contraseña temporal segura (nunca igual al nombre de usuario):
+                </p>
 
-              <div style={{
-                background: '#fffbeb',
-                border: '1px solid #fef3c7',
-                borderRadius: 6,
-                padding: '10px 14px',
-                fontSize: 12,
-                color: '#92400e',
-                lineHeight: 1.5,
-                marginBottom: 20
-              }}>
-                <strong>Protocolo de acceso:</strong> El personal podrá ingresar de inmediato al sistema colocando <strong>{modalRestablecer.username}</strong> en el campo de contraseña.
-              </div>
+                <div style={{
+                  background: '#f8fafc',
+                  padding: '12px 16px',
+                  borderRadius: 8,
+                  border: '1px solid #e2e8f0',
+                  marginBottom: 14
+                }}>
+                  <div style={{ fontWeight: 700, fontSize: 14.5, color: '#0f172a' }}>
+                    {modalRestablecer.nombre} {modalRestablecer.apellido_paterno} {modalRestablecer.apellido_materno || ''}
+                  </div>
+                  <div style={{ fontSize: 12.5, color: '#475569', marginTop: 4 }}>
+                    Usuario de acceso: <strong style={{ color: '#047857' }}>@{modalRestablecer.username}</strong>
+                  </div>
+                </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setModalRestablecer(null)}
-                  disabled={restableciendo}
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={handleConfirmarRestablecer}
-                  disabled={restableciendo}
-                  style={{
-                    background: '#047857',
-                    color: '#ffffff',
-                    border: 'none',
-                    fontWeight: 700,
-                    padding: '8px 20px',
-                    borderRadius: 6,
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: `1.5px solid ${modoReset === 'auto' ? '#047857' : '#e2e8f0'}`,
+                    background: modoReset === 'auto' ? '#f0fdf4' : '#ffffff',
                     cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6
-                  }}
-                >
-                  {restableciendo ? 'Restableciendo...' : <><RotateCcw size={14} /> Restablecer contraseña</>}
-                </button>
+                    fontSize: 12.5,
+                  }}>
+                    <input
+                      type="radio"
+                      name="modoResetPersonal"
+                      checked={modoReset === 'auto'}
+                      onChange={() => { setModoReset('auto'); setResetModalError(''); }}
+                      style={{ marginTop: 2 }}
+                    />
+                    <span>
+                      <strong style={{ color: '#065f46' }}>Generar contraseña temporal segura (Recomendado)</strong>
+                      <span style={{ display: 'block', fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                        Crea una clave aleatoria de 12 caracteres (mayúsculas, minúsculas, números y símbolo) de un solo uso.
+                      </span>
+                    </span>
+                  </label>
+
+                  <label style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: 8,
+                    padding: '10px 12px',
+                    borderRadius: 8,
+                    border: `1.5px solid ${modoReset === 'manual' ? '#047857' : '#e2e8f0'}`,
+                    background: modoReset === 'manual' ? '#f0fdf4' : '#ffffff',
+                    cursor: 'pointer',
+                    fontSize: 12.5,
+                  }}>
+                    <input
+                      type="radio"
+                      name="modoResetPersonal"
+                      checked={modoReset === 'manual'}
+                      onChange={() => { setModoReset('manual'); setResetModalError(''); }}
+                      style={{ marginTop: 2 }}
+                    />
+                    <span>
+                      <strong style={{ color: '#0f172a' }}>Definir contraseña temporal manualmente</strong>
+                      <span style={{ display: 'block', fontSize: 11.5, color: '#475569', marginTop: 2 }}>
+                        Mínimo 8 caracteres, una mayúscula, una minúscula y un número (distinta al usuario).
+                      </span>
+                    </span>
+                  </label>
+                </div>
+
+                {modoReset === 'manual' && (
+                  <div style={{ marginBottom: 14 }}>
+                    <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#334155', marginBottom: 4 }}>
+                      Nueva contraseña temporal *
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        type={showManualResetPass ? 'text' : 'password'}
+                        value={manualResetPass}
+                        onChange={(e) => { setManualResetPass(e.target.value); setResetModalError(''); }}
+                        placeholder="Ej. Hosp2026#Tmp"
+                        autoComplete="new-password"
+                        style={{
+                          width: '100%',
+                          padding: '9px 38px 9px 12px',
+                          borderRadius: 8,
+                          border: '1px solid #cbd5e1',
+                          fontSize: 13,
+                          boxSizing: 'border-box',
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowManualResetPass((v) => !v)}
+                        aria-label="Mostrar contraseña"
+                        style={{
+                          position: 'absolute',
+                          right: 8,
+                          top: '50%',
+                          transform: 'translateY(-50%)',
+                          background: 'none',
+                          border: 'none',
+                          color: '#64748b',
+                          cursor: 'pointer',
+                          padding: 4,
+                          display: 'flex',
+                        }}
+                      >
+                        {showManualResetPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {resetModalError && (
+                  <div style={{
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#991b1b',
+                    borderRadius: 8,
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    marginBottom: 14,
+                  }}>
+                    {resetModalError}
+                  </div>
+                )}
+
+                <div style={{
+                  background: '#fffbeb',
+                  border: '1px solid #fef3c7',
+                  borderRadius: 6,
+                  padding: '10px 14px',
+                  fontSize: 12,
+                  color: '#92400e',
+                  lineHeight: 1.5,
+                  marginBottom: 20
+                }}>
+                  <strong>Cambio obligatorio al ingresar:</strong> El titular deberá iniciar sesión con la clave temporal y el sistema le exigirá configurar una contraseña personal nueva de inmediato.
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={cerrarModalRestablecer}
+                    disabled={restableciendo}
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={handleConfirmarRestablecer}
+                    disabled={restableciendo}
+                    style={{
+                      background: '#047857',
+                      color: '#ffffff',
+                      border: 'none',
+                      fontWeight: 700,
+                      padding: '8px 20px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6
+                    }}
+                  >
+                    {restableciendo ? 'Generando...' : <><RotateCcw size={14} /> Generar y restablecer</>}
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       )}

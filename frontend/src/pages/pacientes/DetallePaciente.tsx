@@ -5,6 +5,7 @@ import { pacientes, encuentro as encuentroApi, getPdfUrl } from '../../services/
 import PdfModal from '../../components/PdfModal';
 import TrasladoModal from '../../components/TrasladoModal';
 import PageLoader from '../../components/PageLoader';
+import { formatAreaNombre, formatSexoPaciente } from '../../utils/pacienteDisplay';
 import {
   ShieldCheck, FileText, BookOpen, AlertTriangle,
   Stethoscope, Syringe, Baby, FlaskConical, Scan,
@@ -346,8 +347,8 @@ export default function DetallePaciente() {
 
   const edadInfo = calcularEdad(patient.fecha_nacimiento);
   const esPediatrico = edadInfo.anios < 18;
-  const sexoLower = (patient.sexo || '').toLowerCase();
-  const esMujer = sexoLower.startsWith('f') || sexoLower.includes('fem');
+  const sexoLower = (patient.sexo || '').toLowerCase().trim();
+  const esMujer = sexoLower.startsWith('f') || sexoLower.includes('fem') || sexoLower.startsWith('muj');
 
   return (
     <div>
@@ -387,7 +388,7 @@ export default function DetallePaciente() {
         <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
         <div>
           <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Sexo</span>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{patient.sexo === 'M' ? 'Masculino' : 'Femenino'}</span>
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{formatSexoPaciente(patient.sexo)}</span>
         </div>
         <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
         <div>
@@ -458,8 +459,8 @@ export default function DetallePaciente() {
             <span style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', color: '#0f3f2f', letterSpacing: 0.4 }}>
               Episodio:
             </span>
-            <span style={{ fontSize: 12, fontWeight: 700, background: '#0f3f2f', color: '#fff', padding: '3px 10px', borderRadius: 6, textTransform: 'uppercase', letterSpacing: 0.4 }}>
-              #{encuentroActivo.id_encuentro} — {encuentroActivo.servicio_actual || encuentroActivo.area_ingreso}
+            <span style={{ fontSize: 12, fontWeight: 700, background: '#0f3f2f', color: '#fff', padding: '3px 10px', borderRadius: 6, letterSpacing: 0.2 }}>
+              #{encuentroActivo.id_encuentro} — {formatAreaNombre(encuentroActivo.servicio_actual || encuentroActivo.area_ingreso)}
             </span>
             {encuentroActivo.cama_asignada && (
               <span style={{ fontSize: 12, fontWeight: 700, background: '#e0f2fe', color: '#0369a1', padding: '3px 10px', borderRadius: 6, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -498,7 +499,7 @@ export default function DetallePaciente() {
               >
                 {encuentros.map((enc: any) => (
                   <option key={enc.id_encuentro} value={enc.id_encuentro}>
-                    Historial: #{enc.id_encuentro} — {enc.area_ingreso?.toUpperCase()} ({new Date(enc.fecha_hora_ingreso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })})
+                    Historial: #{enc.id_encuentro} — {formatAreaNombre(enc.servicio_actual || enc.area_ingreso)} ({new Date(enc.fecha_hora_ingreso).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' })})
                   </option>
                 ))}
               </select>
@@ -615,28 +616,48 @@ export default function DetallePaciente() {
           <div>
             {/* Encabezado Principal del Índice */}
             <div style={{ marginBottom: 12 }}>
-              <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#0f3f2f', letterSpacing: -0.2 }}>
-                Índice del expediente clínico
-              </h2>
-              <span style={{ fontSize: 12, color: '#64748b' }}>
-                Seleccione un bloque para filtrar o consulte el orden cronológico completo (NOM-004-SSA3-2012)
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: '#0f3f2f', letterSpacing: -0.2 }}>
+                  Índice del expediente clínico
+                </h2>
+                <span
+                  style={{
+                    fontSize: 11.5,
+                    fontWeight: 700,
+                    padding: '3px 10px',
+                    borderRadius: 999,
+                    background: '#ecfdf5',
+                    color: '#065f46',
+                    border: '1px solid #a7f3d0',
+                  }}
+                >
+                  {totalFormatos} de 15 formatos oficiales aplicables
+                </span>
+              </div>
+              <span style={{ fontSize: 12, color: '#64748b', display: 'block', marginTop: 3 }}>
+                Orden cronológico NOM-004-SSA3-2012 · Catálogo institucional de 15 formatos oficiales:{' '}
+                {esPediatrico
+                  ? 'se aplica Historia Clínica Pediátrica (<18 años) en lugar de Adultos'
+                  : 'se aplica Historia Clínica General (Adultos) en lugar de Pediátrica'}
+                {esMujer
+                  ? ' y se habilita Partograma (Obstetricia).'
+                  : '; no aplica Partograma por sexo masculino.'}
               </span>
             </div>
 
             {/* Apartado Superior para Seccionar cada Bloque */}
             <div
-              className="doc-filter-tabs"
+              className="doc-filter-tabs chip-scroll-row"
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: 6,
                 marginBottom: 16,
-                padding: 5,
+                padding: '6px 8px 10px',
                 background: '#ffffff',
                 border: '1px solid #e2e8f0',
                 borderRadius: 10,
                 boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-                overflowX: 'auto',
               }}
             >
               {[

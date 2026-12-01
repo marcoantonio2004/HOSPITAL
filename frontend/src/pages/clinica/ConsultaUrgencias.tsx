@@ -2,6 +2,8 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { encuentro, notasUrgencias, estudios } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import PageLoader from '../../components/PageLoader';
+import { formatAreaNombre, formatEdadPaciente } from '../../utils/pacienteDisplay';
 import { AlertTriangle, Save, FileText, Edit3, CheckCircle2, Trash2, Printer, Activity, Heart, Thermometer, User, ClipboardList, Stethoscope, ArrowLeft } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -202,11 +204,12 @@ export default function ConsultaUrgencias() {
     if (!ok) return;
     try {
       await notasUrgencias.remove(notaId);
+      setNotas((prev) => prev.filter((n) => n.id_nota_urgencias !== notaId));
       showToast('Nota de urgencias eliminada correctamente.', 'success');
       if (editingNotaId === notaId) {
         handleCancelEditNota();
       }
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al eliminar nota de urgencias.', 'error');
     }
@@ -229,15 +232,23 @@ export default function ConsultaUrgencias() {
       };
 
       if (editingNotaId) {
-        await notasUrgencias.update(editingNotaId, payload);
+        const res = await notasUrgencias.update(editingNotaId, payload);
+        const updated = res?.data || { ...payload, id_nota_urgencias: editingNotaId };
+        setNotas((prev) => prev.map((n) => (n.id_nota_urgencias === editingNotaId ? { ...n, ...updated } : n)));
         showToast('Nota de urgencias actualizada exitosamente.', 'success');
         setEditingNotaId(null);
       } else {
-        await notasUrgencias.create(parseInt(id!), payload);
+        const res = await notasUrgencias.create(parseInt(id!), payload);
+        const created = res?.data || {
+          ...payload,
+          id_nota_urgencias: Date.now(),
+          fecha_hora_registro: new Date().toISOString(),
+        };
+        setNotas((prev) => [...prev, created]);
         showToast('Nota de urgencias guardada exitosamente.', 'success');
       }
       handleCancelEditNota();
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al guardar nota de urgencias.', 'error');
     } finally {
@@ -253,10 +264,16 @@ export default function ConsultaUrgencias() {
     }
     setSaving(true);
     try {
-      await estudios.create(parseInt(id!), estudioForm);
+      const res = await estudios.create(parseInt(id!), estudioForm);
+      const created = res?.data || {
+        ...estudioForm,
+        id_estudio: Date.now(),
+        fecha_solicitud: new Date().toISOString(),
+      };
+      setEstudiosList((prev) => [...prev, created]);
       showToast('Estudio registrado exitosamente.', 'success');
       setEstudioForm({ tipo_estudio: 'laboratorio', nombre_estudio: '', indicacion: '' });
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al registrar estudio.', 'error');
     } finally {
@@ -265,7 +282,7 @@ export default function ConsultaUrgencias() {
   }
 
   if (loading) {
-    return <div className="loading"><div className="spinner" /><p>Cargando urgencias...</p></div>;
+    return <PageLoader label="Cargando hoja de urgencias..." />;
   }
 
   if (!encData) {
@@ -292,12 +309,12 @@ export default function ConsultaUrgencias() {
         <div className="banner-separator" />
         <div className="banner-field">
           <span className="banner-label">Edad</span>
-          <span className="banner-value">{calcularEdad(encData.fecha_nacimiento)}</span>
+          <span className="banner-value">{formatEdadPaciente(encData)}</span>
         </div>
         <div className="banner-separator" />
         <div className="banner-field">
           <span className="banner-label">Encuentro</span>
-          <span className="banner-value">#{encData.id_encuentro} — {encData.area_ingreso}</span>
+          <span className="banner-value">#{encData.id_encuentro} — {formatAreaNombre(encData.servicio_actual || encData.area_ingreso)}</span>
         </div>
       </div>
 
@@ -375,7 +392,7 @@ export default function ConsultaUrgencias() {
               </div>
             )}
 
-            <div style={{ display: 'flex', gap: 6, padding: '12px 16px 0', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', flexWrap: 'wrap' }}>
+            <div className="chip-scroll-row" style={{ padding: '12px 16px 10px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc' }}>
               <button
                 type="button"
                 className={`btn btn-sm ${formSection === 'registro' ? 'btn-primary' : 'btn-secondary'}`}

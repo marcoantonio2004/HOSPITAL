@@ -2,39 +2,103 @@ const API_BASE = import.meta.env.VITE_API_URL
   ? `${(import.meta.env.VITE_API_URL as string).replace(/\/+$/, '')}/api`
   : '/api';
 
+const GET_CACHE_TTL_MS = 15_000;
+const getCache = new Map<string, { data: any; expiresAt: number }>();
+const inflightGets = new Map<string, Promise<any>>();
+
+function isCacheableGet(path: string): boolean {
+  if (path.startsWith('/auth/')) return false;
+  if (path.startsWith('/notificaciones')) return false;
+  return true;
+}
+
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    getCache.clear();
+    return;
+  }
+  for (const key of getCache.keys()) {
+    if (key.startsWith(prefix)) getCache.delete(key);
+  }
+}
+
+export function peekApiCache<T = any>(path: string): T | null {
+  const entry = getCache.get(path);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    getCache.delete(path);
+    return null;
+  }
+  return entry.data as T;
+}
+
 async function request<T = any>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    },
-    credentials: 'include',
-    ...options,
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const canCache = method === 'GET' && isCacheableGet(path);
 
-  if (res.status === 401 && window.location.pathname !== '/login') {
-    window.location.href = '/login';
-    throw new Error('Sesión expirada');
-  }
-
-  if (!res.ok) {
-    let message = `Error ${res.status}`;
-    try {
-      const errorData = await res.json();
-      message = errorData.error || errorData.message || message;
-    } catch {
-      // Response was not JSON
+  if (canCache) {
+    const cached = peekApiCache<T>(path);
+    if (cached !== null) {
+      return cached;
     }
-    throw new Error(message);
+    const inflight = inflightGets.get(path);
+    if (inflight) {
+      return inflight as Promise<T>;
+    }
+  } else if (method !== 'GET') {
+    // Toda escritura invalida el caché de lectura para evitar contadores o vistas desactualizadas
+    invalidateApiCache();
   }
 
-  if (res.status === 204) return {} as T;
+  const exec = (async () => {
+    const res = await fetch(`${API_BASE}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...options.headers,
+      },
+      credentials: 'include',
+      ...options,
+    });
 
-  const data = await res.json();
-  return data;
+    if (res.status === 401 && window.location.pathname !== '/login') {
+      invalidateApiCache();
+      window.location.href = '/login';
+      throw new Error('Sesión expirada');
+    }
+
+    if (!res.ok) {
+      let message = `Error ${res.status}`;
+      try {
+        const errorData = await res.json();
+        message = errorData.error || errorData.message || message;
+      } catch {
+        // Response was not JSON
+      }
+      throw new Error(message);
+    }
+
+    if (res.status === 204) return {} as T;
+
+    const data = await res.json();
+    if (canCache) {
+      getCache.set(path, { data, expiresAt: Date.now() + GET_CACHE_TTL_MS });
+    }
+    return data as T;
+  })();
+
+  if (canCache) {
+    inflightGets.set(path, exec);
+    try {
+      return await exec;
+    } finally {
+      inflightGets.delete(path);
+    }
+  }
+
+  return exec;
 }
 
 // ============================================================
@@ -148,9 +212,18 @@ export const pacientes = {
     request(`/pacientes/catalogo/personal-medico/${id}`, {
       method: 'DELETE',
     }),
-  restablecerPasswordPersonal: (id: number) =>
-    request(`/pacientes/catalogo/personal-medico/${id}/restablecer-password`, {
+  restablecerPasswordPersonal: (id: number, payload?: { nueva_password?: string }) =>
+    request<{
+      success: boolean;
+      message?: string;
+      username?: string;
+      nombreCompleto?: string;
+      password_temporal?: string;
+      debe_cambiar_password?: boolean;
+      error?: string;
+    }>(`/pacientes/catalogo/personal-medico/${id}/restablecer-password`, {
       method: 'POST',
+      body: JSON.stringify(payload || {}),
     }),
 
   // Estadísticas y recientes para el Dashboard
@@ -594,16 +667,31 @@ export const configuracionApi = {
 
 export const notificacionesApi = {
   getNotificaciones: () =>
-    request<{ success: boolean; data: any[]; no_leidas: number }>('/notificaciones'),
+    request<{
+      success: boolean;
+      data: any[];
+      no_leidas: number;
+      no_leidas_generales?: number;
+      pendientes_solicitudes?: number;
+      badge_count?: number;
+    }>('/notificaciones'),
   marcarLeida: (id: number) =>
     request(`/notificaciones/${id}/leer`, { method: 'PUT' }),
   marcarTodasLeidas: () =>
     request('/notificaciones/marcar-todas-leidas', { method: 'PUT' }),
   getSolicitudesPendientes: () =>
     request<{ success: boolean; data: any[] }>('/notificaciones/solicitudes-pendientes'),
-  atenderSolicitud: (id: number) =>
-    request<{ success: boolean; message: string; username: string }>(`/notificaciones/solicitudes/${id}/atender`, {
+  atenderSolicitud: (id: number, payload?: { nueva_password?: string }) =>
+    request<{
+      success: boolean;
+      message: string;
+      username: string;
+      password_temporal?: string;
+      debe_cambiar_password?: boolean;
+      error?: string;
+    }>(`/notificaciones/solicitudes/${id}/atender`, {
       method: 'POST',
+      body: JSON.stringify(payload || {}),
     }),
   rechazarSolicitud: (id: number, motivo_rechazo?: string) =>
     request<{ success: boolean; message: string }>(`/notificaciones/solicitudes/${id}/rechazar`, {

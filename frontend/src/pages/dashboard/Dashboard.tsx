@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { pacientes } from '../../services/api';
+import { pacientes, peekApiCache } from '../../services/api';
 import {
   Users,
   UserPlus,
@@ -50,19 +50,26 @@ export default function Dashboard() {
   // Reloj y fecha en tiempo real
   const [currentTime, setCurrentTime] = useState(new Date());
 
+  // Leer caché inmediato para evitar parpadeo en 0/-- al volver al inicio
+  const cachedDash = peekApiCache<any>('/pacientes/dashboard/estadisticas');
+
   // Estadísticas del hospital
-  const [metricas, setMetricas] = useState<MetricasDashboard>({
-    total_pacientes: 0,
-    total_activos: 0,
-    urgencias_activas: 0,
-    hosp_activas: 0,
-    toco_activas: 0,
-    admision_activas: 0,
-  });
+  const [metricas, setMetricas] = useState<MetricasDashboard>(
+    cachedDash?.data?.metricas || {
+      total_pacientes: 0,
+      total_activos: 0,
+      urgencias_activas: 0,
+      hosp_activas: 0,
+      toco_activas: 0,
+      admision_activas: 0,
+    }
+  );
 
   // Pacientes activos catalogados por área
-  const [pacientesActivos, setPacientesActivos] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pacientesActivos, setPacientesActivos] = useState<any[]>(
+    cachedDash?.data?.pacientes_activos || cachedDash?.data?.recientes || []
+  );
+  const [loading, setLoading] = useState(!cachedDash?.data);
 
   // Filtro de catálogo por área seleccionada
   const [areaSeleccionada, setAreaSeleccionada] = useState<string>('todos');
@@ -570,7 +577,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div style={{ fontSize: 32, fontWeight: 800, color: '#0f3f2f', lineHeight: 1.1 }}>
-            {loading ? '--' : conteosPorArea.todos}
+            {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : conteosPorArea.todos}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
             Pacientes con encuentro abierto
@@ -598,7 +605,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div style={{ fontSize: 32, fontWeight: 800, color: '#dc2626', lineHeight: 1.1 }}>
-            {loading ? '--' : conteosPorArea.urgencias}
+            {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : conteosPorArea.urgencias}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
             Pacientes en atención inmediata
@@ -626,7 +633,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div style={{ fontSize: 32, fontWeight: 800, color: '#d97706', lineHeight: 1.1 }}>
-            {loading ? '--' : conteosPorArea.hospitalizacion}
+            {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : conteosPorArea.hospitalizacion}
           </div>
           <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
             Camas en piso ocupadas
@@ -655,7 +662,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={{ fontSize: 32, fontWeight: 800, color: '#0369a1', lineHeight: 1.1 }}>
-              {loading ? '--' : conteosPorArea.admision}
+              {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : conteosPorArea.admision}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
               Pacientes en proceso de ingreso
@@ -682,7 +689,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={{ fontSize: 32, fontWeight: 800, color: '#7e22ce', lineHeight: 1.1 }}>
-              {loading ? '--' : conteosPorArea.tococirugia}
+              {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : conteosPorArea.tococirugia}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
               Labor de parto y recuperación
@@ -707,7 +714,7 @@ export default function Dashboard() {
               </div>
             </div>
             <div style={{ fontSize: 32, fontWeight: 800, color: '#0369a1', lineHeight: 1.1 }}>
-              {loading ? '--' : metricas.total_pacientes}
+              {loading ? <span className="skeleton-bar metric-skeleton" aria-label="Cargando" /> : metricas.total_pacientes}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-light)', marginTop: 4 }}>
               Padrón histórico de pacientes
@@ -834,14 +841,11 @@ export default function Dashboard() {
 
         {/* Pestañas de filtrado por servicio (reemplazo limpio de las 9 cajas grandes) */}
         <div
+          className="chip-scroll-row"
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
             background: 'var(--bg-light, #f1f5f9)',
-            padding: 5,
+            padding: '6px 8px 10px',
             borderRadius: 10,
-            overflowX: 'auto',
             marginBottom: 16,
           }}
         >
@@ -892,16 +896,16 @@ export default function Dashboard() {
         {/* Tabla de Pacientes Catalogados */}
         {pacientesFiltrados.length > 0 ? (
           <>
-            <div className="table-container">
-              <table>
+            <div className="table-container" tabIndex={0} role="region" aria-label="Censo activo de pacientes">
+              <table style={{ minWidth: 960 }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 130 }}>Expediente</th>
-                    <th>Paciente</th>
-                    <th style={{ width: 130 }}>Edad / sexo</th>
-                    <th style={{ width: 150 }}>Área / cama</th>
-                    <th style={{ width: 140 }}>Fecha de ingreso</th>
-                    <th style={{ textAlign: 'center', width: isAdmision ? 320 : 260 }}>
+                    <th style={{ minWidth: 125, width: 130 }}>Expediente</th>
+                    <th style={{ minWidth: 230 }}>Paciente</th>
+                    <th style={{ minWidth: 130, width: 135 }}>Edad / sexo</th>
+                    <th style={{ minWidth: 160, width: 165 }}>Área / cama</th>
+                    <th style={{ minWidth: 155, width: 160 }}>Fecha de ingreso</th>
+                    <th style={{ textAlign: 'center', minWidth: isAdmision ? 320 : 270, width: isAdmision ? 320 : 270 }}>
                       {isAdmision ? 'Formatos de ingreso (aviso / consentimiento / frontal)' : isEnfermeria ? 'Acciones de enfermería' : 'Acciones clínicas'}
                     </th>
                   </tr>

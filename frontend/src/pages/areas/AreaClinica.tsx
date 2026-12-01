@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { pacientes } from '../../services/api';
+import { useToast } from '../../components/Toast';
+import { formatAreaNombre, formatEdadPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   Activity,
   Baby,
@@ -19,7 +21,8 @@ import {
   ClipboardList,
   UserCheck,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  X
 } from 'lucide-react';
 
 interface AreaConfig {
@@ -184,6 +187,7 @@ const AREA_LIST_KEYS = [
 export default function AreaClinica() {
   const { areaId = 'todas' } = useParams<{ areaId: string }>();
   const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const normalizedAreaId = useMemo(() => {
     const raw = (areaId || 'todas').toLowerCase().replace('-', '_');
@@ -214,6 +218,29 @@ export default function AreaClinica() {
   const [resumenCamas, setResumenCamas] = useState<ResumenCamas | null>(null);
   const [cargandoCamas, setCargandoCamas] = useState(false);
   const [filtroCama, setFiltroCama] = useState<'todas' | 'disponibles_censables' | 'disponibles_no_censables' | 'ocupadas'>('todas');
+  const [selectedEncuentroId, setSelectedEncuentroId] = useState<number | null>(null);
+  const [formatoPendiente, setFormatoPendiente] = useState<{ etiqueta: string; rutaFn: (idEncuentro: number) => string } | null>(null);
+
+  const selectedPaciente = useMemo(
+    () => pacientesList.find((p) => p.id_encuentro === selectedEncuentroId) || null,
+    [pacientesList, selectedEncuentroId]
+  );
+
+  const handleAbrirFormatoClinico = (acc: { etiqueta: string; rutaFn: (idEncuentro: number) => string }) => {
+    if (pacientesList.length === 0) {
+      showToast(`No hay pacientes activos en ${currentArea.nombreCorto}. Registre un ingreso primero.`, 'warning');
+      return;
+    }
+    if (selectedPaciente?.id_encuentro) {
+      navigate(acc.rutaFn(selectedPaciente.id_encuentro));
+      return;
+    }
+    if (pacientesList.length === 1 && pacientesList[0]?.id_encuentro) {
+      navigate(acc.rutaFn(pacientesList[0].id_encuentro));
+      return;
+    }
+    setFormatoPendiente(acc);
+  };
 
   const cargarCamas = async (areaEspecifica?: string) => {
     setCargandoCamas(true);
@@ -250,6 +277,8 @@ export default function AreaClinica() {
 
   useEffect(() => {
     setMostrarTodos(false);
+    setSelectedEncuentroId(null);
+    setFormatoPendiente(null);
     cargarPacientes(normalizedAreaId, filterQuery);
     if (['hospitalizacion', 'urgencias', 'tococirugia', 'pediatria'].includes(normalizedAreaId)) {
       cargarCamas(normalizedAreaId);
@@ -403,7 +432,9 @@ export default function AreaClinica() {
                   }}
                 >
                   <Users size={13} />
-                  {pacientesList.length} {pacientesList.length === 1 ? 'paciente activo' : 'pacientes activos'}
+                  {loading && pacientesList.length === 0
+                    ? 'Cargando...'
+                    : `${pacientesList.length} ${pacientesList.length === 1 ? 'paciente activo' : 'pacientes activos'}`}
                 </span>
               </div>
               <p style={{ margin: 0, color: '#475569', fontSize: 13.5, maxWidth: 850 }}>
@@ -414,30 +445,64 @@ export default function AreaClinica() {
 
           {/* Atajos de formatos clínicos directos para esta área */}
           {currentArea.id !== 'todas' && (
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, maxWidth: '100%' }}>
               <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: 0.5 }}>
                 Formatos Clínicos de {currentArea.nombreCorto}
               </span>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {selectedPaciente ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11.5, color: '#0f3f2f', background: '#ecfdf5', border: '1px solid #a7f3d0', borderRadius: 999, padding: '2px 9px' }}>
+                  <span>
+                    Paciente: <strong>{formatNombrePaciente(selectedPaciente)}</strong> ({selectedPaciente.expediente_clinico})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEncuentroId(null)}
+                    aria-label="Quitar selección de paciente"
+                    style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: '#047857', display: 'inline-flex', alignItems: 'center' }}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
+              ) : (
+                <span style={{ fontSize: 11, color: '#64748b' }}>
+                  {pacientesList.length === 0
+                    ? 'Sin pacientes activos para abrir formatos'
+                    : pacientesList.length === 1
+                      ? `Abre directo para ${formatNombrePaciente(pacientesList[0])}`
+                      : 'Seleccione una fila o haga clic en un formato para elegir paciente'}
+                </span>
+              )}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
                 {currentArea.accionesRapidas.map((acc, idx) => (
-                  <span
+                  <button
                     key={idx}
+                    type="button"
+                    onClick={() => handleAbrirFormatoClinico(acc)}
+                    title={
+                      selectedPaciente
+                        ? `Abrir ${acc.etiqueta} de ${formatNombrePaciente(selectedPaciente)}`
+                        : `Abrir ${acc.etiqueta}`
+                    }
                     style={{
-                      padding: '4px 10px',
-                      borderRadius: 6,
+                      padding: '6px 11px',
+                      borderRadius: 7,
                       fontSize: 12,
                       fontWeight: 600,
                       background: '#ffffff',
                       color: currentArea.color,
                       border: `1px solid ${currentArea.borderColor}`,
-                      display: 'flex',
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      gap: 4
+                      gap: 5,
+                      cursor: 'pointer',
+                      boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
+                      transition: 'all 0.15s ease',
                     }}
                   >
                     <ClipboardList size={13} />
-                    {acc.etiqueta}
-                  </span>
+                    <span>{acc.etiqueta}</span>
+                    <ArrowRight size={12} />
+                  </button>
                 ))}
               </div>
             </div>
@@ -447,14 +512,10 @@ export default function AreaClinica() {
 
       {/* Navegación y Pestañas de Áreas Clínicas con Contadores */}
       <div
+        className="chip-scroll-row"
         style={{
-          display: 'flex',
-          alignItems: 'center',
           gap: 8,
-          overflowX: 'auto',
-          paddingBottom: 8,
           marginBottom: 18,
-          scrollbarWidth: 'thin'
         }}
       >
         {AREA_LIST_KEYS.map((key) => {
@@ -1007,18 +1068,18 @@ export default function AreaClinica() {
             </div>
           ) : (
             <>
-              <div className="table-container">
-              <table className="table" style={{ margin: 0, borderCollapse: 'collapse', width: '100%', minWidth: 960 }}>
+              <div className="table-container" tabIndex={0} role="region" aria-label={`Pacientes activos en ${currentArea.nombreCorto}`}>
+              <table className="table" style={{ margin: 0, borderCollapse: 'collapse', width: '100%', minWidth: 1120 }}>
                 <thead>
                   <tr style={{ background: '#f8fafc', borderBottom: '2px solid #e2e8f0', color: '#475569', fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    <th style={{ padding: '12px 14px', width: '135px', textAlign: 'left' }}>Expediente</th>
-                    <th style={{ padding: '12px 14px', textAlign: 'left' }}>Paciente</th>
-                    <th style={{ padding: '12px 14px', width: '180px', textAlign: 'left' }}>CURP</th>
-                    <th style={{ padding: '12px 14px', width: '130px', textAlign: 'left' }}>Edad / Sexo</th>
-                    <th style={{ padding: '12px 14px', width: '150px', textAlign: 'left' }}>Área / Servicio</th>
-                    <th style={{ padding: '12px 14px', width: '155px', textAlign: 'left' }}>Fecha Ingreso</th>
-                    <th style={{ padding: '12px 14px', width: '160px', textAlign: 'left' }}>Médico Resp.</th>
-                    <th style={{ padding: '12px 14px', width: '120px', textAlign: 'center' }}>Acciones</th>
+                    <th style={{ padding: '12px 14px', minWidth: 125, width: '135px', textAlign: 'left' }}>Expediente</th>
+                    <th style={{ padding: '12px 14px', minWidth: 225, textAlign: 'left' }}>Paciente</th>
+                    <th style={{ padding: '12px 14px', minWidth: 175, width: '180px', textAlign: 'left' }}>CURP</th>
+                    <th style={{ padding: '12px 14px', minWidth: 125, width: '130px', textAlign: 'left' }}>Edad / Sexo</th>
+                    <th style={{ padding: '12px 14px', minWidth: 145, width: '150px', textAlign: 'left' }}>Área / Servicio</th>
+                    <th style={{ padding: '12px 14px', minWidth: 155, width: '160px', textAlign: 'left' }}>Fecha Ingreso</th>
+                    <th style={{ padding: '12px 14px', minWidth: 155, width: '160px', textAlign: 'left' }}>Médico Resp.</th>
+                    <th style={{ padding: '12px 14px', minWidth: 125, width: '125px', textAlign: 'center' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1044,12 +1105,19 @@ export default function AreaClinica() {
                     return (
                       <tr
                         key={p.id_encuentro || p.id_paciente || idx}
+                        onClick={() => p.id_encuentro && setSelectedEncuentroId(prev => prev === p.id_encuentro ? null : p.id_encuentro)}
                         style={{
                           borderBottom: '1px solid #f1f5f9',
-                          transition: 'background 0.15s ease'
+                          transition: 'background 0.15s ease',
+                          cursor: p.id_encuentro ? 'pointer' : 'default',
+                          background: selectedEncuentroId === p.id_encuentro ? '#ecfdf5' : 'transparent',
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = '#f8fafc')}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                        onMouseEnter={(e) => {
+                          if (selectedEncuentroId !== p.id_encuentro) e.currentTarget.style.background = '#f8fafc';
+                        }}
+                        onMouseLeave={(e) => {
+                          if (selectedEncuentroId !== p.id_encuentro) e.currentTarget.style.background = 'transparent';
+                        }}
                       >
                         {/* Expediente */}
                         <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
@@ -1105,11 +1173,16 @@ export default function AreaClinica() {
                         {/* Área / Servicio */}
                         <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
                           <div>{getAreaBadge(p.area_ingreso)}</div>
-                          {p.servicio_actual && (
-                            <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
-                              {p.servicio_actual}
-                            </div>
-                          )}
+                          {(() => {
+                            const areaLegible = formatAreaNombre(p.area_ingreso);
+                            const servicioLegible = p.servicio_actual ? formatAreaNombre(p.servicio_actual) : '';
+                            if (!servicioLegible || servicioLegible.toLowerCase() === areaLegible.toLowerCase()) return null;
+                            return (
+                              <div style={{ fontSize: 11, color: '#64748b', marginTop: 3 }}>
+                                {servicioLegible}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* Fecha Ingreso */}
@@ -1232,6 +1305,96 @@ export default function AreaClinica() {
       )}
     </div>
       </div>
+
+      {/* Modal de selección de paciente para abrir un formato clínico rápido */}
+      {formatoPendiente && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setFormatoPendiente(null)}
+          style={{ zIndex: 1100 }}
+        >
+          <div
+            className="modal-content"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#ffffff',
+              borderRadius: 12,
+              maxWidth: 520,
+              width: '100%',
+              overflow: 'hidden',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            <div className="modal-header" style={{ background: '#f8fafc' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <ClipboardList size={18} color={currentArea.color} />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
+                    Abrir {formatoPendiente.etiqueta}
+                  </h3>
+                  <span style={{ fontSize: 12, color: '#64748b' }}>
+                    Seleccione el paciente de {currentArea.nombreCorto}
+                  </span>
+                </div>
+              </div>
+              <button type="button" className="modal-close" onClick={() => setFormatoPendiente(null)} aria-label="Cerrar">
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="modal-body" style={{ padding: 14, maxHeight: '60dvh', overflowY: 'auto' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {pacientesList.map((p) => (
+                  <button
+                    key={p.id_encuentro || p.id_paciente}
+                    type="button"
+                    onClick={() => {
+                      const target = formatoPendiente.rutaFn(p.id_encuentro);
+                      setSelectedEncuentroId(p.id_encuentro);
+                      setFormatoPendiente(null);
+                      navigate(target);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '11px 14px',
+                      borderRadius: 9,
+                      border: '1px solid #e2e8f0',
+                      background: '#ffffff',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 13.5, color: '#0f172a' }}>
+                        {formatNombrePaciente(p)}
+                      </div>
+                      <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>
+                        <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#0f3f2f' }}>{p.expediente_clinico}</span>
+                        {' • '}
+                        {formatEdadPaciente(p)}
+                        {p.cama_asignada ? ` • Cama ${p.cama_asignada}` : ''}
+                      </div>
+                    </div>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, color: currentArea.color, flexShrink: 0 }}>
+                      Abrir <ArrowRight size={14} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="modal-footer">
+              <button type="button" className="btn btn-secondary" onClick={() => setFormatoPendiente(null)}>
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -3,6 +3,8 @@ import bcrypt from 'bcryptjs';
 import pool from '../config/database';
 import { authenticate, authorize, AuthRequest } from '../middleware/auth';
 import { logAudit } from '../middleware/audit';
+import { desbloquearIntentosUsuario } from './auth';
+import { generarPasswordTemporal, validarPasswordTemporal } from '../utils/tempPassword';
 
 const router = Router();
 
@@ -16,6 +18,19 @@ router.get('/', async (req: AuthRequest, res: Response) => {
   const isAdmin = userRole === 'admin';
 
   try {
+    // Sincronizar automáticamente notificaciones de solicitudes ya atendidas o rechazadas
+    if (isAdmin) {
+      await pool.query(
+        `UPDATE notificaciones n
+         SET leida = TRUE
+         FROM solicitudes_password sp
+         WHERE n.id_solicitud = sp.id_solicitud
+           AND n.tipo = 'solicitud_password'
+           AND n.leida = FALSE
+           AND sp.estatus <> 'pendiente'`
+      );
+    }
+
     let query = `
       SELECT n.id_notificacion, n.id_usuario, n.para_rol, n.tipo, n.titulo, n.mensaje, n.leida, n.created_at,
              n.id_solicitud,
@@ -39,26 +54,40 @@ router.get('/', async (req: AuthRequest, res: Response) => {
 
     query += ` ORDER BY n.created_at DESC LIMIT 60`;
 
-    const result = await pool.query(query, params);
+    const [result, countRes, solPendRes] = await Promise.all([
+      pool.query(query, params),
+      pool.query(
+        isAdmin
+          ? `SELECT
+               COUNT(*) FILTER (WHERE n.leida = FALSE AND (n.tipo <> 'solicitud_password' OR sp.estatus = 'pendiente'))::int AS no_leidas,
+               COUNT(*) FILTER (WHERE n.leida = FALSE AND n.tipo <> 'solicitud_password')::int AS no_leidas_generales
+             FROM notificaciones n
+             LEFT JOIN solicitudes_password sp ON n.id_solicitud = sp.id_solicitud
+             WHERE (n.id_usuario = $1 OR n.para_rol = 'admin')`
+          : `SELECT
+               COUNT(*) FILTER (WHERE leida = FALSE)::int AS no_leidas,
+               COUNT(*) FILTER (WHERE leida = FALSE)::int AS no_leidas_generales
+             FROM notificaciones
+             WHERE id_usuario = $1`,
+        [userId]
+      ),
+      isAdmin
+        ? pool.query(`SELECT COUNT(*)::int AS pendientes FROM solicitudes_password WHERE estatus = 'pendiente'`)
+        : Promise.resolve({ rows: [{ pendientes: 0 }] }),
+    ]);
 
-    // Contar no leídas
-    let countQuery = `
-      SELECT COUNT(*)::int as no_leidas
-      FROM notificaciones
-      WHERE leida = FALSE AND 
-    `;
-    if (isAdmin) {
-      countQuery += `(id_usuario = $1 OR para_rol = 'admin')`;
-    } else {
-      countQuery += `(id_usuario = $1)`;
-    }
-    const countRes = await pool.query(countQuery, [userId]);
-    const noLeidas = countRes.rows[0]?.no_leidas || 0;
+    const noLeidasGenerales = countRes.rows[0]?.no_leidas_generales || 0;
+    const pendientesSolicitudes = solPendRes.rows[0]?.pendientes || 0;
+    // Conteo unificado para la campana: solicitudes pendientes + notificaciones generales no leídas
+    const badgeCount = isAdmin ? pendientesSolicitudes + noLeidasGenerales : (countRes.rows[0]?.no_leidas || 0);
 
     res.json({
       success: true,
       data: result.rows,
-      no_leidas: noLeidas,
+      no_leidas: badgeCount,
+      no_leidas_generales: noLeidasGenerales,
+      pendientes_solicitudes: pendientesSolicitudes,
+      badge_count: badgeCount,
     });
   } catch (err: any) {
     console.error('Error al obtener notificaciones:', err);
@@ -131,10 +160,11 @@ router.get('/solicitudes-pendientes', authorize('admin'), async (req: AuthReques
   }
 });
 
-// POST /api/notificaciones/solicitudes/:id/atender — Atender y restablecer contraseña al username (Admin)
+// POST /api/notificaciones/solicitudes/:id/atender — Atender y generar contraseña temporal segura (Admin)
 router.post('/solicitudes/:id/atender', authorize('admin'), async (req: AuthRequest, res: Response) => {
   const { id } = req.params;
   const adminId = req.user!.id_usuario;
+  const { nueva_password } = req.body || {};
 
   try {
     const solResult = await pool.query(
@@ -152,13 +182,27 @@ router.post('/solicitudes/:id/atender', authorize('admin'), async (req: AuthRequ
     const sol = solResult.rows[0];
     const usernameNorm = sol.username.trim().toLowerCase();
 
-    // Hashear el nombre de usuario como nueva contraseña
-    const passwordHash = await bcrypt.hash(usernameNorm, 10);
+    let passwordTemporal: string;
+    const modoManual = typeof nueva_password === 'string' && nueva_password.trim().length > 0;
+    if (modoManual) {
+      const check = validarPasswordTemporal(nueva_password, usernameNorm);
+      if (!check.valid) {
+        return res.status(400).json({ success: false, error: check.error });
+      }
+      passwordTemporal = nueva_password.trim();
+    } else {
+      passwordTemporal = generarPasswordTemporal(12);
+    }
 
-    // Actualizar usuario
+    const passwordHash = await bcrypt.hash(passwordTemporal, 10);
+
+    // Desbloquear intentos fallidos si la cuenta estaba bloqueada
+    desbloquearIntentosUsuario(usernameNorm);
+
+    // Actualizar usuario obligando cambio de contraseña en el siguiente acceso
     await pool.query(
       `UPDATE usuarios 
-       SET password_hash = $1, activo = TRUE 
+       SET password_hash = $1, activo = TRUE, debe_cambiar_password = TRUE 
        WHERE id_usuario = $2`,
       [passwordHash, sol.id_usuario]
     );
@@ -171,14 +215,14 @@ router.post('/solicitudes/:id/atender', authorize('admin'), async (req: AuthRequ
       [adminId, id]
     );
 
-    // Notificar al usuario solicitante
+    // Notificar al usuario solicitante SIN exponer la contraseña en texto plano
     await pool.query(
       `INSERT INTO notificaciones (id_usuario, tipo, titulo, mensaje, id_solicitud)
        VALUES ($1, 'password_restablecida', $2, $3, $4)`,
       [
         sol.id_usuario,
-        'Contraseña restablecida por administración',
-        `Su solicitud ha sido atendida. Su contraseña ha sido restablecida a su nombre de usuario provisional (@${usernameNorm}). Puede acceder ingresando este nombre de usuario como contraseña.`,
+        'Contraseña temporal asignada por administración',
+        `Su solicitud de restablecimiento fue atendida. Solicite su clave temporal de un solo uso al Departamento de Administración; al iniciar sesión el sistema le pedirá establecer una nueva contraseña personal.`,
         id,
       ]
     );
@@ -195,13 +239,17 @@ router.post('/solicitudes/:id/atender', authorize('admin'), async (req: AuthRequ
       id_solicitud: id,
       username: usernameNorm,
       atendido_por: adminId,
+      modo: modoManual ? 'manual_admin' : 'temporal_generada',
+      debe_cambiar_password: true,
       motivo: 'Atención de solicitud de restablecimiento NOM-004-SSA3-2012',
     });
 
     res.json({
       success: true,
-      message: `Contraseña de @${usernameNorm} restablecida exitosamente a su nombre de usuario.`,
+      message: `Se asignó una contraseña temporal segura para @${usernameNorm}. Deberá cambiarla en su próximo inicio de sesión.`,
       username: usernameNorm,
+      password_temporal: passwordTemporal,
+      debe_cambiar_password: true,
     });
   } catch (err: any) {
     console.error('Error al atender solicitud de restablecimiento:', err);

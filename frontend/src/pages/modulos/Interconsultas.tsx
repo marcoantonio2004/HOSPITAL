@@ -75,10 +75,14 @@ export default function InterconsultasMod() {
     setSaving(true);
     try {
       if (editingId) {
-        await interconsultas.update(editingId, form);
+        const res = await interconsultas.update(editingId, form);
+        const updated = res?.data || { ...form, id_interconsulta: editingId };
+        setLista((prev) => prev.map((it) => (it.id_interconsulta === editingId ? { ...it, ...updated } : it)));
         showToast('Interconsulta actualizada exitosamente.', 'success');
       } else {
-        await interconsultas.create(parseInt(id!), form);
+        const res = await interconsultas.create(parseInt(id!), form);
+        const created = res?.data || { ...form, id_interconsulta: Date.now() };
+        setLista((prev) => [created, ...prev]);
         showToast('Interconsulta registrada exitosamente.', 'success');
       }
       setEditingId(null);
@@ -94,7 +98,7 @@ export default function InterconsultasMod() {
         diagnostico_sugerido: '',
       });
       setShowForm(false);
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al guardar interconsulta.', 'error');
     } finally {
@@ -134,9 +138,11 @@ export default function InterconsultasMod() {
     });
     if (!ok) return;
     try {
-      await interconsultas.remove(lista[idx].id_interconsulta);
+      const targetId = lista[idx].id_interconsulta;
+      await interconsultas.remove(targetId);
+      setLista((prev) => prev.filter((it) => it.id_interconsulta !== targetId));
       showToast('Interconsulta eliminada exitosamente.', 'success');
-      await loadData();
+      loadData();
     } catch (err: any) {
       showToast(err.message || 'Error al eliminar interconsulta.', 'error');
     }

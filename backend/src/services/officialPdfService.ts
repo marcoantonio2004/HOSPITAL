@@ -121,7 +121,9 @@ export class OfficialPdfService {
             this.drawText(page, 'X', 463, 137, fontBold, 7.5);
         if (esMasc)
             this.drawText(page, 'X', 522, 137, fontBold, 7.5);
-        const dir = paciente.domicilio || `${paciente.domicilio_municipio || ''}, ${paciente.domicilio_entidad || ''}`.trim() || 'San Felipe del Progreso';
+        const dirPartes = [paciente.domicilio_municipio, paciente.domicilio_entidad].map((s) => String(s || '').trim()).filter(Boolean);
+        const dirRaw = String(paciente.domicilio || '').replace(/^[,\s]+|[,\s]+$/g, '').trim();
+        const dir = (dirRaw && dirRaw !== 'S/C' ? dirRaw : dirPartes.join(', ')) || 'San Felipe del Progreso';
         this.drawText(page, dir, 24, 156, font, 8, 360);
         this.drawText(page, paciente.telefono || 'Sin teléfono', 397, 156, font, 8);
         this.drawText(page, datos.personal_medico_tratante || paciente.medico_tratante || 'Dr(a). en turno', 24, 181, fontBold, 8);
