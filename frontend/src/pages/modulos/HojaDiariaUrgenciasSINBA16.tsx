@@ -502,7 +502,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
                   value={form.tipo_urgencia}
                   onChange={(e) => setForm(p => ({ ...p, tipo_urgencia: e.target.value }))}
                 >
-                  <option value="Urgencia calificada">1 - Urgencia calificada (Rojo / Naranja / Amarillo)</option>
+                  <option value="Urgencia calificada">1 - Urgencia calificada (Rojo / Amarillo)</option>
                   <option value="Urgencia no calificada">2 - Urgencia no calificada (Verde / Azul)</option>
                 </select>
               </div>

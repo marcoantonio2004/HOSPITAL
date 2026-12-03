@@ -20,9 +20,8 @@
   --border: #d5e0d8;
   --border-focus: #27ae60;
 
-  /* Triage colors */
+  /* Triage colors (Rojo, Amarillo y Verde) */
   --triage-rojo: #e74c3c;
-  --triage-naranja: #e67e22;
   --triage-amarillo: #f1c40f;
   --triage-verde: #27ae60;
 
@@ -918,7 +917,6 @@ table tr:hover td {
 .badge-defuncion { background: #fadbd8; color: #922b21; }
 
 .badge-triage-rojo { background: #e74c3c; color: white; }
-.badge-triage-naranja { background: #e67e22; color: white; }
 .badge-triage-amarillo { background: #f1c40f; color: #333; }
 .badge-triage-verde { background: #27ae60; color: white; }
 
@@ -3856,5 +3854,91 @@ dialog.assistant-tour-card:popover-open {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: thin;
+  }
+}
+
+/* ============================================================
+   Consulta de Urgencias — Selector de Triage (Rojo / Amarillo / Verde)
+   ============================================================ */
+
+.urg-inline-fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.urg-fieldset-legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.triage-radio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.triage-radio-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.triage-radio-card:hover {
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.triage-radio-card:has(input:focus-visible) {
+  outline: 3px solid #1b7a43;
+  outline-offset: 2px;
+}
+
+.triage-radio-card input[type="radio"] {
+  accent-color: #0f3f2f;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.triage-color-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.triage-radio-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  min-width: 0;
+}
+
+.triage-radio-copy strong {
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+.triage-radio-copy small {
+  font-size: 11.5px;
+  opacity: 0.85;
+}
+
+@media (max-width: 640px) {
+  .triage-radio-grid {
+    grid-template-columns: 1fr;
   }
 }

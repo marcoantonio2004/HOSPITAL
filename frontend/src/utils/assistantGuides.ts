@@ -179,7 +179,7 @@ const MODULO_GUIDES: Record<
     badge: 'Urgencias • Triage',
     summary: 'Registra la valoración inicial de urgencias, nivel de Triage, signos vitales, padecimiento actual y resolución.',
     steps: [
-      'Asigna el nivel de Triage (Rojo, Naranja, Amarillo, Verde) y los signos vitales de ingreso.',
+      'Asigna el nivel de Triage (Rojo, Amarillo o Verde) y los signos vitales de ingreso.',
       'Captura el motivo de consulta, exploración física y conducta terapéutica.',
       'Si la paciente está embarazada, captura la F.U.M. para obtener F.P.P. (Regla de Naegele) y SDG al instante.',
       'Haz clic en «Guardar» y genera el PDF oficial.',
