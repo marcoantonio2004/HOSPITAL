@@ -2445,7 +2445,14 @@ router.delete('/catalogo/personal-medico/:id', authorize('admin'), async (req: A
     }
 
     // No tiene registros clínicos: ELIMINACIÓN DEFINITIVA
+    await client.query(
+      `DELETE FROM notificaciones
+       WHERE id_solicitud IN (SELECT id_solicitud FROM solicitudes_password WHERE id_medico = $1)`,
+      [id]
+    );
     if (userIds.length > 0) {
+      await client.query('DELETE FROM notificaciones WHERE id_usuario = ANY($1::int[])', [userIds]);
+      await client.query('UPDATE solicitudes_password SET atendido_por = NULL WHERE atendido_por = ANY($1::int[])', [userIds]);
       await client.query('DELETE FROM usuarios WHERE id_medico = $1', [id]);
     }
     await client.query('DELETE FROM personal_medico WHERE id_medico = $1', [id]);
