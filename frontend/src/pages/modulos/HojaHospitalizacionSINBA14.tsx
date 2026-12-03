@@ -61,7 +61,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
   const [isEdit, setIsEdit] = useState(false);
 
   const [form, setForm] = useState({
-    clues: 'MCSSA004921',
+    clues: 'MCIMB004694',
     folio: '',
     gratuidad: true,
     nacio_en_hospital: false,
@@ -139,7 +139,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
         const loadedProcs = parseJsonArray<ProcedimientoQuirurgicoItem>(item.procedimientos_quirurgicos);
 
         setForm({
-          clues: item.clues || 'MCSSA004921',
+          clues: item.clues && item.clues !== 'MCSSA004921' ? item.clues : 'MCIMB004694',
           folio: item.folio || expDefault,
           gratuidad: item.gratuidad !== false,
           nacio_en_hospital: Boolean(item.nacio_en_hospital),
@@ -392,7 +392,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
         <div className="card-body" style={{ padding: 18 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
-            <AutoField label="CLUES Unidad" value="MCSSA004921 (HG SAN FELIPE DEL PROGRESO)" />
+            <AutoField label="CLUES Unidad" value="MCIMB004694 (HG SAN FELIPE DEL PROGRESO)" />
             <div className="form-group" style={{ width: '100%', minWidth: 0, marginBottom: 12 }}>
               <label
                 htmlFor="s14-folio"

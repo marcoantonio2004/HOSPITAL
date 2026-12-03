@@ -369,7 +369,7 @@ ALTER TABLE interconsulta ADD COLUMN IF NOT EXISTS firma_recibio BOOLEAN DEFAULT
 CREATE TABLE IF NOT EXISTS doc_hoja_hospitalizacion_sinba14 (
     id_sinba14 SERIAL PRIMARY KEY,
     id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE RESTRICT,
-    clues VARCHAR(20) DEFAULT 'MCSSA004921',
+    clues VARCHAR(20) DEFAULT 'MCIMB004694',
     folio VARCHAR(30),
     gratuidad BOOLEAN DEFAULT TRUE,
     nacio_en_hospital BOOLEAN DEFAULT FALSE,
@@ -416,7 +416,7 @@ CREATE TABLE IF NOT EXISTS doc_hoja_hospitalizacion_sinba14 (
 CREATE TABLE IF NOT EXISTS doc_hoja_diaria_urgencias_sinba16 (
     id_sinba16 SERIAL PRIMARY KEY,
     id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE RESTRICT,
-    clues VARCHAR(20) DEFAULT 'MCSSA004921',
+    clues VARCHAR(20) DEFAULT 'MCIMB004694',
     folio VARCHAR(30),
     atencion_prehospitalaria BOOLEAN DEFAULT FALSE,
     tiempo_traslado_horas VARCHAR(10),

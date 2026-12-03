@@ -1011,7 +1011,7 @@ router.post('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, d.clues || 'MCSSA004921', folioFinal, d.gratuidad !== false, d.nacio_en_hospital || false,
+        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, d.gratuidad !== false, d.nacio_en_hospital || false,
         d.peso_kg || null, d.talla_cm || null, d.tipo_servicio || 'Hospitalización', d.fecha_ingreso || new Date(), d.fecha_egreso || null,
         d.traslados_internos || null, d.dias_uti || 0, d.dias_terapia_intermedia || 0, d.procedencia || 'Consulta externa',
         d.motivo_egreso || 'Mejoría', d.mujer_edad_fertil || 'No estaba embarazada ni en puerperio',
@@ -1115,7 +1115,7 @@ router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, d.clues || 'MCSSA004921', folioFinal, d.atencion_prehospitalaria || false,
+        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, d.atencion_prehospitalaria || false,
         d.tiempo_traslado_horas || '00:00', d.fecha_hora_ingreso || new Date(), d.fecha_hora_alta || null,
         d.tipo_urgencia || 'Urgencia calificada', d.motivo_atencion || 'Médico', d.tipo_caso || 'Caso de observación',
         d.traslado_transferido || false, d.destino_unidad || null, d.alta_por || 'Domicilio',

@@ -857,6 +857,66 @@ export class OfficialPdfService {
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
 
+    // 0. CLUES EN VECTOR NÍTIDO (reemplaza el recorte borroso incrustado en sinba16.template.pdf)
+    const cluesRaw = String(datos.clues || '').trim().toUpperCase();
+    const cluesClean = (!cluesRaw || cluesRaw === 'MCSSA004921')
+      ? 'MCIMB004694'
+      : cluesRaw.replace(/[^A-Z0-9]/g, '').slice(0, 11).padEnd(11, ' ');
+    page.drawRectangle({
+      x: 48.0,
+      y: 933.2,
+      width: 152.0,
+      height: 15.2,
+      color: rgb(1, 1, 1),
+    });
+    page.drawText('CLUES:', {
+      x: 50.5,
+      y: 936.5,
+      size: 6.5,
+      font: fontBold,
+      color: rgb(0, 0, 0),
+    });
+    const drawCluesComb = (startX: number, count: number, textSlice: string) => {
+      const cw = 8.8;
+      const baseY = 934.0;
+      const topY = 944.5;
+      const stroke = rgb(0.15, 0.15, 0.15);
+      // Línea inferior continua del peine
+      page.drawLine({
+        start: { x: startX, y: baseY },
+        end: { x: startX + count * cw, y: baseY },
+        thickness: 0.65,
+        color: stroke,
+      });
+      // Barras verticales del peine
+      for (let i = 0; i <= count; i++) {
+        const vx = startX + i * cw;
+        page.drawLine({
+          start: { x: vx, y: baseY },
+          end: { x: vx, y: topY },
+          thickness: 0.65,
+          color: stroke,
+        });
+      }
+      // Caracteres centrados en cada casilla
+      for (let i = 0; i < count; i++) {
+        const ch = (textSlice[i] || '').trim();
+        if (!ch) continue;
+        const tw = fontBold.widthOfTextAtSize(ch, 7.5);
+        page.drawText(ch, {
+          x: startX + i * cw + (cw - tw) / 2,
+          y: 936.7,
+          size: 7.5,
+          font: fontBold,
+          color: rgb(0, 0, 0),
+        });
+      }
+    };
+    drawCluesComb(79.8, 2, cluesClean.slice(0, 2));   // Edo (MC)
+    drawCluesComb(103.2, 3, cluesClean.slice(2, 5));  // Institución (IMB)
+    drawCluesComb(135.4, 5, cluesClean.slice(5, 10)); // Consecutivo (00469)
+    drawCluesComb(185.8, 1, cluesClean.slice(10, 11));// Ver (4)
+
     // 1. FOLIO (peine de 8 casillas x=495.6..560.9, y=931.7..942.4)
     const folioRaw = String(datos.folio || paciente.expediente_clinico || '').trim();
     if (folioRaw) {

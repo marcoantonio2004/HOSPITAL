@@ -77,7 +77,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
   const [isEdit, setIsEdit] = useState(false);
 
   const [form, setForm] = useState({
-    clues: 'MCSSA004921',
+    clues: 'MCIMB004694',
     folio: '',
     atencion_prehospitalaria: false,
     tiempo_traslado_horas: '00:30',
@@ -147,7 +147,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         const loadedMeds = parseJsonArray<MedicamentoItem>(item.medicamentos_administrados);
 
         setForm({
-          clues: item.clues || 'MCSSA004921',
+          clues: item.clues && item.clues !== 'MCSSA004921' ? item.clues : 'MCIMB004694',
           folio: item.folio || expDefault,
           atencion_prehospitalaria: Boolean(item.atencion_prehospitalaria),
           tiempo_traslado_horas: item.tiempo_traslado_horas || '00:30',
@@ -439,7 +439,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
         <div className="card-body" style={{ padding: 18 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
-            <AutoField label="CLUES Unidad" value="MCSSA004921 (HG SAN FELIPE DEL PROGRESO)" />
+            <AutoField label="CLUES Unidad" value="MCIMB004694 (HG SAN FELIPE DEL PROGRESO)" />
             <div className="form-group" style={{ width: '100%', minWidth: 0, marginBottom: 12 }}>
               <label
                 htmlFor="s16-folio"
