@@ -3736,3 +3736,125 @@ dialog.assistant-tour-card:popover-open {
     display: none !important;
   }
 }
+
+/* ============================================================
+   Historia Clínica General — Vista Unificada con Índice Rápido
+   ============================================================ */
+
+.hc-section-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: var(--space-md);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  scroll-target-group: auto;
+}
+
+.hc-section-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid #d5e0d8;
+  background: #f8faf9;
+  color: #334155;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.hc-section-link:hover {
+  text-decoration: none;
+  background: #ecfdf5;
+  border-color: #6ee7b7;
+  color: #0f3f2f;
+}
+
+.hc-section-link:is(:target-current, .target-current) {
+  background: #0f3f2f;
+  border-color: #0f3f2f;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.hc-section-link:focus-visible {
+  outline: 3px solid #1b7a43;
+  outline-offset: 2px;
+}
+
+.hc-section-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #e2ece6;
+  color: #0f3f2f;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.hc-section-link:is(:target-current, .target-current) .hc-section-num {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.hc-unified-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.hc-section-card {
+  scroll-margin-top: 116px;
+  margin-bottom: 0;
+}
+
+.hc-section-card:focus {
+  outline: none;
+}
+
+.hc-section-card:focus-visible {
+  outline: 2px solid #1b7a43;
+  outline-offset: 3px;
+}
+
+.hc-section-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hc-card-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #0f3f2f;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .hc-section-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+  }
+}
