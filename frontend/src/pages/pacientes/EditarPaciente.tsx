@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { pacientes } from '../../services/api';
 import { useToast } from '../../components/Toast';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
-import { Save, UserCheck, FileText, Phone, Droplet } from 'lucide-react';
+import { Save, UserCheck, FileText, Phone, Droplet, Pencil } from 'lucide-react';
 
 const EMPTY = {
   id_paciente: 0,
@@ -124,6 +124,13 @@ export default function EditarPaciente() {
     e.preventDefault();
     setError('');
 
+    if (!form.expediente_clinico.trim()) {
+      return highlightAndFocusField('paciente-expediente', 'El número de expediente / folio es obligatorio.');
+    }
+    if (!/^[A-Za-z0-9._/-]{1,20}$/.test(form.expediente_clinico.trim())) {
+      return highlightAndFocusField('paciente-expediente', 'El folio / expediente solo admite letras, números, guiones, diagonales o puntos (máximo 20 caracteres).');
+    }
+
     if (form.curp && !/^[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d$/.test(form.curp)) {
       return highlightAndFocusField('paciente-curp', 'La CURP debe tener un formato oficial válido de 18 caracteres (ej: AAAA000000HDFRRR00).');
     }
@@ -178,7 +185,10 @@ export default function EditarPaciente() {
 
     setSaving(true);
     try {
-      const payload: any = { ...form };
+      const payload: any = {
+        ...form,
+        expediente_clinico: form.expediente_clinico.trim(),
+      };
       // Limpiar campos vacíos a null
       Object.keys(payload).forEach((key) => {
         if (payload[key] === '') payload[key] = null;
@@ -261,6 +271,46 @@ export default function EditarPaciente() {
           </div>
           <div className="card-body">
             <div className="form-grid">
+              <div className="form-group">
+                <label htmlFor="paciente-expediente" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+                  <span>Folio / Expediente clínico *</span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 6px',
+                      borderRadius: 4,
+                      background: '#dcfce7',
+                      color: '#166534',
+                      fontFamily: 'monospace',
+                      fontWeight: 700,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                    }}
+                  >
+                    <Pencil size={9} aria-hidden="true" /> EDITABLE
+                  </span>
+                </label>
+                <input
+                  id="paciente-expediente"
+                  name="expediente_clinico"
+                  type="text"
+                  value={form.expediente_clinico}
+                  onChange={(e) => set('expediente_clinico', e.target.value)}
+                  placeholder="Ej. 2026-00001 o folio del hospital"
+                  maxLength={20}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  aria-describedby="paciente-expediente-hint"
+                  style={{ fontFamily: 'monospace', fontWeight: 600 }}
+                  required
+                />
+                <span id="paciente-expediente-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
+                  Generado por el sistema; puede editarlo para empatarlo con el folio del hospital.
+                </span>
+              </div>
               <div className="form-group">
                 <label>CURP (Opcional si aún está en trámite)</label>
                 <input

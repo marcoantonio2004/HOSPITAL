@@ -7,6 +7,7 @@ import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import { Save, FileText, Phone, Stethoscope, UserPlus, Baby, Info } from 'lucide-react';
 
 const EMPTY = {
+  expediente_clinico: '',
   curp: '',
   nombre: '',
   apellido_paterno: '',
@@ -185,6 +186,13 @@ export default function NuevoPaciente() {
     e.preventDefault();
     setError('');
 
+    if (form.expediente_clinico?.trim() && !/^[A-Za-z0-9._/-]{1,20}$/.test(form.expediente_clinico.trim())) {
+      return highlightAndFocusField(
+        esRecienNacidoSinCurp ? 'nuevo-paciente-rn-expediente' : 'nuevo-paciente-expediente',
+        'El folio / expediente solo admite letras, números, guiones, diagonales o puntos (máximo 20 caracteres).'
+      );
+    }
+
     if (!form.fecha_nacimiento) {
       return highlightAndFocusField('nuevo-paciente-fecha-nac', 'La fecha de nacimiento es obligatoria.');
     }
@@ -256,6 +264,7 @@ export default function NuevoPaciente() {
     try {
       const payload: any = {
         ...form,
+        expediente_clinico: form.expediente_clinico.trim() || null,
         es_recien_nacido_sin_curp: esRecienNacidoSinCurp,
         ...(esRecienNacidoSinCurp ? rnForm : {}),
       };
@@ -373,6 +382,27 @@ export default function NuevoPaciente() {
             </div>
             <div className="card-body">
               <div className="form-grid">
+                <div className="form-group">
+                  <label htmlFor="nuevo-paciente-expediente">Folio / Expediente clínico (Opcional)</label>
+                  <input
+                    id="nuevo-paciente-expediente"
+                    name="expediente_clinico"
+                    type="text"
+                    value={form.expediente_clinico}
+                    onChange={(e) => set('expediente_clinico', e.target.value)}
+                    placeholder="Automático del sistema o folio del hospital"
+                    maxLength={20}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    aria-describedby="nuevo-paciente-exp-hint"
+                    style={{ fontFamily: 'monospace' }}
+                  />
+                  <span id="nuevo-paciente-exp-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
+                    Si se deja vacío, el sistema asigna un folio automático (editable después).
+                  </span>
+                </div>
                 <div className="form-group">
                   <label>CURP *</label>
                   <input
@@ -551,6 +581,27 @@ export default function NuevoPaciente() {
               </div>
 
               <div className="form-grid">
+                <div className="form-group">
+                  <label htmlFor="nuevo-paciente-rn-expediente">Folio / Expediente clínico (Opcional)</label>
+                  <input
+                    id="nuevo-paciente-rn-expediente"
+                    name="expediente_clinico"
+                    type="text"
+                    value={form.expediente_clinico}
+                    onChange={(e) => set('expediente_clinico', e.target.value)}
+                    placeholder="Automático del sistema o folio del hospital"
+                    maxLength={20}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    aria-describedby="nuevo-paciente-rn-exp-hint"
+                    style={{ fontFamily: 'monospace' }}
+                  />
+                  <span id="nuevo-paciente-rn-exp-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
+                    Si se deja vacío, el sistema asigna un folio automático.
+                  </span>
+                </div>
                 <div className="form-group">
                   <label>Fecha de Nacimiento del Bebé *</label>
                   <input

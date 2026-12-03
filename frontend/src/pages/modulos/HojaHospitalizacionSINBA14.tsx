@@ -32,6 +32,8 @@ import {
   HeartPulse,
   Scale,
   Bed,
+  Pencil,
+  RotateCcw,
 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -60,7 +62,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
 
   const [form, setForm] = useState({
     clues: 'MCSSA004921',
-    folio: 'HOSP-SINBA-001',
+    folio: '',
     gratuidad: true,
     nacio_en_hospital: false,
     peso_kg: '',
@@ -122,6 +124,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
         encuentroApi.get(encId),
         sinba14.get(encId),
       ]);
+      const expDefault = eRes.success && eRes.data?.expediente_clinico ? String(eRes.data.expediente_clinico) : '';
       if (eRes.success && eRes.data) {
         setEncuentroData(eRes.data);
         setPacienteData(eRes.data);
@@ -137,7 +140,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
 
         setForm({
           clues: item.clues || 'MCSSA004921',
-          folio: item.folio || `HOSP-${id}`,
+          folio: item.folio || expDefault,
           gratuidad: item.gratuidad !== false,
           nacio_en_hospital: Boolean(item.nacio_en_hospital),
           peso_kg: item.peso_kg !== null && item.peso_kg !== undefined ? String(item.peso_kg) : '',
@@ -177,6 +180,8 @@ export default function HojaHospitalizacionSINBA14Mod() {
           medico_curp: item.medico_curp || '',
           medico_cedula: item.medico_cedula || '',
         });
+      } else if (expDefault) {
+        setForm(p => ({ ...p, folio: p.folio || expDefault }));
       }
     } catch (err) {
       console.error(err);
@@ -245,6 +250,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
     try {
       const payload = {
         ...form,
+        folio: form.folio.trim() || pacienteData?.expediente_clinico || '',
         peso_kg: form.peso_kg ? parseFloat(form.peso_kg) : null,
         talla_cm: form.talla_cm ? parseInt(form.talla_cm, 10) : null,
         dias_uti: parseInt(String(form.dias_uti), 10) || 0,
@@ -369,6 +375,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
 
       <SectionQuickNav sections={SECCIONES_SINBA14} ariaLabel="Apartados de Hoja de Hospitalización SINBA-14" watchKey={loading} />
 
+      <form id="form-sinba14" onSubmit={handleSubmit}>
       {/* Datos Autocompletados desde Maestro */}
       <div id="s14-identificacion" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20, border: '1px solid #cbd5e1' }}>
         <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
@@ -386,7 +393,81 @@ export default function HojaHospitalizacionSINBA14Mod() {
         <div className="card-body" style={{ padding: 18 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
             <AutoField label="CLUES Unidad" value="MCSSA004921 (HG SAN FELIPE DEL PROGRESO)" />
-            <AutoField label="Folio Encuentro / Expediente" value={pacienteData?.expediente_clinico || `--`} />
+            <div className="form-group" style={{ width: '100%', minWidth: 0, marginBottom: 12 }}>
+              <label
+                htmlFor="s14-folio"
+                style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--text)' }}
+              >
+                Folio Encuentro / Expediente
+                <span
+                  style={{
+                    fontSize: 10,
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    background: '#dcfce7',
+                    color: '#166534',
+                    fontFamily: 'monospace',
+                    fontWeight: 700,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 3,
+                  }}
+                  title="Asignado automáticamente por el sistema; puede editarlo con el folio que maneja el hospital."
+                >
+                  <Pencil size={9} aria-hidden="true" /> EDITABLE
+                </span>
+              </label>
+              <input
+                id="s14-folio"
+                name="folio"
+                type="text"
+                value={form.folio}
+                onChange={(e) => setForm(p => ({ ...p, folio: e.target.value }))}
+                maxLength={30}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                placeholder={pacienteData?.expediente_clinico || 'Ej. 2026-00001'}
+                aria-describedby="s14-folio-hint"
+                style={{
+                  background: '#ffffff',
+                  border: '1.5px solid #0f3f2f',
+                  color: '#0f172a',
+                  fontFamily: 'monospace',
+                  fontWeight: 600,
+                  fontSize: 13,
+                  padding: '8px 12px',
+                  borderRadius: 6,
+                  width: '100%',
+                }}
+              />
+              <div id="s14-folio-hint" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4, fontSize: 11, color: '#64748b' }}>
+                <span>Sugerido por el sistema; editable según folio del hospital.</span>
+                {pacienteData?.expediente_clinico && form.folio.trim() !== pacienteData.expediente_clinico && (
+                  <button
+                    type="button"
+                    onClick={() => setForm(p => ({ ...p, folio: pacienteData.expediente_clinico }))}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      padding: 0,
+                      color: '#0f3f2f',
+                      fontSize: 11,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 3,
+                      whiteSpace: 'nowrap',
+                    }}
+                    title={`Restaurar folio del sistema (${pacienteData.expediente_clinico})`}
+                  >
+                    <RotateCcw size={11} aria-hidden="true" /> Restaurar
+                  </button>
+                )}
+              </div>
+            </div>
             <AutoField label="Nombre del Paciente" value={formatNombrePaciente(pacienteData)} />
             <AutoField label="CURP" value={pacienteData?.curp || '--'} />
             <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? new Date(pacienteData.fecha_nacimiento).toLocaleDateString('es-MX', { timeZone: 'UTC' }) : '--'} />
@@ -403,7 +484,6 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
       </div>
 
-      <form id="form-sinba14" onSubmit={handleSubmit}>
         {/* BLOQUE 1: ADMISIÓN, SOMATOMETRÍA Y ESTANCIA */}
         <div id="s14-estancia" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>

@@ -20,19 +20,27 @@ async function generarExpediente(): Promise<string> {
   const year = new Date().getFullYear();
   const result = await pool.query(
     `SELECT expediente_clinico FROM paciente
-     WHERE expediente_clinico LIKE $1
-     ORDER BY expediente_clinico DESC LIMIT 1`,
-    [`${year}-%`]
+     WHERE expediente_clinico ~ $1
+     ORDER BY CAST(SPLIT_PART(expediente_clinico, '-', 2) AS BIGINT) DESC
+     LIMIT 1`,
+    [`^${year}-[0-9]+$`]
   );
 
   if (result.rows.length === 0) {
     return `${year}-00001`;
   }
 
-  const last = result.rows[0].expediente_clinico;
+  const last = String(result.rows[0].expediente_clinico || '');
   const lastNum = parseInt(last.split('-')[1], 10);
-  const nextNum = (lastNum + 1).toString().padStart(5, '0');
+  const nextNum = (Number.isNaN(lastNum) ? 1 : lastNum + 1).toString().padStart(5, '0');
   return `${year}-${nextNum}`;
+}
+
+/**
+ * Valida formato del número de expediente / folio clínico (1 a 20 caracteres alfanuméricos o - / . _).
+ */
+function validarFolioExpediente(folio: string): boolean {
+  return /^[A-Za-z0-9._/-]{1,20}$/.test(folio);
 }
 
 /**
@@ -777,7 +785,16 @@ router.post('/', authorize('admin', 'admision', 'medico'), async (req: AuthReque
       : null;
 
   try {
-    const expediente = data.expediente_clinico || await generarExpediente();
+    const rawExp = data.expediente_clinico !== undefined && data.expediente_clinico !== null
+      ? String(data.expediente_clinico).trim()
+      : '';
+    if (rawExp && !validarFolioExpediente(rawExp)) {
+      return res.status(400).json({
+        success: false,
+        error: 'El número de expediente / folio debe tener entre 1 y 20 caracteres (solo letras, números, guiones, diagonales o puntos)',
+      });
+    }
+    const expediente = rawExp || await generarExpediente();
     const toInt = (v: any, def: number | null = null) => {
       if (v === undefined || v === null || v === '') return def;
       const n = parseInt(String(v), 10);
@@ -861,7 +878,7 @@ router.post('/', authorize('admin', 'admision', 'medico'), async (req: AuthReque
         return res.status(409).json({ success: false, error: 'Ya existe un paciente con esa CURP' });
       }
       if (err.constraint?.includes('expediente')) {
-        return res.status(409).json({ success: false, error: 'Error de duplicidad de expediente' });
+        return res.status(409).json({ success: false, error: 'Ya existe un paciente registrado con ese número de expediente / folio' });
       }
     }
     res.status(500).json({ success: false, error: 'Error al crear paciente' });
@@ -883,6 +900,21 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
     const curpVal = data.curp ? String(data.curp).trim().toUpperCase() : null;
     if (curpVal && !validarCURP(curpVal)) {
       return res.status(400).json({ success: false, error: 'CURP con formato inválido (18 caracteres)' });
+    }
+
+    let expedienteVal: string = current.rows[0].expediente_clinico;
+    if (data.expediente_clinico !== undefined && data.expediente_clinico !== null) {
+      const trimmedExp = String(data.expediente_clinico).trim();
+      if (!trimmedExp) {
+        return res.status(400).json({ success: false, error: 'El número de expediente / folio no puede quedar vacío' });
+      }
+      if (!validarFolioExpediente(trimmedExp)) {
+        return res.status(400).json({
+          success: false,
+          error: 'El número de expediente / folio debe tener entre 1 y 20 caracteres (solo letras, números, guiones, diagonales o puntos)',
+        });
+      }
+      expedienteVal = trimmedExp;
     }
 
     if (data.nombre && !soloTextoValido(data.nombre)) {
@@ -976,6 +1008,7 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
         num_controles_prenatales = COALESCE($51, num_controles_prenatales),
         lugar_control = COALESCE($52, lugar_control),
         hijos_vivos = COALESCE($53, hijos_vivos),
+        expediente_clinico = $54,
         updated_at = NOW()
        WHERE id_paciente = $1
        RETURNING *`,
@@ -1037,6 +1070,7 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
         data.num_controles_prenatales !== undefined ? toIntOrNull(data.num_controles_prenatales) : current.rows[0].num_controles_prenatales,
         data.lugar_control !== undefined ? data.lugar_control : current.rows[0].lugar_control,
         data.hijos_vivos !== undefined ? toIntOrNull(data.hijos_vivos) : current.rows[0].hijos_vivos,
+        expedienteVal,
       ]
     );
 
@@ -1046,6 +1080,12 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
   } catch (err: any) {
     console.error('Error al actualizar paciente:', err);
     if (err.code === '23505') {
+      if (err.constraint?.includes('expediente')) {
+        return res.status(409).json({ success: false, error: 'Ya existe otro paciente con ese número de expediente / folio' });
+      }
+      if (err.constraint?.includes('curp')) {
+        return res.status(409).json({ success: false, error: 'Ya existe otro paciente con esa CURP' });
+      }
       return res.status(409).json({ success: false, error: 'Ya existe un paciente con esos datos' });
     }
     res.status(500).json({ success: false, error: 'Error al actualizar paciente' });

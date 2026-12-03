@@ -860,11 +860,10 @@ export class OfficialPdfService {
     // 1. FOLIO (peine de 8 casillas x=495.6..560.9, y=931.7..942.4)
     const folioRaw = String(datos.folio || paciente.expediente_clinico || '').trim();
     if (folioRaw) {
-      const folioAlnum = folioRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (folioAlnum.length <= 8 && !folioRaw.includes('-')) {
-        this.drawBoxesCentered(page, folioAlnum, 495.6, 934.6, 8.16, fontBold, 7.0, 8, true);
+      if (/^[A-Z0-9]{1,8}$/i.test(folioRaw)) {
+        this.drawBoxesCentered(page, folioRaw.toUpperCase(), 495.6, 934.6, 8.16, fontBold, 7.0, 8, true);
       } else {
-        // Centrar texto limpio dentro del recuadro del folio (ej. 2026-00001)
+        // Centrar texto limpio dentro del recuadro del folio (ej. 2026-00001 o folio personalizado)
         const tw = fontBold.widthOfTextAtSize(folioRaw, 7.2);
         const fx = 495.6 + Math.max(2, (65.3 - tw) / 2);
         this.drawAt(page, folioRaw, fx, 934.8, fontBold, 7.2, 64);
@@ -1348,9 +1347,8 @@ export class OfficialPdfService {
     // 1. FOLIO (8 casillas x=501.12..564.38, y=932..941)
     const folioRaw = String(datos.folio || paciente.expediente_clinico || '').trim();
     if (folioRaw) {
-      const folioAlnum = folioRaw.toUpperCase().replace(/[^A-Z0-9]/g, '');
-      if (folioAlnum.length <= 8 && !folioRaw.includes('-')) {
-        this.drawBoxesCentered(page, folioAlnum, 501.12, 934.0, 7.91, fontBold, 7.0, 8, true);
+      if (/^[A-Z0-9]{1,8}$/i.test(folioRaw)) {
+        this.drawBoxesCentered(page, folioRaw.toUpperCase(), 501.12, 934.0, 7.91, fontBold, 7.0, 8, true);
       } else {
         const tw = fontBold.widthOfTextAtSize(folioRaw, 7.2);
         const fx = 501.12 + Math.max(2, (63.3 - tw) / 2);

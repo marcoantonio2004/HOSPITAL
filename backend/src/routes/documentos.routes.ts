@@ -928,9 +928,23 @@ router.get('/encuentros/:id/sinba-14', async (req: AuthRequest, res: Response) =
   }
 });
 
+async function resolveEncuentroExpediente(encuentroId: string | number): Promise<string | null> {
+  const res = await pool.query(
+    `SELECT p.expediente_clinico
+     FROM encuentro e
+     JOIN paciente p ON p.id_paciente = e.id_paciente
+     WHERE e.id_encuentro = $1
+     LIMIT 1`,
+    [encuentroId]
+  );
+  return res.rows[0]?.expediente_clinico || null;
+}
+
 router.post('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (req: AuthRequest, res: Response) => {
   const d = req.body;
   try {
+    const rawFolio = d.folio !== undefined && d.folio !== null ? String(d.folio).trim() : '';
+    const folioFinal = (rawFolio || (await resolveEncuentroExpediente(req.params.id)) || 'HOSP-001').slice(0, 30);
     const result = await pool.query(
       `INSERT INTO doc_hoja_hospitalizacion_sinba14 (
         id_encuentro, clues, folio, gratuidad, nacio_en_hospital, peso_kg, talla_cm,
@@ -997,7 +1011,7 @@ router.post('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, d.clues || 'MCSSA004921', d.folio || 'HOSP-001', d.gratuidad !== false, d.nacio_en_hospital || false,
+        req.params.id, d.clues || 'MCSSA004921', folioFinal, d.gratuidad !== false, d.nacio_en_hospital || false,
         d.peso_kg || null, d.talla_cm || null, d.tipo_servicio || 'Hospitalización', d.fecha_ingreso || new Date(), d.fecha_egreso || null,
         d.traslados_internos || null, d.dias_uti || 0, d.dias_terapia_intermedia || 0, d.procedencia || 'Consulta externa',
         d.motivo_egreso || 'Mejoría', d.mujer_edad_fertil || 'No estaba embarazada ni en puerperio',
@@ -1051,6 +1065,8 @@ router.get('/encuentros/:id/sinba-16', async (req: AuthRequest, res: Response) =
 router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req: AuthRequest, res: Response) => {
   const d = req.body;
   try {
+    const rawFolio = d.folio !== undefined && d.folio !== null ? String(d.folio).trim() : '';
+    const folioFinal = (rawFolio || (await resolveEncuentroExpediente(req.params.id)) || 'URG-SINBA-001').slice(0, 30);
     const result = await pool.query(
       `INSERT INTO doc_hoja_diaria_urgencias_sinba16 (
         id_encuentro, clues, folio, atencion_prehospitalaria, tiempo_traslado_horas,
@@ -1099,7 +1115,7 @@ router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, d.clues || 'MCSSA004921', d.folio || 'URG-SINBA-001', d.atencion_prehospitalaria || false,
+        req.params.id, d.clues || 'MCSSA004921', folioFinal, d.atencion_prehospitalaria || false,
         d.tiempo_traslado_horas || '00:00', d.fecha_hora_ingreso || new Date(), d.fecha_hora_alta || null,
         d.tipo_urgencia || 'Urgencia calificada', d.motivo_atencion || 'Médico', d.tipo_caso || 'Caso de observación',
         d.traslado_transferido || false, d.destino_unidad || null, d.alta_por || 'Domicilio',

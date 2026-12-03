@@ -1562,7 +1562,7 @@ export class PDFGeneratorService {
     // Fila Núm. Folio (abierta, con línea subrayada a la derecha)
     doc.font(regF).fontSize(7.5).fillColor('#000000').text('Núm. Folio', left + 356, 89, { lineBreak: false });
     doc.lineWidth(0.7).moveTo(left + 402, 98.5).lineTo(right, 98.5).stroke('#000000');
-    this.dibujarTextoAjustado(doc, String(datos.folio || 'URG-001'), left + 406, 87.5, totalW - 410, 10, {
+    this.dibujarTextoAjustado(doc, String(datos.folio || paciente.expediente_clinico || 'URG-001'), left + 406, 87.5, totalW - 410, 10, {
       maxFontSize: 8.2,
       minFontSize: 6.5,
       font: semiF,

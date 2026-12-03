@@ -192,6 +192,7 @@ export default function ConsultaUrgencias() {
         const p = encRes.data;
         setForm((prev) => ({
           ...prev,
+          folio: prev.folio || p.expediente_clinico || '',
           procedencia: prev.procedencia || p.domicilio_municipio || 'San Felipe del Progreso',
           responsable_nombre: prev.responsable_nombre || p.contacto_emergencia_nombre || '',
           responsable_parentesco: prev.responsable_parentesco || p.contacto_emergencia_parentesco || '',
@@ -278,7 +279,7 @@ export default function ConsultaUrgencias() {
   function handleCancelEditNota() {
     setEditingNotaId(null);
     setForm({
-      folio: '',
+      folio: encData?.expediente_clinico || '',
       unidad_medica: 'Hospital General San Felipe del Progreso',
       fecha_registro: new Date().toISOString().substring(0, 10),
       hora_registro: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }),
@@ -572,14 +573,19 @@ export default function ConsultaUrgencias() {
             <div className="card-body">
               <div className="form-grid">
                 <div className="form-group">
-                  <label htmlFor="urg-folio">Núm. folio</label>
+                  <label htmlFor="urg-folio">Núm. folio (editable)</label>
                   <input
                     id="urg-folio"
                     name="folio"
                     type="text"
                     value={form.folio}
                     onChange={(e) => setForm((p) => ({ ...p, folio: e.target.value }))}
-                    placeholder="Ej. URG-2026-001"
+                    placeholder={encData?.expediente_clinico || 'Ej. URG-2026-001'}
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    style={{ fontFamily: 'monospace' }}
                   />
                 </div>
                 <div className="form-group">
