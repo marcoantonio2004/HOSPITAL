@@ -1,4 +1,4 @@
-import { PDFDocument, rgb, StandardFonts, PDFPage, PDFFont } from 'pdf-lib';
+import { PDFDocument, rgb, StandardFonts, PDFPage, PDFFont, degrees } from 'pdf-lib';
 import { Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -19,6 +19,27 @@ export class OfficialPdfService {
             path.resolve(process.cwd(), 'dist/assets/templates', filename),
             path.resolve('/var/task/backend/src/assets/templates', filename),
             path.resolve('/var/task/backend/dist/assets/templates', filename),
+        ];
+        for (const c of candidates) {
+            if (fs.existsSync(c))
+                return c;
+        }
+        return null;
+    }
+
+  private static getAssetPath(filename: string): string | null {
+        const candidates = [
+            path.resolve(__dirname, '../assets', filename),
+            path.resolve(__dirname, 'assets', filename),
+            path.resolve(__dirname, 'backend/src/assets', filename),
+            path.resolve(__dirname, 'backend/dist/assets', filename),
+            path.resolve(__dirname, '../../src/assets', filename),
+            path.resolve(process.cwd(), 'backend/src/assets', filename),
+            path.resolve(process.cwd(), 'backend/dist/assets', filename),
+            path.resolve(process.cwd(), 'src/assets', filename),
+            path.resolve(process.cwd(), 'dist/assets', filename),
+            path.resolve('/var/task/backend/src/assets', filename),
+            path.resolve('/var/task/backend/dist/assets', filename),
         ];
         for (const c of candidates) {
             if (fs.existsSync(c))
@@ -766,30 +787,6 @@ export class OfficialPdfService {
     }
   }
 
-  /**
-   * Dibuja una 'X' centrada matemáticamente dentro de una casilla con origen (boxX, boxY) y tamaño (boxW x boxH).
-   */
-  private static drawXInBox(
-    page: PDFPage,
-    boxX: number,
-    boxY: number,
-    boxW: number,
-    boxH: number,
-    fontBold: PDFFont,
-    size = 7.5
-  ) {
-    const xW = fontBold.widthOfTextAtSize('X', size);
-    const cx = boxX + (boxW - xW) / 2;
-    const cy = boxY + (boxH - size * 0.72) / 2;
-    page.drawText('X', {
-      x: cx,
-      y: cy,
-      size,
-      font: fontBold,
-      color: rgb(0, 0, 0),
-    });
-  }
-
   private static parseFechaPartsMx(val: any): { dd: string; mm: string; yyyy: string } {
     if (!val) return { dd: '', mm: '', yyyy: '' };
     if (typeof val === 'string') {
@@ -847,314 +844,632 @@ export class OfficialPdfService {
   }
 
   public static async generarSINBA16(res: Response, datos: any, paciente: any): Promise<void> {
-    const tPath = this.getTemplatePath('sinba16.template.pdf');
-    if (!tPath) {
-      throw new Error('Plantilla oficial sinba16.template.pdf no encontrada en el servidor');
-    }
+    const doc = await PDFDocument.create();
+    const W = 612;
+    const H = 1008; // Oficio / Legal vertical (DGIS SEUL-16-P)
+    const page = doc.addPage([W, H]);
 
-    const doc = await PDFDocument.load(fs.readFileSync(tPath));
-    const page = doc.getPage(0);
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const fontItalic = await doc.embedFont(StandardFonts.HelveticaOblique);
 
-    // 0. CLUES EN VECTOR NÍTIDO (reemplaza el recorte borroso incrustado en sinba16.template.pdf)
-    const cluesRaw = String(datos.clues || '').trim().toUpperCase();
-    const cluesClean = (!cluesRaw || cluesRaw === 'MCSSA004921')
-      ? 'MCIMB004694'
-      : cluesRaw.replace(/[^A-Z0-9]/g, '').slice(0, 11).padEnd(11, ' ');
-    page.drawRectangle({
-      x: 48.0,
-      y: 933.2,
-      width: 152.0,
-      height: 15.2,
-      color: rgb(1, 1, 1),
-    });
-    page.drawText('CLUES:', {
-      x: 50.5,
-      y: 936.5,
-      size: 6.5,
-      font: fontBold,
-      color: rgb(0, 0, 0),
-    });
-    const drawCluesComb = (startX: number, count: number, textSlice: string) => {
-      const cw = 8.8;
-      const baseY = 934.0;
-      const topY = 944.5;
-      const stroke = rgb(0.15, 0.15, 0.15);
-      // Línea inferior continua del peine
-      page.drawLine({
-        start: { x: startX, y: baseY },
-        end: { x: startX + count * cw, y: baseY },
-        thickness: 0.65,
-        color: stroke,
-      });
-      // Barras verticales del peine
-      for (let i = 0; i <= count; i++) {
-        const vx = startX + i * cw;
-        page.drawLine({
-          start: { x: vx, y: baseY },
-          end: { x: vx, y: topY },
-          thickness: 0.65,
-          color: stroke,
-        });
+    // Paleta institucional sobria DGIS
+    const C_BLACK = rgb(0, 0, 0);
+    const C_DARK = rgb(0.14, 0.14, 0.14);
+    const C_SIDEBAR = rgb(0.36, 0.36, 0.36);
+    const C_MUTED = rgb(0.34, 0.34, 0.34);
+    const C_RULE = rgb(0.55, 0.55, 0.55);
+    const C_LIGHT_RULE = rgb(0.76, 0.76, 0.76);
+    const C_SHADE = rgb(0.89, 0.90, 0.92);
+    const C_WHITE = rgb(1, 1, 1);
+
+    const L = 38;       // borde izquierdo barra lateral
+    const SB = 52;      // borde derecho barra lateral / inicio contenido
+    const R = 574;      // borde derecho del formato
+    const IN = 58;      // margen interno izquierdo de texto
+    const RIN = 568;    // margen interno derecho de texto
+
+    // Conversor de coordenada top-down (desde arriba de la hoja) a coordenada PDF (desde abajo)
+    const y = (top: number) => H - top;
+
+    const cleanStr = (v: any) => String(v ?? '').replace(/\s+/g, ' ').trim();
+
+    const drawText = (
+      val: string,
+      x: number,
+      topBaseline: number,
+      f: PDFFont = font,
+      size: number = 6.0,
+      color = C_BLACK,
+      maxWidth?: number
+    ) => {
+      const s = cleanStr(val);
+      if (!s) return;
+      let sz = size;
+      if (maxWidth && maxWidth > 0) {
+        while (sz > 4.2 && f.widthOfTextAtSize(s, sz) > maxWidth) sz -= 0.25;
+        let out = s;
+        while (out.length > 1 && f.widthOfTextAtSize(out, sz) > maxWidth) out = out.slice(0, -1);
+        page.drawText(out, { x, y: y(topBaseline), size: sz, font: f, color });
+        return;
       }
-      // Caracteres centrados en cada casilla
-      for (let i = 0; i < count; i++) {
-        const ch = (textSlice[i] || '').trim();
-        if (!ch) continue;
-        const tw = fontBold.widthOfTextAtSize(ch, 7.5);
-        page.drawText(ch, {
-          x: startX + i * cw + (cw - tw) / 2,
-          y: 936.7,
-          size: 7.5,
+      page.drawText(s, { x, y: y(topBaseline), size: sz, font: f, color });
+    };
+
+    const drawCentered = (
+      val: string,
+      x0: number,
+      x1: number,
+      topBaseline: number,
+      f: PDFFont = font,
+      size: number = 6.0,
+      color = C_BLACK
+    ) => {
+      const s = cleanStr(val);
+      if (!s) return;
+      const avail = Math.max(4, x1 - x0);
+      let sz = size;
+      while (sz > 4.0 && f.widthOfTextAtSize(s, sz) > avail) sz -= 0.25;
+      const tw = f.widthOfTextAtSize(s, sz);
+      page.drawText(s, { x: x0 + (avail - tw) / 2, y: y(topBaseline), size: sz, font: f, color });
+    };
+
+    const drawHLine = (x0: number, x1: number, top: number, thickness = 0.55, color = C_RULE) => {
+      page.drawLine({
+        start: { x: x0, y: y(top) },
+        end: { x: x1, y: y(top) },
+        thickness,
+        color,
+      });
+    };
+
+    const drawVLine = (x: number, top0: number, top1: number, thickness = 0.55, color = C_RULE) => {
+      page.drawLine({
+        start: { x, y: y(top0) },
+        end: { x, y: y(top1) },
+        thickness,
+        color,
+      });
+    };
+
+    const drawRect = (
+      x: number,
+      top: number,
+      width: number,
+      height: number,
+      opts: { fill?: ReturnType<typeof rgb>; borderColor?: ReturnType<typeof rgb>; borderWidth?: number } = {}
+    ) => {
+      page.drawRectangle({
+        x,
+        y: y(top + height),
+        width,
+        height,
+        color: opts.fill,
+        borderColor: opts.borderColor,
+        borderWidth: opts.borderWidth,
+      });
+    };
+
+    // Barra lateral gris oscura con título rotado 90° centrado verticalmente
+    const drawSidebar = (top: number, height: number, label?: string, fontSize = 6.2) => {
+      drawRect(L, top, SB - L, height, { fill: C_SIDEBAR });
+      if (label) {
+        let sz = fontSize;
+        const maxH = height - 8;
+        while (sz > 4.4 && fontBold.widthOfTextAtSize(label, sz) > maxH) sz -= 0.2;
+        const tw = fontBold.widthOfTextAtSize(label, sz);
+        const yMid = y(top + height / 2);
+        page.drawText(label, {
+          x: L + (SB - L) / 2 + sz * 0.34,
+          y: yMid - tw / 2,
+          size: sz,
           font: fontBold,
-          color: rgb(0, 0, 0),
+          color: C_WHITE,
+          rotate: degrees(90),
         });
       }
     };
-    drawCluesComb(79.8, 2, cluesClean.slice(0, 2));   // Edo (MC)
-    drawCluesComb(103.2, 3, cluesClean.slice(2, 5));  // Institución (IMB)
-    drawCluesComb(135.4, 5, cluesClean.slice(5, 10)); // Consecutivo (00469)
-    drawCluesComb(185.8, 1, cluesClean.slice(10, 11));// Ver (4)
 
-    // 1. FOLIO (peine de 8 casillas x=495.6..560.9, y=931.7..942.4)
-    const folioRaw = String(datos.folio || paciente.expediente_clinico || '').trim();
-    if (folioRaw) {
-      if (/^[A-Z0-9]{1,8}$/i.test(folioRaw)) {
-        this.drawBoxesCentered(page, folioRaw.toUpperCase(), 495.6, 934.6, 8.16, fontBold, 7.0, 8, true);
-      } else {
-        // Centrar texto limpio dentro del recuadro del folio (ej. 2026-00001 o folio personalizado)
-        const tw = fontBold.widthOfTextAtSize(folioRaw, 7.2);
-        const fx = 495.6 + Math.max(2, (65.3 - tw) / 2);
-        this.drawAt(page, folioRaw, fx, 934.8, fontBold, 7.2, 64);
+    // Recuadro limpio SIN números innecesarios en su interior; marca con X centrada cuando está seleccionado
+    const drawCheckbox = (
+      x: number,
+      top: number,
+      checked: boolean,
+      label: string,
+      opts: { boxSize?: number; labelSize?: number; labelColor?: ReturnType<typeof rgb>; maxLabelWidth?: number } = {}
+    ) => {
+      const bs = opts.boxSize ?? 8.4;
+      const ls = opts.labelSize ?? 5.5;
+      drawRect(x, top, bs, bs, { fill: C_WHITE, borderColor: C_DARK, borderWidth: 0.6 });
+      if (checked) {
+        const xSz = bs - 1.4;
+        const tw = fontBold.widthOfTextAtSize('X', xSz);
+        page.drawText('X', {
+          x: x + (bs - tw) / 2,
+          y: y(top + bs) + (bs - xSz * 0.72) / 2,
+          size: xSz,
+          font: fontBold,
+          color: C_BLACK,
+        });
       }
+      if (label) {
+        drawText(label, x + bs + 3.0, top + bs - 1.7, font, ls, opts.labelColor ?? C_BLACK, opts.maxLabelWidth);
+      }
+    };
+
+    // Peine de casillas (abierto arriba) con caracteres centrados exactamente en cada celda
+    const drawComb = (
+      x: number,
+      top: number,
+      count: number,
+      cellW: number,
+      height: number,
+      value: string = '',
+      opts: {
+        rightAlign?: boolean;
+        fontSize?: number;
+        sublabel?: string;
+        fill?: ReturnType<typeof rgb>;
+        fullBox?: boolean;
+      } = {}
+    ) => {
+      const totalW = count * cellW;
+      if (opts.fill) {
+        drawRect(x, top, totalW, height, { fill: opts.fill });
+      }
+      // Línea inferior
+      drawHLine(x, x + totalW, top + height, 0.6, C_DARK);
+      if (opts.fullBox) {
+        drawHLine(x, x + totalW, top, 0.55, C_DARK);
+      }
+      // Divisiones verticales
+      for (let i = 0; i <= count; i++) {
+        drawVLine(x + i * cellW, top, top + height, 0.55, C_DARK);
+      }
+      // Caracteres
+      const cleaned = cleanStr(value).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (cleaned) {
+        const chars = cleaned.slice(0, count).split('');
+        const startIdx = opts.rightAlign ? Math.max(0, count - chars.length) : 0;
+        const fSz = opts.fontSize ?? 6.8;
+        chars.forEach((ch, idx) => {
+          const cx = x + (startIdx + idx) * cellW;
+          const tw = fontBold.widthOfTextAtSize(ch, fSz);
+          page.drawText(ch, {
+            x: cx + (cellW - tw) / 2,
+            y: y(top + height) + (height - fSz * 0.72) / 2,
+            size: fSz,
+            font: fontBold,
+            color: C_BLACK,
+          });
+        });
+      }
+      if (opts.sublabel) {
+        drawCentered(opts.sublabel, x - 3, x + totalW + 3, top + height + 5.5, fontItalic, 4.6, C_MUTED);
+      }
+    };
+
+    // Campo de texto sobre línea horizontal
+    const drawLineField = (x0: number, x1: number, topLine: number, value?: string, opts: { bold?: boolean; size?: number; sublabel?: string } = {}) => {
+      drawHLine(x0, x1, topLine, 0.55, C_RULE);
+      if (value) {
+        drawText(value, x0 + 2, topLine - 2.0, opts.bold ? fontBold : font, opts.size ?? 6.3, C_BLACK, x1 - x0 - 4);
+      }
+      if (opts.sublabel) {
+        drawCentered(opts.sublabel, x0, x1, topLine + 5.5, fontItalic, 4.7, C_MUTED);
+      }
+    };
+
+    // =========================================================================
+    // ENCABEZADO OFICIAL (top = 20 .. 82)
+    // =========================================================================
+    const saludLogoPath = this.getAssetPath('logo_salud_sinba.png');
+    if (saludLogoPath) {
+      try {
+        const logoImg = await doc.embedPng(fs.readFileSync(saludLogoPath));
+        page.drawImage(logoImg, { x: 40, y: y(46.5), width: 78, height: 24.8 });
+      } catch { /* fallback silencioso si falla imagen */ }
     }
 
-    // 2. NOMBRE DEL PACIENTE (línea base y=908.0; etiquetas abajo: Nombre(s), Primer Apellido, Segundo Apellido)
-    this.drawAt(page, (paciente.nombre || '').toUpperCase(), 92.0, 910.6, fontBold, 7.5, 162);
-    this.drawAt(page, (paciente.apellido_paterno || '').toUpperCase(), 262.0, 910.6, fontBold, 7.5, 145);
-    this.drawAt(page, (paciente.apellido_materno || '').toUpperCase(), 412.0, 910.6, fontBold, 7.5, 148);
+    drawCentered('HOJA DIARIA DEL SERVICIO DE URGENCIAS', 130, 560, 35, fontBold, 13.0, C_BLACK);
+    drawCentered('SINBA-SEUL-16-P DGIS', 130, 560, 48, fontBold, 7.5, C_DARK);
 
-    // 3. C.U.R.P. (18 casillas x=79.88..226.62), FECHA DE NACIMIENTO, ENTIDAD O PAÍS DE NACIMIENTO
-    if (paciente.curp) {
-      this.drawBoxesCentered(page, paciente.curp, 79.88, 876.2, 8.15, fontBold, 6.5, 18);
+    // CLUES oficial vectorizado (MCIMB004694)
+    const cluesRaw = cleanStr(datos.clues).toUpperCase();
+    const cluesVal = (!cluesRaw || cluesRaw === 'MCSSA004921')
+      ? 'MCIMB004694'
+      : cluesRaw.replace(/[^A-Z0-9]/g, '').slice(0, 11).padEnd(11, ' ');
+
+    drawText('CLUES:', 40, 70.5, fontBold, 6.5, C_BLACK);
+    drawComb(70, 61, 2, 8.6, 10.8, cluesVal.slice(0, 2), { sublabel: 'Edo', fontSize: 7.2 });
+    drawComb(93, 61, 3, 8.6, 10.8, cluesVal.slice(2, 5), { sublabel: 'Institución', fontSize: 7.2 });
+    drawComb(125, 61, 5, 8.6, 10.8, cluesVal.slice(5, 10), { sublabel: 'Consecutivo', fontSize: 7.2 });
+    drawComb(174, 61, 1, 8.6, 10.8, cluesVal.slice(10, 11), { sublabel: 'Ver', fontSize: 7.2 });
+
+    // FOLIO (editable desde SINBA-16; si es 1-8 alfanumérico en casillas, si incluye guiones en recuadro abierto limpio)
+    drawText('FOLIO:', 474, 70.5, fontBold, 6.5, C_BLACK);
+    const folioRaw = cleanStr(datos.folio || paciente.expediente_clinico || '');
+    const folioX = 502;
+    const folioCW = 9.0; // 8 × 9 = 72pt (502..574)
+    if (!folioRaw || /^[A-Z0-9]{1,8}$/i.test(folioRaw)) {
+      drawComb(folioX, 61, 8, folioCW, 10.8, folioRaw.toUpperCase(), { rightAlign: true, fontSize: 7.2 });
+    } else {
+      // Recuadro abierto superior sin divisiones internas para folios con guión/diagonal (ej. 2026-00001)
+      drawHLine(folioX, folioX + 8 * folioCW, 71.8, 0.6, C_DARK);
+      drawVLine(folioX, 61, 71.8, 0.55, C_DARK);
+      drawVLine(folioX + 8 * folioCW, 61, 71.8, 0.55, C_DARK);
+      drawCentered(folioRaw, folioX + 2, folioX + 8 * folioCW - 2, 69.2, fontBold, 7.4, C_BLACK);
     }
+
+    // =========================================================================
+    // SECCIÓN 1: IDENTIFICACIÓN DEL PACIENTE (top = 84 .. 304)
+    // =========================================================================
+    const s1Top = 84;
+    const s1H = 220;
+    drawSidebar(s1Top, s1H, 'PACIENTE', 6.5);
+    drawRect(SB, s1Top, R - SB, s1H, { borderColor: C_BLACK, borderWidth: 0.9 });
+
+    // 1.1 NOMBRE
+    drawText('NOMBRE:', IN, 97, fontBold, 6.0);
+    drawLineField(96, 256, 99, (paciente.nombre || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Nombre(s)' });
+    drawLineField(262, 412, 99, (paciente.apellido_paterno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Primer Apellido' });
+    drawLineField(418, RIN, 99, (paciente.apellido_materno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Segundo Apellido' });
+
+    // 1.2 CURP, FECHA DE NACIMIENTO, ENTIDAD O PAÍS DE NACIMIENTO
+    drawText('C.U.R.P.:', IN, 121.5, fontBold, 5.8);
+    drawComb(90, 112.5, 18, 7.8, 10.5, paciente.curp || '', { fontSize: 6.6 });
+
+    drawText('FECHA DE NACIMIENTO:', 236, 121.5, fontBold, 5.4);
     const dob = this.parseFechaParts(paciente.fecha_nacimiento);
-    this.drawBoxesCentered(page, dob.dd, 300.2, 876.2, 8.25, fontBold, 6.5, 2);
-    this.drawBoxesCentered(page, dob.mm, 324.7, 876.2, 8.25, fontBold, 6.5, 2);
-    this.drawBoxesCentered(page, dob.yyyy, 349.0, 876.2, 8.18, fontBold, 6.5, 4);
-    const entidadNac = String(paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento || '').trim().toUpperCase();
-    if (entidadNac) {
-      this.drawAt(page, entidadNac, 460.0, 877.0, fontBold, 6.5, 102);
-    }
+    drawComb(306, 112.5, 2, 7.8, 10.5, dob.dd, { sublabel: 'Día', fontSize: 6.6 });
+    drawComb(326, 112.5, 2, 7.8, 10.5, dob.mm, { sublabel: 'Mes', fontSize: 6.6 });
+    drawComb(346, 112.5, 4, 7.8, 10.5, dob.yyyy, { sublabel: 'Año', fontSize: 6.6 });
 
-    // 4. EDAD CUMPLIDA & SEXO (casillas exactas medidas sobre la plantilla)
+    drawText('ENTIDAD DE NAC.:', 384, 121.5, fontBold, 5.4);
+    const entidadNac = cleanStr(paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento).toUpperCase();
+    drawLineField(442, RIN, 123, entidadNac, { bold: true, size: 6.5 });
+
+    // 1.3 EDAD CUMPLIDA Y SEXO
+    drawText('EDAD CUMPLIDA:', IN, 144.5, fontBold, 5.6);
     const edadNum = typeof paciente.edad === 'number' ? paciente.edad : parseInt(paciente.edad || '0', 10);
-    if (!isNaN(edadNum) && edadNum >= 1) {
-      // Años (1 año y más): 3 casillas exactas x=373.12..397.88 (alineado a la derecha)
-      this.drawBoxesCentered(page, String(edadNum), 373.12, 856.2, 8.25, fontBold, 6.5, 3, true);
-    } else if (paciente.edad_meses && Number(paciente.edad_meses) > 0) {
-      // Meses: 2 casillas x=283.8..300.5
-      this.drawBoxesCentered(page, String(paciente.edad_meses).padStart(2, '0'), 283.8, 856.2, 8.30, fontBold, 6.5, 2);
-    } else if (paciente.edad_dias !== undefined && paciente.edad_dias !== null && Number(paciente.edad_dias) >= 1) {
-      // Días: 2 casillas x=194.0..210.6
-      this.drawBoxesCentered(page, String(paciente.edad_dias).padStart(2, '0'), 194.0, 856.2, 8.30, fontBold, 6.5, 2);
-    } else if (paciente.fecha_nacimiento) {
-      // Horas (< 24 hrs): 2 casillas x=104.3..121.0
-      this.drawBoxesCentered(page, '01', 104.3, 856.2, 8.30, fontBold, 6.5, 2);
-    }
+    const horasVal = (!isNaN(edadNum) && edadNum >= 1) || (paciente.edad_meses && Number(paciente.edad_meses) > 0) || (paciente.edad_dias && Number(paciente.edad_dias) >= 1)
+      ? ''
+      : (paciente.fecha_nacimiento ? '01' : '');
+    const diasVal = (!isNaN(edadNum) && edadNum >= 1) || (paciente.edad_meses && Number(paciente.edad_meses) > 0)
+      ? ''
+      : (paciente.edad_dias && Number(paciente.edad_dias) >= 1 ? String(paciente.edad_dias).padStart(2, '0') : '');
+    const mesesVal = (!isNaN(edadNum) && edadNum >= 1)
+      ? ''
+      : (paciente.edad_meses && Number(paciente.edad_meses) > 0 ? String(paciente.edad_meses).padStart(2, '0') : '');
+    const aniosVal = (!isNaN(edadNum) && edadNum >= 1) ? String(edadNum) : '';
 
-    // SEXO: En la BD 'M' = Masculino (1 Hombre), 'F' = Femenino (2 Mujer)
-    const sexoNorm = String(paciente.sexo || '').trim().toUpperCase();
+    drawComb(111, 135.5, 2, 7.6, 10.2, horasVal, { fontSize: 6.5 });
+    drawText('Horas (<24h)', 128.5, 143.5, fontItalic, 4.9, C_MUTED);
+    drawComb(168, 135.5, 2, 7.6, 10.2, diasVal, { fontSize: 6.5 });
+    drawText('Días (<30d)', 185.5, 143.5, fontItalic, 4.9, C_MUTED);
+    drawComb(221, 135.5, 2, 7.6, 10.2, mesesVal, { fontSize: 6.5 });
+    drawText('Meses (<1a)', 238.5, 143.5, fontItalic, 4.9, C_MUTED);
+    drawComb(276, 135.5, 3, 7.6, 10.2, aniosVal, { rightAlign: true, fontSize: 6.5 });
+    drawText('Años (1 año y más)', 301.5, 143.5, fontItalic, 4.9, C_MUTED);
+
+    const sexoNorm = cleanStr(paciente.sexo).toUpperCase();
     const esHombre = sexoNorm === 'M' || sexoNorm === 'H' || sexoNorm.startsWith('MASC') || sexoNorm.startsWith('HOMBRE');
     const esMujer = sexoNorm === 'F' || sexoNorm.startsWith('FEM') || sexoNorm.startsWith('MUJ');
     const esInter = sexoNorm.includes('INTER');
-    if (esHombre) {
-      this.drawXInBox(page, 463.0, 853.3, 8.6, 10.9, fontBold);
-    } else if (esMujer) {
-      this.drawXInBox(page, 495.6, 853.3, 8.5, 10.9, fontBold);
-    } else if (esInter) {
-      this.drawXInBox(page, 528.2, 853.3, 8.6, 10.9, fontBold);
-    }
+    drawText('SEXO:', 366, 143.5, fontBold, 5.6);
+    drawCheckbox(390, 136.5, esHombre, 'Hombre');
+    drawCheckbox(440, 136.5, esMujer, 'Mujer');
+    drawCheckbox(484, 136.5, esInter, 'Intersexual');
 
-    // 5. AFILIACIÓN A LOS SERVICIOS DE SALUD (rects exactos y=837.7..848.6)
-    const afil = String(paciente.afiliacion || datos.afiliacion || '').toLowerCase();
-    if (afil.includes('no espec')) this.drawXInBox(page, 145.1, 837.7, 8.5, 10.8, fontBold);
-    else if (afil.includes('ningun')) this.drawXInBox(page, 194.0, 837.7, 8.6, 10.8, fontBold);
-    else if (afil.includes('issste')) this.drawXInBox(page, 259.2, 837.7, 8.5, 10.8, fontBold);
-    else if (afil.includes('pemex')) this.drawXInBox(page, 291.7, 837.7, 8.7, 10.8, fontBold);
-    else if (afil.includes('sedena')) this.drawXInBox(page, 324.5, 837.7, 8.5, 10.8, fontBold);
-    else if (afil.includes('semar')) this.drawXInBox(page, 356.9, 837.6, 8.6, 10.9, fontBold);
-    else if (afil.includes('imss bienestar') || afil.includes('opd') || afil.includes('bienestar')) this.drawXInBox(page, 463.0, 837.7, 8.6, 10.9, fontBold);
-    else if (afil.includes('imss')) this.drawXInBox(page, 226.8, 837.7, 8.2, 10.8, fontBold);
-    else if (afil.includes('issfam')) this.drawXInBox(page, 422.2, 837.7, 8.6, 10.9, fontBold);
-    else if (afil.includes('otra')) this.drawXInBox(page, 389.5, 837.6, 8.5, 10.9, fontBold);
-    else if (afil.includes('ignora')) this.drawXInBox(page, 529.0, 837.7, 8.6, 10.9, fontBold);
-    else this.drawXInBox(page, 463.0, 837.7, 8.6, 10.9, fontBold);
+    // 1.4 AFILIACIÓN A LOS SERVICIOS DE SALUD (2 filas ordenadas, sin números dentro de los recuadros)
+    const afil = cleanStr(paciente.afiliacion || datos.afiliacion).toLowerCase();
+    const isNoEspec = afil.includes('no espec');
+    const isNinguna = !isNoEspec && afil.includes('ningun');
+    const isIssste = afil.includes('issste');
+    const isPemex = afil.includes('pemex');
+    const isSedena = afil.includes('sedena');
+    const isSemar = afil.includes('semar');
+    const isImssBienestar = afil.includes('imss bienestar') || afil.includes('opd') || afil.includes('bienestar');
+    const isImss = !isImssBienestar && afil.includes('imss');
+    const isIssfam = afil.includes('issfam');
+    const isOtra = afil.includes('otra');
+    const isIgnora = afil.includes('ignora');
+    const defaultBienestar = !(isNoEspec || isNinguna || isIssste || isPemex || isSedena || isSemar || isImssBienestar || isImss || isIssfam || isOtra || isIgnora);
 
-    // GRATUIDAD & NÚM. AFILIACIÓN (18 casillas x=226.62..373.38, y=822.8..833.6)
+    drawText('AFILIACIÓN A LOS SERVICIOS DE SALUD:', IN, 159.5, fontBold, 5.4);
+    drawCheckbox(178, 152.5, isNoEspec, 'No especificado', { labelSize: 5.3 });
+    drawCheckbox(244, 152.5, isNinguna, 'Ninguna', { labelSize: 5.3 });
+    drawCheckbox(290, 152.5, isImss, 'IMSS', { labelSize: 5.3 });
+    drawCheckbox(328, 152.5, isIssste, 'ISSSTE', { labelSize: 5.3 });
+    drawCheckbox(372, 152.5, isPemex, 'PEMEX', { labelSize: 5.3 });
+    drawCheckbox(418, 152.5, isSedena, 'SEDENA', { labelSize: 5.3 });
+    drawCheckbox(466, 152.5, isSemar, 'SEMAR', { labelSize: 5.3 });
+    drawCheckbox(514, 152.5, isOtra, 'Otra', { labelSize: 5.3 });
+
+    drawCheckbox(178, 165.0, isIssfam, 'ISSFAM', { labelSize: 5.3 });
+    drawCheckbox(244, 165.0, isImssBienestar || defaultBienestar, 'OPD IMSS Bienestar', { labelSize: 5.3 });
+    drawCheckbox(342, 165.0, isIgnora, 'Se ignora', { labelSize: 5.3 });
+
+    // 1.5 GRATUIDAD Y NÚM. AFILIACIÓN
     const grat = datos.gratuidad !== undefined ? datos.gratuidad : paciente.gratuidad;
-    if (grat !== false) {
-      this.drawXInBox(page, 88.0, 822.8, 8.5, 10.8, fontBold);
-    } else {
-      this.drawXInBox(page, 113.0, 822.8, 8.5, 10.8, fontBold);
-    }
-    const numAfil = paciente.num_afiliacion || datos.num_afiliacion || '';
-    if (numAfil) {
-      this.drawBoxesCentered(page, numAfil, 226.62, 825.5, 8.15, fontBold, 6.5, 18);
-    }
+    drawText('GRATUIDAD:', IN, 185.5, fontBold, 5.6);
+    drawCheckbox(102, 178.5, grat !== false, 'Sí');
+    drawCheckbox(128, 178.5, grat === false, 'No');
 
-    // 6. DOMICILIO (sobre las líneas exactas de la plantilla, sin inventar valores ficticios)
-    const domEnt = String(paciente.domicilio_entidad || paciente.domicilio_pais || '').trim().toUpperCase();
-    const domMun = String(paciente.domicilio_municipio || '').trim().toUpperCase();
-    const domLoc = String(paciente.domicilio_localidad || '').trim().toUpperCase();
-    const domCp = String(paciente.domicilio_cp || '').trim();
-    const domTipoVial = String(paciente.domicilio_tipo_vialidad || '').trim().toUpperCase();
-    const domRaw = String(paciente.domicilio || '').replace(/^[,\s]+|[,\s]+$/g, '').trim();
-    const domVial = String(paciente.domicilio_nombre_vialidad || (domRaw ? domRaw.split(/[,#]/)[0] : '')).trim().toUpperCase();
-    const domNumExt = String(paciente.domicilio_num_exterior || '').trim().toUpperCase();
-    const domNumInt = String(paciente.domicilio_num_interior || '').trim().toUpperCase();
-    const domTipoAsent = String(paciente.domicilio_tipo_asentamiento || '').trim().toUpperCase();
-    const domNomAsent = String(paciente.domicilio_nombre_asentamiento || '').trim().toUpperCase();
+    drawText('NÚM. AFILIACIÓN:', 166, 185.5, fontBold, 5.6);
+    const numAfil = cleanStr(paciente.num_afiliacion || datos.num_afiliacion);
+    drawComb(226, 177.2, 18, 8.0, 10.5, numAfil, { fontSize: 6.5 });
 
-    if (domEnt) this.drawAt(page, domEnt, 156.0, 809.8, font, 6.5, 138);
-    if (domMun) this.drawAt(page, domMun, 400.0, 809.8, font, 6.5, 124);
-    if (domLoc) this.drawAt(page, domLoc, 112.0, 796.6, font, 6.5, 150);
-    // CÓDIGO POSTAL: 5 casillas exactas x=357.12..397.75
-    if (domCp) this.drawBoxesCentered(page, domCp, 357.12, 796.2, 8.13, fontBold, 6.5, 5);
-    if (domTipoVial) this.drawAt(page, domTipoVial, 454.0, 796.6, font, 6.5, 105);
-    if (domVial) this.drawAt(page, domVial, 156.0, 784.0, font, 6.5, 126);
-    // NÚM. EXT. (línea x=316.6..340.6) y NÚM. INT. (línea x=373.8..397.2)
-    if (domNumExt) this.drawAt(page, domNumExt, 318.0, 784.0, font, 6.3, 22);
-    if (domNumInt) this.drawAt(page, domNumInt, 375.5, 784.0, font, 6.3, 22);
-    if (domTipoAsent) this.drawAt(page, domTipoAsent, 462.0, 784.0, font, 6.5, 98);
-    if (domNomAsent) this.drawAt(page, domNomAsent, 156.0, 771.6, font, 6.5, 240);
-    // TELÉFONO: 10 casillas exactas x=438.62..520.12
-    if (paciente.telefono) {
-      this.drawBoxesCentered(page, paciente.telefono, 438.62, 771.5, 8.15, fontBold, 6.5, 10);
-    }
+    // 1.6 SUB-BLOQUE DOMICILIO (top = 193 .. 252)
+    const domTop = 193;
+    const domBot = 252;
+    drawHLine(SB, R, domTop, 0.8, C_BLACK);
+    drawVLine(68, domTop, domBot, 0.7, C_DARK);
+    // Etiqueta rotada DOMICILIO centrada en x=52..68
+    const domLbl = 'DOMICILIO';
+    const domTw = fontBold.widthOfTextAtSize(domLbl, 5.8);
+    page.drawText(domLbl, {
+      x: SB + 8 + 5.8 * 0.34,
+      y: y((domTop + domBot) / 2) - domTw / 2,
+      size: 5.8,
+      font: fontBold,
+      color: C_BLACK,
+      rotate: degrees(90),
+    });
 
-    // 7. GRUPOS PRIORITARIOS (rects exactos medidos en plantilla)
-    if (paciente.es_indigena) this.drawXInBox(page, 136.9, 755.3, 8.7, 6.7, fontBold, 6.5);
-    else this.drawXInBox(page, 169.6, 755.3, 8.5, 6.7, fontBold, 6.5);
+    const domEnt = cleanStr(paciente.domicilio_entidad || paciente.domicilio_pais).toUpperCase();
+    const domMun = cleanStr(paciente.domicilio_municipio).toUpperCase();
+    const domLoc = cleanStr(paciente.domicilio_localidad).toUpperCase();
+    const domCp = cleanStr(paciente.domicilio_cp);
+    const domTipoVial = cleanStr(paciente.domicilio_tipo_vialidad).toUpperCase();
+    const domRaw = cleanStr(paciente.domicilio).replace(/^[,\s]+|[,\s]+$/g, '').trim();
+    const domVial = cleanStr(paciente.domicilio_nombre_vialidad || (domRaw ? domRaw.split(/[,#]/)[0] : '')).toUpperCase();
+    const domNumExt = cleanStr(paciente.domicilio_num_exterior).toUpperCase();
+    const domNumInt = cleanStr(paciente.domicilio_num_interior).toUpperCase();
+    const domTipoAsent = cleanStr(paciente.domicilio_tipo_asentamiento).toUpperCase();
+    const domNomAsent = cleanStr(paciente.domicilio_nombre_asentamiento).toUpperCase();
 
-    if (paciente.es_afromexicano) this.drawXInBox(page, 414.4, 755.4, 8.6, 6.6, fontBold, 6.5);
-    else this.drawXInBox(page, 446.8, 755.4, 8.5, 6.6, fontBold, 6.5);
+    drawText('ENTIDAD FEDERATIVA / PAÍS:', 73, 205, fontBold, 5.3);
+    drawLineField(158, 326, 206, domEnt, { size: 6.3 });
+    drawText('MUNICIPIO O ALCALDÍA:', 334, 205, fontBold, 5.3);
+    drawLineField(410, RIN, 206, domMun, { size: 6.3 });
 
-    if (paciente.es_migrante_retornado) this.drawXInBox(page, 136.9, 739.6, 8.5, 5.6, fontBold, 6.2);
-    else this.drawXInBox(page, 169.6, 739.6, 8.5, 5.6, fontBold, 6.2);
+    drawText('LOCALIDAD:', 73, 219, fontBold, 5.3);
+    drawLineField(114, 268, 220, domLoc, { size: 6.3 });
+    drawText('CÓDIGO POSTAL:', 276, 219, fontBold, 5.3);
+    drawComb(330, 210.5, 5, 8.0, 10.0, domCp, { fontSize: 6.4 });
+    drawText('TIPO DE VIALIDAD:', 378, 219, fontBold, 5.3);
+    drawLineField(438, RIN, 220, domTipoVial, { size: 6.2 });
 
-    if (paciente.comunidad_lgbt === true) this.drawXInBox(page, 194.0, 723.7, 8.6, 5.7, fontBold, 6.2);
-    else if (String(paciente.comunidad_lgbt || '').toLowerCase().includes('pref')) this.drawXInBox(page, 259.3, 723.7, 8.5, 5.7, fontBold, 6.2);
-    else this.drawXInBox(page, 226.7, 723.7, 8.5, 5.7, fontBold, 6.2);
+    drawText('NOMBRE DE LA VIALIDAD:', 73, 233, fontBold, 5.3);
+    drawLineField(152, 294, 234, domVial, { size: 6.3 });
+    drawText('NÚM. EXT.:', 300, 233, fontBold, 5.3);
+    drawLineField(336, 368, 234, domNumExt, { size: 6.2 });
+    drawText('NÚM. INT.:', 374, 233, fontBold, 5.3);
+    drawLineField(408, 438, 234, domNumInt, { size: 6.2 });
+    drawText('TIPO ASENTAMIENTO:', 444, 233, fontBold, 5.1);
+    drawLineField(510, RIN, 234, domTipoAsent, { size: 6.0 });
 
-    // 8. ESTANCIA: ATENCIÓN PREHOSPITALARIA, TIEMPO DE TRASLADO, FECHA Y HORA DE INGRESO
-    if (datos.atencion_prehospitalaria) {
-      this.drawXInBox(page, 145.1, 692.5, 8.5, 10.7, fontBold);
-    } else {
-      this.drawXInBox(page, 161.2, 692.5, 8.5, 10.7, fontBold);
-    }
-    if (datos.tiempo_traslado_horas) {
-      const tiempoT = this.parseHoraPartsMx(datos.tiempo_traslado_horas);
-      this.drawBoxesCentered(page, tiempoT.hh, 251.2, 695.3, 8.25, fontBold, 6.5, 2);
-      this.drawBoxesCentered(page, tiempoT.mm, 275.6, 695.3, 8.25, fontBold, 6.5, 2);
-    }
+    drawText('NOMBRE DE ASENTAMIENTO:', 73, 247, fontBold, 5.3);
+    drawLineField(162, 396, 248, domNomAsent, { size: 6.3 });
+    drawText('TELÉFONO:', 404, 247, fontBold, 5.3);
+    drawComb(444, 238.5, 10, 8.2, 10.0, paciente.telefono || '', { fontSize: 6.4 });
 
+    // 1.7 SUB-BLOQUE GRUPOS PRIORITARIOS (top = 252 .. 304)
+    drawHLine(SB, R, domBot, 0.8, C_BLACK);
+
+    drawText('¿SE CONSIDERA INDÍGENA?', IN, 263, fontBold, 5.4);
+    drawCheckbox(152, 256, Boolean(paciente.es_indigena), 'Sí');
+    drawCheckbox(178, 256, !paciente.es_indigena, 'No');
+    drawText('Menores de 5 años hijos de persona que se asuma indígena se consideran como tales.', IN, 270.5, fontItalic, 4.4, C_MUTED, 252);
+
+    drawText('¿SE CONSIDERA AFROMEXICANO?', 316, 263, fontBold, 5.4);
+    drawCheckbox(428, 256, Boolean(paciente.es_afromexicano), 'Sí');
+    drawCheckbox(454, 256, !paciente.es_afromexicano, 'No');
+    drawText('Menores de 5 años hijos de persona que se asuma afromexicana se consideran como tales.', 316, 270.5, fontItalic, 4.4, C_MUTED, 252);
+
+    drawText('¿ES MIGRANTE RETORNADO?', IN, 281, fontBold, 5.4);
+    drawCheckbox(152, 274, Boolean(paciente.es_migrante_retornado), 'Sí');
+    drawCheckbox(178, 274, !paciente.es_migrante_retornado, 'No');
+    drawText('Persona mexicana que vivía en el exterior y regresa al país de forma voluntaria o involuntaria.', 210, 281, fontItalic, 4.4, C_MUTED, 356);
+
+    const lgbtStr = cleanStr(paciente.comunidad_lgbt).toLowerCase();
+    const lgbtSi = paciente.comunidad_lgbt === true || lgbtStr === 'true' || lgbtStr === 'si' || lgbtStr === 'sí';
+    const lgbtPref = lgbtStr.includes('pref');
+    const lgbtNo = !lgbtSi && !lgbtPref;
+    drawText('¿COMUNIDAD LGBT+?', IN, 295, fontBold, 5.3);
+    drawText('(Mayores de 10 años)', IN, 301.2, fontItalic, 4.3, C_MUTED);
+    drawCheckbox(134, 289, lgbtSi, 'Sí', { labelSize: 5.2 });
+    drawCheckbox(158, 289, lgbtNo, 'No', { labelSize: 5.2 });
+    drawCheckbox(184, 289, lgbtPref, 'Prefiere no responder', { labelSize: 5.0 });
+
+    const idLgbt = cleanStr(paciente.identidad_lgbt).toLowerCase();
+    drawText('¿CÓMO SE IDENTIFICA?', 272, 295, fontBold, 5.1);
+    drawCheckbox(350, 286, idLgbt.includes('mujer trans'), 'Mujer trans', { boxSize: 7.4, labelSize: 4.9 });
+    drawCheckbox(412, 286, idLgbt.includes('hombre trans'), 'Hombre trans', { boxSize: 7.4, labelSize: 4.9 });
+    drawCheckbox(480, 286, idLgbt.includes('no bin'), 'Persona no binaria', { boxSize: 7.4, labelSize: 4.9 });
+    drawCheckbox(350, 295.2, idLgbt.includes('lesb'), 'Lesbiana', { boxSize: 7.4, labelSize: 4.9 });
+    drawCheckbox(412, 295.2, idLgbt.includes('gay'), 'Gay', { boxSize: 7.4, labelSize: 4.9 });
+    drawCheckbox(480, 295.2, idLgbt.includes('bisex'), 'Bisexual', { boxSize: 7.4, labelSize: 4.9 });
+
+    // =========================================================================
+    // SECCIÓN 2: ESTANCIA (top = 309 .. 475)
+    // =========================================================================
+    const s2Top = 309;
+    const s2H = 166;
+    drawSidebar(s2Top, s2H, 'ESTANCIA', 6.5);
+    drawRect(SB, s2Top, R - SB, s2H, { borderColor: C_BLACK, borderWidth: 0.9 });
+
+    // 2.1 ATENCIÓN PREHOSPITALARIA, TIEMPO DE TRASLADO, FECHA Y HORA DE INGRESO
+    drawText('ATENCIÓN PREHOSPITALARIA:', IN, 323, fontBold, 5.5);
+    drawCheckbox(150, 316, Boolean(datos.atencion_prehospitalaria), 'Sí');
+    drawCheckbox(176, 316, !datos.atencion_prehospitalaria, 'No');
+
+    drawText('TIEMPO DE TRASLADO:', 204, 323, fontBold, 5.3);
+    const tiempoT = datos.tiempo_traslado_horas ? this.parseHoraPartsMx(datos.tiempo_traslado_horas) : { hh: '', mm: '' };
+    drawComb(276, 314.5, 2, 7.6, 10.2, tiempoT.hh, { sublabel: 'HH', fontSize: 6.4 });
+    drawText(':', 293.2, 322.5, fontBold, 7.0);
+    drawComb(298, 314.5, 2, 7.6, 10.2, tiempoT.mm, { sublabel: 'MM', fontSize: 6.4 });
+
+    drawText('FECHA Y HORA DE INGRESO:', 324, 323, fontBold, 5.3);
     const fechaIngSource = datos.fecha_hora_ingreso || paciente.fecha_hora_ingreso || new Date();
     const fIngreso = this.parseFechaPartsMx(fechaIngSource);
     const hIngreso = this.parseHoraPartsMx(fechaIngSource);
-    this.drawBoxesCentered(page, fIngreso.dd, 414.4, 695.3, 8.25, fontBold, 6.5, 2);
-    this.drawBoxesCentered(page, fIngreso.mm, 438.9, 695.3, 8.25, fontBold, 6.5, 2);
-    this.drawBoxesCentered(page, fIngreso.yyyy, 463.0, 695.3, 8.18, fontBold, 6.5, 4);
-    this.drawBoxesCentered(page, hIngreso.hh, 503.9, 695.3, 8.25, fontBold, 6.5, 2);
-    this.drawBoxesCentered(page, hIngreso.mm, 528.4, 695.3, 8.25, fontBold, 6.5, 2);
+    drawComb(412, 314.5, 2, 7.6, 10.2, fIngreso.dd, { sublabel: 'Día', fontSize: 6.4 });
+    drawComb(431, 314.5, 2, 7.6, 10.2, fIngreso.mm, { sublabel: 'Mes', fontSize: 6.4 });
+    drawComb(450, 314.5, 4, 7.6, 10.2, fIngreso.yyyy, { sublabel: 'Año', fontSize: 6.4 });
+    drawComb(488, 314.5, 2, 7.6, 10.2, hIngreso.hh, { sublabel: 'HH', fontSize: 6.4 });
+    drawText(':', 505.2, 322.5, fontBold, 7.0);
+    drawComb(510, 314.5, 2, 7.6, 10.2, hIngreso.mm, { sublabel: 'MM', fontSize: 6.4 });
 
-    // 9. TIPO DE URGENCIA, MOTIVO DE ATENCIÓN, TIPO DE CAMA
-    const tipoUrg = String(datos.tipo_urgencia || '').toLowerCase();
-    if (tipoUrg.includes('no')) this.drawXInBox(page, 177.8, 672.2, 8.6, 10.8, fontBold);
-    else this.drawXInBox(page, 112.4, 672.2, 8.7, 10.8, fontBold);
+    // 2.2 TIPO DE URGENCIA Y TIPO DE CAMA
+    const tipoUrg = cleanStr(datos.tipo_urgencia).toLowerCase();
+    drawText('TIPO DE URGENCIA:', IN, 341.5, fontBold, 5.5);
+    drawCheckbox(126, 334.5, !tipoUrg.includes('no'), 'Urgencia calificada');
+    drawCheckbox(210, 334.5, tipoUrg.includes('no'), 'Urgencia No calificada');
 
-    const motAt = String(datos.motivo_atencion || '').toLowerCase();
-    if (motAt.includes('accidente') || motAt.includes('violencia') || motAt.includes('envenen')) {
-      this.drawXInBox(page, 120.6, 657.2, 8.5, 11.0, fontBold);
-    } else if (motAt.includes('gineco') || motAt.includes('obst')) {
-      this.drawXInBox(page, 267.5, 657.4, 8.6, 10.9, fontBold);
-    } else if (motAt.includes('pedi')) {
-      this.drawXInBox(page, 324.6, 657.4, 8.6, 10.9, fontBold);
-    } else {
-      this.drawXInBox(page, 226.7, 657.4, 8.6, 10.9, fontBold);
-    }
+    const tipoCaso = cleanStr(datos.tipo_caso).toLowerCase();
+    drawText('TIPO DE CAMA:', 312, 341.5, fontBold, 5.5);
+    drawCheckbox(364, 334.5, !tipoCaso.includes('choque') && !tipoCaso.includes('sin cama'), 'Cama de observación', { labelSize: 5.3 });
+    drawCheckbox(446, 334.5, tipoCaso.includes('choque'), 'Cama de choque', { labelSize: 5.3 });
+    drawCheckbox(518, 334.5, tipoCaso.includes('sin cama'), 'Sin cama', { labelSize: 5.3 });
 
-    const tipoCaso = String(datos.tipo_caso || '').toLowerCase();
-    if (tipoCaso.includes('choque')) this.drawXInBox(page, 471.0, 657.2, 8.6, 11.0, fontBold);
-    else if (tipoCaso.includes('sin cama')) this.drawXInBox(page, 528.8, 657.4, 8.6, 10.9, fontBold);
-    else this.drawXInBox(page, 406.2, 657.4, 8.6, 10.9, fontBold);
+    // 2.3 MOTIVO DE ATENCIÓN
+    const motAt = cleanStr(datos.motivo_atencion).toLowerCase();
+    const isAccid = motAt.includes('accidente') || motAt.includes('violencia') || motAt.includes('envenen');
+    const isGine = motAt.includes('gineco') || motAt.includes('obst');
+    const isPedi = motAt.includes('pedi');
+    const isMedica = !(isAccid || isGine || isPedi);
+    drawText('MOTIVO DE ATENCIÓN:', IN, 357, fontBold, 5.5);
+    drawCheckbox(132, 350, isAccid, 'Accidente, envenenamiento y violencia');
+    drawCheckbox(282, 350, isMedica, 'Médica');
+    drawCheckbox(334, 350, isGine, 'Gineco-obstétrica');
+    drawCheckbox(420, 350, isPedi, 'Pediátrica');
 
-    // 10. TRASLADO TRANSITORIO, FECHA Y HORA DE ALTA, ALTA POR
-    const destRaw = String(datos.destino_unidad || '').trim();
+    // 2.4 TRASLADO TRANSITORIO
+    const destRaw = cleanStr(datos.destino_unidad);
     const cluesMatch = destRaw.toUpperCase().match(/\b[A-Z]{2}[A-Z]{3}\d{6}\b/);
     const destClues = cluesMatch ? cluesMatch[0] : '';
     const destNombre = destClues
       ? destRaw.replace(new RegExp(destClues, 'i'), '').replace(/^[\s\-–:]+|[\s\-–:]+$/g, '').trim()
       : destRaw;
 
-    if (datos.traslado_transferido) {
-      this.drawXInBox(page, 128.8, 640.0, 8.5, 10.9, fontBold);
-      if (destNombre) this.drawAt(page, destNombre.toUpperCase(), 218.0, 643.0, font, 6.3, 175);
-      if (destClues) this.drawBoxesCentered(page, destClues, 430.5, 642.8, 8.15, fontBold, 6.5, 11);
-    } else {
-      this.drawXInBox(page, 142.2, 640.0, 8.0, 10.9, fontBold);
-    }
+    drawText('TRASLADO TRANSITORIO:', IN, 374, fontBold, 5.5);
+    drawCheckbox(144, 367, Boolean(datos.traslado_transferido), 'Sí');
+    drawCheckbox(170, 367, !datos.traslado_transferido, 'No');
+    drawText('NOMBRE DE LA UNIDAD:', 198, 374, fontBold, 5.3);
+    drawLineField(276, 424, 375, datos.traslado_transferido ? destNombre.toUpperCase() : '', { size: 6.1 });
+    drawText('CLUES:', 432, 374, fontBold, 5.3);
+    drawComb(458, 365.5, 11, 8.0, 10.0, datos.traslado_transferido ? destClues : '', { fontSize: 6.3 });
 
-    if (datos.fecha_hora_alta) {
-      const fAlta = this.parseFechaPartsMx(datos.fecha_hora_alta);
-      const hAlta = this.parseHoraPartsMx(datos.fecha_hora_alta);
-      this.drawBoxesCentered(page, fAlta.dd, 128.88, 628.0, 8.15, fontBold, 6.5, 2);
-      this.drawBoxesCentered(page, fAlta.mm, 153.12, 628.0, 8.25, fontBold, 6.5, 2);
-      this.drawBoxesCentered(page, fAlta.yyyy, 177.62, 628.0, 8.15, fontBold, 6.5, 4);
-      this.drawBoxesCentered(page, hAlta.hh, 218.6, 628.0, 8.15, fontBold, 6.5, 2);
-      this.drawBoxesCentered(page, hAlta.mm, 243.0, 628.0, 8.15, fontBold, 6.5, 2);
-    }
+    // 2.5 FECHA Y HORA DE ALTA
+    drawText('FECHA Y HORA DE ALTA:', IN, 393, fontBold, 5.5);
+    const fAlta = datos.fecha_hora_alta ? this.parseFechaPartsMx(datos.fecha_hora_alta) : { dd: '', mm: '', yyyy: '' };
+    const hAlta = datos.fecha_hora_alta ? this.parseHoraPartsMx(datos.fecha_hora_alta) : { hh: '', mm: '' };
+    drawComb(142, 384.5, 2, 7.6, 10.2, fAlta.dd, { sublabel: 'Día', fontSize: 6.4 });
+    drawComb(161, 384.5, 2, 7.6, 10.2, fAlta.mm, { sublabel: 'Mes', fontSize: 6.4 });
+    drawComb(180, 384.5, 4, 7.6, 10.2, fAlta.yyyy, { sublabel: 'Año', fontSize: 6.4 });
+    drawComb(218, 384.5, 2, 7.6, 10.2, hAlta.hh, { sublabel: 'HH', fontSize: 6.4 });
+    drawText(':', 235.2, 392.5, fontBold, 7.0);
+    drawComb(240, 384.5, 2, 7.6, 10.2, hAlta.mm, { sublabel: 'MM', fontSize: 6.4 });
 
-    const altaPor = String(datos.alta_por || '').toLowerCase();
-    if (altaPor.includes('hosp')) this.drawXInBox(page, 120.6, 604.6, 8.4, 10.8, fontBold);
-    else if (altaPor.includes('consulta')) this.drawXInBox(page, 169.6, 604.6, 8.4, 10.8, fontBold);
-    else if (altaPor.includes('traslado')) {
-      this.drawXInBox(page, 226.6, 604.6, 8.4, 10.6, fontBold);
-      if (destNombre) this.drawAt(page, destNombre.toUpperCase(), 400.0, 618.5, font, 6.3, 155);
-      if (destClues) this.drawBoxesCentered(page, destClues, 332.62, 594.0, 8.15, fontBold, 6.5, 11);
-    }
-    else if (altaPor.includes('defunc')) this.drawXInBox(page, 161.4, 574.6, 8.5, 10.8, fontBold);
-    else if (altaPor.includes('fuga')) this.drawXInBox(page, 120.6, 558.1, 8.5, 10.8, fontBold);
-    else if (altaPor.includes('voluntad')) this.drawXInBox(page, 161.4, 558.1, 8.5, 10.8, fontBold);
-    else this.drawXInBox(page, 120.6, 574.6, 8.5, 10.8, fontBold);
+    // 2.6 ALTA POR (ENVIADO A) — bloque izquierdo y bloque derecho alineados y sin cruces
+    const altaPor = cleanStr(datos.alta_por).toLowerCase();
+    const altaHosp = altaPor.includes('hosp');
+    const altaCons = altaPor.includes('consulta');
+    const altaTras = altaPor.includes('traslado');
+    const altaDef = altaPor.includes('defunc');
+    const altaFuga = altaPor.includes('fuga');
+    const altaVol = altaPor.includes('voluntad');
+    const altaDom = !(altaHosp || altaCons || altaTras || altaDef || altaFuga || altaVol);
 
-    // 11. MUJER EN EDAD FÉRTIL (solo aplica a pacientes de sexo femenino)
-    if (esMujer) {
-      const mef = String(datos.mujer_edad_fertil || '').toLowerCase();
-      if (mef.includes('embarazo') && !mef.includes('no estaba')) {
-        this.drawXInBox(page, 136.9, 538.9, 8.7, 10.9, fontBold);
-        const semRaw = datos.semanas_gestacion || paciente.semanas_gestacion || '';
-        const semInt = parseInt(String(semRaw), 10);
-        if (!isNaN(semInt) && semInt > 0) {
-          this.drawBoxesCentered(page, String(semInt).padStart(2, '0'), 193.5, 541.5, 8.25, fontBold, 6.5, 2);
-        }
-      } else if (mef.includes('puerperio') && !mef.includes('no estaba')) {
-        this.drawXInBox(page, 234.8, 538.9, 8.7, 10.9, fontBold);
-      } else {
-        this.drawXInBox(page, 398.8, 538.9, 8.5, 10.9, fontBold);
-      }
-    }
+    drawText('ALTA POR (ENVIADO A):', IN, 413, fontBold, 5.5);
+    drawCheckbox(138, 406, altaHosp, 'Hospitalización');
+    drawCheckbox(208, 406, altaCons, 'Consulta externa');
 
-    // 12. AFECCIONES TRATADAS: AFECCIÓN PRINCIPAL, COMORBILIDADES (1..6), CAUSA EXTERNA, HOJA DE LESIONES
-    const afecPrinc = String(datos.afeccion_principal || '').trim().toUpperCase();
-    if (afecPrinc) {
-      this.drawAt(page, afecPrinc, 76.0, 507.5, fontBold, 6.5, 432);
-    }
-    const cieMain = String(datos.afeccion_principal_cie || '').replace('.', '').trim().toUpperCase();
-    if (cieMain) {
-      this.drawBoxesCentered(page, cieMain, 520.25, 507.5, 8.19, fontBold, 6.5, 4);
-    }
+    drawCheckbox(58, 421, altaTras, 'Traslado a otra unidad');
+    drawCheckbox(156, 421, altaDom, 'Domicilio');
+    drawCheckbox(210, 421, altaDef, 'Defunción');
+
+    drawCheckbox(58, 436, altaFuga, 'Fuga');
+    drawCheckbox(102, 436, altaVol, 'Voluntad propia');
+    drawText('MINISTERIO PÚBLICO:', 174, 443, fontBold, 5.2);
+    drawCheckbox(246, 436, false, 'Sí');
+    drawCheckbox(272, 436, false, 'No');
+
+    // Panel derecho de Alta (Unidad destino, CLUES destino, Folio certificado)
+    drawVLine(308, 402, 450, 0.5, C_LIGHT_RULE);
+    drawText('NOMBRE DE LA UNIDAD MÉDICA:', 316, 413, fontBold, 5.2);
+    drawLineField(420, RIN, 414, altaTras ? destNombre.toUpperCase() : '', { size: 6.1 });
+
+    drawText('CLUES:', 316, 428.5, fontBold, 5.2);
+    drawComb(344, 420.5, 11, 8.0, 9.8, altaTras ? destClues : '', { fontSize: 6.3 });
+
+    drawText('FOLIO DEL CERTIFICADO:', 316, 443.5, fontBold, 5.2);
+    drawComb(402, 435.5, 16, 8.0, 9.8, '', { fontSize: 6.2 });
+
+    // 2.7 MUJER EN EDAD FÉRTIL (dentro del borde inferior de ESTANCIA)
+    drawHLine(SB, R, 453, 0.5, C_LIGHT_RULE);
+    const mef = cleanStr(datos.mujer_edad_fertil).toLowerCase();
+    const mefEmb = esMujer && mef.includes('embarazo') && !mef.includes('no estaba');
+    const mefPuer = esMujer && mef.includes('puerperio') && !mef.includes('no estaba');
+    const mefNo = esMujer && !mefEmb && !mefPuer;
+    const semRaw = datos.semanas_gestacion || paciente.semanas_gestacion || '';
+    const semInt = parseInt(String(semRaw), 10);
+    const semVal = (mefEmb && !isNaN(semInt) && semInt > 0) ? String(semInt).padStart(2, '0') : '';
+
+    drawText('MUJER EN EDAD FÉRTIL:', IN, 466, fontBold, 5.5);
+    drawCheckbox(140, 459, mefEmb, 'Embarazo');
+    drawText('SEMANAS DE GESTACIÓN:', 194, 466, fontBold, 5.1);
+    drawComb(276, 458.2, 2, 7.8, 10.0, semVal, { fontSize: 6.4 });
+    drawCheckbox(300, 459, mefPuer, 'Puerperio (0 a 42 días)', { labelSize: 5.3 });
+    drawCheckbox(400, 459, mefNo, 'No estaba embarazada ni en puerperio', { labelSize: 5.3 });
+
+    // =========================================================================
+    // SECCIÓN 3: AFECCIONES TRATADAS (top = 480 .. 636)
+    // =========================================================================
+    const s3Top = 480;
+    const s3H = 156;
+    const codX = 510; // inicio columna sombreada CÓDIGO CIE
+    drawSidebar(s3Top, s3H, 'AFECCIONES TRATADAS', 6.0);
+    drawRect(codX, s3Top, R - codX, s3H, { fill: C_SHADE });
+    drawRect(SB, s3Top, R - SB, s3H, { borderColor: C_BLACK, borderWidth: 0.9 });
+    drawVLine(codX, s3Top, s3Top + s3H, 0.8, C_BLACK);
+    drawVLine(68, s3Top, s3Top + 110, 0.65, C_DARK);
+
+    // Nota lateral vertical "Para uso exclusivo del personal codificador"
+    const codNote = 'Para uso exclusivo del personal codificador';
+    const codNoteTw = fontItalic.widthOfTextAtSize(codNote, 4.9);
+    page.drawText(codNote, {
+      x: R + 7.5,
+      y: y(s3Top + s3H / 2) - codNoteTw / 2,
+      size: 4.9,
+      font: fontItalic,
+      color: C_MUTED,
+      rotate: degrees(90),
+    });
+
+    // 3.1 AFECCIÓN PRINCIPAL (top = 480 .. 502)
+    drawCentered('A.P.', SB, 68, 493, fontBold, 5.5);
+    drawText('AFECCIÓN PRINCIPAL:', 73, 488.5, fontBold, 5.4);
+    const afecPrinc = cleanStr(datos.afeccion_principal).toUpperCase();
+    if (afecPrinc) drawText(afecPrinc, 73, 498.5, fontBold, 6.6, C_BLACK, codX - 78);
+    drawCentered('CÓDIGO CIE', codX, R, 487.5, fontBold, 5.4);
+    const cieMain = cleanStr(datos.afeccion_principal_cie).replace('.', '').toUpperCase();
+    drawComb(523, 489.5, 4, 9.2, 10.2, cieMain, { fontSize: 6.6 });
+    drawHLine(SB, R, 502, 0.7, C_DARK);
+
+    // 3.2 COMORBILIDADES 1..6 (top = 502 .. 586, 6 filas × 14pt)
+    const comLbl = 'COMORBILIDADES';
+    const comTw = fontBold.widthOfTextAtSize(comLbl, 5.4);
+    page.drawText(comLbl, {
+      x: SB + 8 + 5.4 * 0.34,
+      y: y(544) - comTw / 2,
+      size: 5.4,
+      font: fontBold,
+      color: C_BLACK,
+      rotate: degrees(90),
+    });
 
     let comorbs: any[] = [];
     try {
@@ -1163,36 +1478,67 @@ export class OfficialPdfService {
         : (typeof datos.comorbilidades === 'string' ? JSON.parse(datos.comorbilidades || '[]') : []);
     } catch { comorbs = []; }
 
-    const comorbY = [490.0, 476.8, 463.8, 450.8, 437.8, 424.5];
-    for (let i = 0; i < Math.min(comorbs.length, comorbY.length); i++) {
+    for (let i = 0; i < 6; i++) {
+      const rTop = 502 + i * 14;
+      const rBot = rTop + 14;
+      drawText(`${i + 1}.`, 72, rTop + 10, fontBold, 5.6);
       const it = comorbs[i];
-      if (!it) continue;
-      const desc = typeof it === 'string' ? it : (it.diagnostico || it.nombre || '');
-      const cie = typeof it === 'object' ? (it.cie10 || it.codigo || '') : '';
-      if (desc) this.drawAt(page, String(desc).trim().toUpperCase(), 80.0, comorbY[i], font, 6.3, 428);
-      if (cie) this.drawBoxesCentered(page, String(cie).replace('.', '').trim().toUpperCase(), 520.25, comorbY[i], 8.19, fontBold, 6.5, 4);
+      const desc = it ? cleanStr(typeof it === 'string' ? it : (it.diagnostico || it.nombre || '')).toUpperCase() : '';
+      const cie = (it && typeof it === 'object') ? cleanStr(it.cie10 || it.codigo || '').replace('.', '').toUpperCase() : '';
+      if (desc) drawText(desc, 84, rTop + 10, font, 6.2, C_BLACK, codX - 90);
+      drawComb(523, rTop + 2.2, 4, 9.2, 10.0, cie, { fontSize: 6.5 });
+      drawHLine(68, R, rBot, 0.45, C_LIGHT_RULE);
     }
 
-    if (datos.causa_externa && String(datos.causa_externa).trim() && String(datos.causa_externa).trim().toUpperCase() !== 'N/A') {
-      this.drawAt(page, String(datos.causa_externa).trim().toUpperCase(), 78.0, 391.2, font, 6.3, 430);
-    }
+    // 3.3 RESELECCIÓN AF. P. (top = 586 .. 600)
+    drawHLine(SB, R, 586, 0.6, C_DARK);
+    drawText('RESELECCIÓN AF. P.:', 432, 595.5, fontBold, 5.2);
+    drawComb(523, 588.0, 4, 9.2, 10.0, '', { fontSize: 6.5 });
+    drawHLine(SB, R, 600, 0.6, C_DARK);
 
-    if (datos.hoja_lesiones_violencia) {
-      this.drawXInBox(page, 227.0, 376.7, 8.2, 10.1, fontBold);
-      if (datos.hoja_lesiones_folio) {
-        const folLes = String(datos.hoja_lesiones_folio).trim().toUpperCase();
-        const folAlnum = folLes.replace(/[^A-Z0-9]/g, '');
-        if (folAlnum.length <= 8) {
-          this.drawBoxesCentered(page, folAlnum, 373.25, 379.5, 8.16, fontBold, 6.5, 8);
-        } else {
-          this.drawAt(page, folLes, 374.5, 379.5, fontBold, 6.2, 64);
-        }
-      }
+    // 3.4 CAUSA EXTERNA (top = 600 .. 619)
+    drawText('CAUSA EXTERNA (Especifique los acontecimientos, circunstancias y condiciones que causan la lesión):', IN, 607.5, fontBold, 5.1);
+    const causaExt = cleanStr(datos.causa_externa);
+    if (causaExt && causaExt.toUpperCase() !== 'N/A') {
+      drawText(causaExt.toUpperCase(), IN, 616.5, font, 6.2, C_BLACK, codX - IN - 6);
+    }
+    drawComb(523, 606.5, 4, 9.2, 10.2, '', { fontSize: 6.5 });
+    drawHLine(SB, R, 619, 0.6, C_DARK);
+
+    // 3.5 HOJA DE LESIONES (top = 619 .. 636)
+    drawText('LLENADO DE HOJA DE ATENCIÓN POR VIOLENCIA Y/O LESIÓN:', IN, 630, fontBold, 5.4);
+    drawCheckbox(246, 623.2, Boolean(datos.hoja_lesiones_violencia), 'Sí');
+    drawCheckbox(272, 623.2, !datos.hoja_lesiones_violencia, 'No');
+    drawText('FOLIO DE LA HOJA DE LESIONES:', 306, 630, fontBold, 5.3);
+    const folLes = datos.hoja_lesiones_violencia ? cleanStr(datos.hoja_lesiones_folio).toUpperCase() : '';
+    if (!folLes || /^[A-Z0-9]{1,8}$/i.test(folLes)) {
+      drawComb(412, 622.5, 8, 8.2, 10.2, folLes, { fontSize: 6.4 });
     } else {
-      this.drawXInBox(page, 251.2, 376.7, 7.8, 10.1, fontBold);
+      drawHLine(412, 412 + 8 * 8.2, 632.7, 0.6, C_DARK);
+      drawVLine(412, 622.5, 632.7, 0.55, C_DARK);
+      drawVLine(412 + 8 * 8.2, 622.5, 632.7, 0.55, C_DARK);
+      drawCentered(folLes, 414, 412 + 8 * 8.2 - 2, 630, fontBold, 6.3, C_BLACK);
     }
 
-    // 13. INTERCONSULTAS EN URGENCIAS (3 FILAS + CASILLA NINGUNA)
+    // =========================================================================
+    // SECCIÓN 4: INTERCONSULTA (top = 641 .. 735)
+    // =========================================================================
+    const s4Top = 641;
+    const s4H = 94;
+    const espX = 68;
+    const medX = 188;
+    drawSidebar(s4Top, s4H, 'INTERCONSULTA', 6.0);
+    drawRect(SB, s4Top, R - SB, s4H, { borderColor: C_BLACK, borderWidth: 0.9 });
+    drawVLine(espX, s4Top, s4Top + s4H, 0.7, C_DARK);
+    drawVLine(medX, s4Top, s4Top + s4H, 0.7, C_DARK);
+
+    // Encabezados sombreados de columnas
+    drawRect(espX, s4Top, medX - espX, 11, { fill: C_SHADE });
+    drawRect(medX, s4Top, R - medX, 11, { fill: C_SHADE });
+    drawHLine(espX, R, s4Top + 11, 0.65, C_DARK);
+    drawCentered('ESPECIALIDAD', espX, medX, s4Top + 8.0, fontBold, 5.5);
+    drawCentered('MÉDICA(O) INTERCONSULTANTE', medX, R, s4Top + 8.0, fontBold, 5.5);
+
     let inters: any[] = [];
     try {
       inters = Array.isArray(datos.interconsultas_urgencias)
@@ -1201,46 +1547,77 @@ export class OfficialPdfService {
     } catch { inters = []; }
     const intersValidas = inters.filter((it) => it && (it.especialidad || it.medico_nombre || it.nombre || it.cedula || it.curp));
 
-    if (intersValidas.length === 0) {
-      // Marcar casilla NINGUNA (x=57.2..66.4, y=342.4..350.6)
-      this.drawXInBox(page, 57.2, 342.4, 9.2, 8.2, fontBold, 7.0);
-    } else {
-      const interCedY = [356.8, 328.8, 300.8];
-      const interRowY = [343.2, 315.4, 287.6];
-      for (let i = 0; i < Math.min(intersValidas.length, 3); i++) {
-        const it = intersValidas[i];
-        if (it.especialidad) {
-          this.drawAt(page, String(it.especialidad).trim().toUpperCase(), 80.0, interRowY[i], font, 6.2, 106);
-        }
-        if (it.cedula) {
-          this.drawBoxesCentered(page, String(it.cedula), 446.88, interCedY[i], 8.16, fontBold, 6.2, 13);
-        }
+    // Casilla NINGUNA perfectamente centrada dentro de x=52..68 (jamás cortada)
+    drawCheckbox(SB + 3.8, s4Top + 15, intersValidas.length === 0, '', { boxSize: 8.4 });
+    const ninLbl = 'NINGUNA';
+    const ninTw = fontBold.widthOfTextAtSize(ninLbl, 5.4);
+    page.drawText(ninLbl, {
+      x: SB + 8 + 5.4 * 0.34,
+      y: y(s4Top + 59) - ninTw / 2,
+      size: 5.4,
+      font: fontBold,
+      color: C_BLACK,
+      rotate: degrees(90),
+    });
 
-        const tieneApellidosSeparados = Boolean(it.primer_apellido || it.segundo_apellido);
-        let nom = '';
-        let pAp = '';
-        let sAp = '';
-        if (tieneApellidosSeparados) {
-          nom = String(it.medico_nombre || it.nombre_solo || it.nombre || '').trim().toUpperCase();
-          pAp = String(it.primer_apellido || '').trim().toUpperCase();
-          sAp = String(it.segundo_apellido || '').trim().toUpperCase();
+    const rowH4 = (s4H - 11) / 3; // 27.67pt por fila (margen holgado para subetiqueta CURP)
+    for (let i = 0; i < 3; i++) {
+      const rTop = s4Top + 11 + i * rowH4;
+      if (i > 0) drawHLine(espX, R, rTop, 0.55, C_RULE);
+
+      const it = intersValidas[i];
+      drawText(`${i + 1}.`, espX + 4, rTop + 16.0, fontBold, 5.6);
+      if (it?.especialidad) {
+        drawText(cleanStr(it.especialidad).toUpperCase(), espX + 14, rTop + 16.0, font, 6.0, C_BLACK, medX - espX - 18);
+      }
+
+      // Cédula (13 casillas sombreadas arriba derecha)
+      drawText('Cédula:', 424, rTop + 8.2, fontItalic, 5.0, C_MUTED);
+      drawComb(452, rTop + 1.6, 13, 8.8, 8.6, it?.cedula ? String(it.cedula) : '', { fill: C_SHADE, fullBox: true, fontSize: 6.0 });
+
+      // Nombre / Primer Apellido / Segundo Apellido + CURP (18 casillas sombreadas abajo)
+      let nom = '';
+      let pAp = '';
+      let sAp = '';
+      if (it) {
+        if (it.primer_apellido || it.segundo_apellido) {
+          nom = cleanStr(it.medico_nombre || it.nombre_solo || it.nombre).toUpperCase();
+          pAp = cleanStr(it.primer_apellido).toUpperCase();
+          sAp = cleanStr(it.segundo_apellido).toUpperCase();
         } else {
           const docParts = this.splitNombre(it.medico_nombre || it.nombre || '');
-          nom = (it.nombre_solo || docParts.nombres || '').toUpperCase();
+          nom = cleanStr(it.nombre_solo || docParts.nombres).toUpperCase();
           pAp = docParts.primerApellido.toUpperCase();
           sAp = docParts.segundoApellido.toUpperCase();
         }
-        if (nom) this.drawAt(page, nom, 198.0, interRowY[i], font, 6.2, 84);
-        if (pAp) this.drawAt(page, pAp, 286.0, interRowY[i], font, 6.2, 65);
-        if (sAp) this.drawAt(page, sAp, 355.0, interRowY[i], font, 6.2, 54);
-        // CURP especialista: 18 casillas exactas x=414.12..561.0
-        if (it.curp) {
-          this.drawBoxesCentered(page, String(it.curp), 414.12, interRowY[i] + 1.0, 8.16, fontBold, 6.2, 18);
-        }
       }
+      drawLineField(193, 274, rTop + 20.0, nom, { size: 5.9, sublabel: 'Nombre(s)' });
+      drawLineField(278, 344, rTop + 20.0, pAp, { size: 5.9, sublabel: 'Primer Apellido' });
+      drawLineField(348, 412, rTop + 20.0, sAp, { size: 5.9, sublabel: 'Segundo Apellido' });
+      drawComb(418, rTop + 11.8, 18, 8.2, 8.6, it?.curp ? String(it.curp) : '', { fill: C_SHADE, fullBox: true, sublabel: 'CURP', fontSize: 5.8 });
     }
 
-    // 14. PROCEDIMIENTOS EN URGENCIAS (5 FILAS + CÓDIGO CIE-9 MC 4 casillas x=520.25..553.0)
+    // =========================================================================
+    // SECCIÓN 5: PROCEDIMIENTOS EN URGENCIAS (top = 740 .. 815, 5 filas × 15pt)
+    // =========================================================================
+    const s5Top = 740;
+    const s5H = 75;
+    drawSidebar(s5Top, s5H, 'PROCEDIMIENTOS', 5.8);
+    drawRect(codX, s5Top, R - codX, s5H, { fill: C_SHADE });
+    drawRect(SB, s5Top, R - SB, s5H, { borderColor: C_BLACK, borderWidth: 0.9 });
+    drawVLine(codX, s5Top, s5Top + s5H, 0.8, C_BLACK);
+
+    const procNote = 'Uso exclusivo codificador';
+    const procNoteTw = fontItalic.widthOfTextAtSize(procNote, 4.8);
+    page.drawText(procNote, {
+      x: R + 7.5,
+      y: y(s5Top + s5H / 2) - procNoteTw / 2,
+      size: 4.8,
+      font: fontItalic,
+      color: C_MUTED,
+      rotate: degrees(90),
+    });
+
     let procs: any[] = [];
     try {
       procs = Array.isArray(datos.procedimientos_realizados)
@@ -1250,17 +1627,40 @@ export class OfficialPdfService {
             : []);
     } catch { procs = []; }
 
-    const procY = [258.5, 244.0, 229.5, 214.5, 200.0];
-    for (let i = 0; i < Math.min(procs.length, procY.length); i++) {
+    for (let i = 0; i < 5; i++) {
+      const rTop = s5Top + i * 15;
+      if (i > 0) drawHLine(SB, R, rTop, 0.45, C_LIGHT_RULE);
+      drawText(`${i + 1}.`, IN, rTop + 10.5, fontBold, 5.6);
       const it = procs[i];
-      if (!it) continue;
-      const desc = typeof it === 'string' ? it : (it.procedimiento || it.nombre || '');
-      const cie9 = typeof it === 'object' ? (it.cie9 || it.codigo || '') : '';
-      if (desc) this.drawAt(page, String(desc).trim().toUpperCase(), 65.0, procY[i], font, 6.3, 444);
-      if (cie9) this.drawBoxesCentered(page, String(cie9).replace('.', '').trim().toUpperCase(), 520.25, procY[i], 8.19, fontBold, 6.5, 4);
+      const desc = it ? cleanStr(typeof it === 'string' ? it : (it.procedimiento || it.nombre || '')).toUpperCase() : '';
+      const cie9 = (it && typeof it === 'object') ? cleanStr(it.cie9 || it.codigo || '').replace('.', '').toUpperCase() : '';
+      if (desc) drawText(desc, 70, rTop + 10.5, font, 6.2, C_BLACK, codX - 76);
+      drawComb(523, rTop + 2.5, 4, 9.2, 10.2, cie9, { fontSize: 6.5 });
     }
 
-    // 15. MEDICAMENTOS SUMINISTRADOS (6 FILAS) + SECCIÓN MENORES DE 5 AÑOS (IRAS / EDAS)
+    // =========================================================================
+    // SECCIÓN 6: MEDICAMENTOS SUMINISTRADOS + PARA MENORES DE 5 AÑOS (top = 820 .. 920)
+    // =========================================================================
+    const s6Top = 820;
+    const s6H = 100;
+    const medSplitX = 212;
+    const medCodX = 342;
+    const medCodEnd = 424;
+    const men5X = 432;
+
+    // Bloque izquierdo: Medicamentos (38..424)
+    drawSidebar(s6Top, s6H, 'MEDICAMENTOS', 6.0);
+    drawRect(medCodX, s6Top, medCodEnd - medCodX, s6H, { fill: C_SHADE });
+    drawRect(SB, s6Top, medCodEnd - SB, s6H, { borderColor: C_BLACK, borderWidth: 0.9 });
+    drawVLine(medCodX, s6Top, s6Top + s6H, 0.8, C_BLACK);
+
+    // Encabezado separado de la fila 1 para evitar colisión
+    drawHLine(SB, medCodX, s6Top + 12, 0.6, C_DARK);
+    drawCentered('Nombre genérico', SB + 12, medSplitX, s6Top + 8.5, fontBold, 5.4);
+    drawCentered('Presentación', medSplitX, medCodX, s6Top + 8.5, fontBold, 5.4);
+    drawCentered('Clave', medCodX, medCodEnd, s6Top + 8.5, fontBold, 5.2, C_MUTED);
+    drawVLine(medSplitX, s6Top, s6Top + s6H, 0.45, C_LIGHT_RULE);
+
     let meds: any[] = [];
     try {
       meds = Array.isArray(datos.medicamentos_administrados)
@@ -1270,60 +1670,81 @@ export class OfficialPdfService {
             : []);
     } catch { meds = []; }
 
-    const medY = [169.2, 155.8, 142.2, 128.8, 113.8, 98.8];
-    for (let i = 0; i < Math.min(meds.length, medY.length); i++) {
+    const medRowH = (s6H - 12) / 6; // 15pt por fila
+    for (let i = 0; i < 6; i++) {
+      const rTop = s6Top + 12 + i * medRowH;
+      if (i > 0) drawHLine(SB, medCodEnd, rTop, 0.45, C_LIGHT_RULE);
+      drawText(`${i + 1}.`, IN, rTop + 10.5, fontBold, 5.5);
       const it = meds[i];
-      if (!it) continue;
-      const nom = typeof it === 'string' ? it : (it.medicamento || it.nombre || '');
-      const pres = typeof it === 'object' ? (it.presentacion || it.dosis || '') : '';
-      if (i === 0 && (nom || pres)) {
-        // Cubrir sutilmente las etiquetas guía "Nombre genérico" / "Presentación" dentro de la fila 1 si se captura el medicamento #1
-        page.drawRectangle({ x: 64, y: 167.2, width: 286, height: 11.5, color: rgb(1, 1, 1) });
-      }
-      if (nom) this.drawAt(page, String(nom).trim().toUpperCase(), 65.0, medY[i], font, 6.2, 145);
-      if (pres) this.drawAt(page, String(pres).trim().toUpperCase(), 215.0, medY[i], font, 6.2, 134);
+      const nom = it ? cleanStr(typeof it === 'string' ? it : (it.medicamento || it.nombre || '')).toUpperCase() : '';
+      const pres = (it && typeof it === 'object') ? cleanStr(it.presentacion || it.dosis || '').toUpperCase() : '';
+      if (nom) drawText(nom, 69, rTop + 10.5, font, 6.0, C_BLACK, medSplitX - 73);
+      if (pres) drawText(pres, medSplitX + 4, rTop + 10.5, font, 6.0, C_BLACK, medCodX - medSplitX - 8);
+      drawComb(medCodX + 5, rTop + 2.5, 8, 9.0, 10.0, '', { fontSize: 6.0 });
     }
+    drawCentered('Para uso exclusivo del personal codificador', medCodX - 4, medCodEnd + 4, s6Top + s6H + 6, fontItalic, 4.4, C_MUTED);
 
-    // Menores de 5 años (IRAS / EDAS) si se capturó
+    // Bloque derecho: Para menores de 5 años (432..574)
+    drawRect(men5X, s6Top, R - men5X, s6H, { borderColor: C_BLACK, borderWidth: 0.9 });
+    drawCentered('Para menores de 5 años', men5X, R, s6Top + 11, fontBold, 6.0);
+    drawHLine(men5X, R, s6Top + 15, 0.55, C_LIGHT_RULE);
+
     let men5: any = null;
     try {
       men5 = typeof datos.seccion_menores_5_anios === 'string'
         ? JSON.parse(datos.seccion_menores_5_anios || '{}')
         : (datos.seccion_menores_5_anios || null);
     } catch { men5 = null; }
-    if (men5 && typeof men5 === 'object') {
-      const iras = String(men5.iras || '').toLowerCase();
-      if (iras.includes('sintom') || iras === '1') this.drawXInBox(page, 447.0, 141.0, 8.6, 10.8, fontBold);
-      else if (iras.includes('antib') || iras === '2') this.drawXInBox(page, 447.0, 127.0, 8.6, 10.8, fontBold);
-      else if (iras.includes('antiv') || iras === '3') this.drawXInBox(page, 447.0, 111.0, 8.6, 10.8, fontBold);
+    const iras = men5 && typeof men5 === 'object' ? cleanStr(men5.iras).toLowerCase() : '';
+    const plan = men5 && typeof men5 === 'object' ? cleanStr(men5.edas_plan || men5.plan).toUpperCase() : '';
+    const sobres = (men5 && typeof men5 === 'object' && men5.sobres !== undefined && men5.sobres !== null && cleanStr(men5.sobres) !== '')
+      ? cleanStr(men5.sobres).padStart(2, '0')
+      : '';
 
-      const plan = String(men5.edas_plan || men5.plan || '').trim().toUpperCase();
-      if (plan === 'A') this.drawXInBox(page, 504.2, 141.0, 8.6, 10.8, fontBold);
-      else if (plan === 'B') this.drawXInBox(page, 520.8, 141.0, 8.6, 10.8, fontBold);
-      else if (plan === 'C') this.drawXInBox(page, 553.2, 141.0, 8.6, 10.8, fontBold);
+    drawText('IRAS', men5X + 8, s6Top + 27, fontBold, 5.6);
+    drawCheckbox(men5X + 8, s6Top + 34, iras.includes('sintom') || iras === '1', 'Sintomático', { labelSize: 5.3 });
+    drawCheckbox(men5X + 8, s6Top + 50, iras.includes('antib') || iras === '2', 'Con antibiótico', { labelSize: 5.3 });
+    drawCheckbox(men5X + 8, s6Top + 66, iras.includes('antiv') || iras === '3', 'Antivirales', { labelSize: 5.3 });
 
-      if (men5.sobres !== undefined && men5.sobres !== null && String(men5.sobres).trim() !== '') {
-        this.drawBoxesCentered(page, String(men5.sobres).padStart(2, '0'), 503.8, 129.8, 8.25, fontBold, 6.5, 2);
-      }
-    }
+    drawVLine(men5X + 74, s6Top + 18, s6Top + s6H - 4, 0.45, C_LIGHT_RULE);
+    drawCentered('EDAS', men5X + 74, R, s6Top + 27, fontBold, 5.6);
+    drawCentered('Plan', men5X + 74, R, s6Top + 36, font, 5.2, C_MUTED);
+    // Plan A / B / C distribuidos uniformemente
+    drawCheckbox(men5X + 80, s6Top + 42, plan === 'A', 'A', { labelSize: 5.6 });
+    drawCheckbox(men5X + 101, s6Top + 42, plan === 'B', 'B', { labelSize: 5.6 });
+    drawCheckbox(men5X + 122, s6Top + 42, plan === 'C', 'C', { labelSize: 5.6 });
 
-    // 16. PROFESIONAL DE LA SALUD RESPONSABLE (sin colisión con "NOMBRE:", casillas CURP y CÉDULA exactas)
-    const medResp = String(datos.medico_responsable || paciente.medico_tratante || '').trim();
-    if (medResp) {
-      const medParts = this.splitNombre(medResp);
-      this.drawAt(page, medParts.nombres.toUpperCase(), 88.0, 62.8, fontBold, 7.0, 158);
-      this.drawAt(page, medParts.primerApellido.toUpperCase(), 255.0, 62.8, fontBold, 7.0, 152);
-      this.drawAt(page, medParts.segundoApellido.toUpperCase(), 418.0, 62.8, fontBold, 7.0, 142);
-    }
-    if (datos.medico_curp) {
-      // C.U.R.P. responsable: 18 casillas exactas x=79.50..226.50
-      this.drawBoxesCentered(page, datos.medico_curp, 79.50, 43.2, 8.16, fontBold, 6.5, 18);
-    }
-    const medCed = String(datos.medico_cedula || '').trim();
-    if (medCed) {
-      // CÉDULA PROFESIONAL: 10 casillas exactas x=299.88..381.38
-      this.drawBoxesCentered(page, medCed, 299.88, 43.2, 8.15, fontBold, 6.5, 10);
-    }
+    drawCentered('Número de sobres', men5X + 74, R, s6Top + 64, fontBold, 5.0);
+    drawComb(men5X + 99, s6Top + 68, 2, 9.0, 11.0, sobres, { fontSize: 6.6 });
+
+    // =========================================================================
+    // SECCIÓN 7: PROFESIONAL DE LA SALUD RESPONSABLE (top = 928 .. 982)
+    // =========================================================================
+    const s7Top = 928;
+    const s7H = 54;
+    drawSidebar(s7Top, s7H);
+    drawRect(SB, s7Top, R - SB, s7H, { borderColor: C_BLACK, borderWidth: 0.9 });
+
+    drawText('PROFESIONAL DE LA SALUD RESPONSABLE:', IN, s7Top + 10, fontBold, 5.8);
+    drawText('NOMBRE:', IN, s7Top + 24, fontBold, 5.6);
+
+    const medResp = cleanStr(datos.medico_responsable || paciente.medico_tratante);
+    const medParts = medResp ? this.splitNombre(medResp) : { nombres: '', primerApellido: '', segundoApellido: '' };
+    drawLineField(96, 256, s7Top + 25.5, medParts.nombres.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Nombre(s)' });
+    drawLineField(262, 412, s7Top + 25.5, medParts.primerApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Primer Apellido' });
+    drawLineField(418, RIN, s7Top + 25.5, medParts.segundoApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Segundo Apellido' });
+
+    drawText('C.U.R.P.:', IN, s7Top + 47, fontBold, 5.5);
+    drawComb(88, s7Top + 38.5, 18, 7.6, 10.2, datos.medico_curp || '', { fontSize: 6.3 });
+
+    drawText('CÉDULA PROFESIONAL:', 232, s7Top + 47, fontBold, 5.3);
+    drawComb(306, s7Top + 38.5, 10, 7.8, 10.2, cleanStr(datos.medico_cedula), { fontSize: 6.3 });
+
+    drawText('FIRMA:', 392, s7Top + 47, fontBold, 5.5);
+    drawHLine(418, RIN, s7Top + 48.5, 0.6, C_DARK);
+
+    // Pie oficial
+    drawText('SEUL - 2026', 534, 993, font, 7.5, C_DARK);
 
     const bytes = await doc.save();
     this.sendDoc(res, `SINBA16_${paciente.expediente_clinico || 'doc'}`, bytes);
