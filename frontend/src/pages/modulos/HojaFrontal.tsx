@@ -3,11 +3,20 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { hojaFrontal, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import { BookOpen, Save, Printer, Plus, Trash2, CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_HF = [
+  { id: 'hf-unidad', num: '1', label: 'Unidad y paciente' },
+  { id: 'hf-domicilio', num: '2', label: 'Domicilio y contacto' },
+  { id: 'hf-medico', num: '3', label: 'Personal médico' },
+  { id: 'hf-diagnosticos', num: '4', label: 'Diagnósticos' },
+  { id: 'hf-alertas', num: '5', label: 'Datos críticos y alertas' },
+];
 
 interface DiagnosticoFila {
   fecha_atencion: string;
@@ -221,12 +230,15 @@ export default function HojaFrontalMod() {
         </div>
       )}
 
-      <form id="form-hoja-frontal" onSubmit={handleSubmit}>
+      <SectionQuickNav sections={SECCIONES_HF} ariaLabel="Apartados de la hoja frontal" watchKey={loading} />
+
+      <form id="form-hoja-frontal" className="hc-unified-form" onSubmit={handleSubmit}>
         {/* SECCIÓN 1: IDENTIFICACIÓN DEL ESTABLECIMIENTO Y PACIENTE */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>
-              Sección 1: Identificación de la Unidad y Paciente
+        <section id="hf-unidad" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>
+              Identificación de la Unidad y Paciente
             </h3>
           </div>
           <div className="card-body">
@@ -262,13 +274,14 @@ export default function HojaFrontalMod() {
               <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             </div>
           </div>
-        </div>
+        </section>
 
         {/* SECCIÓN 2: DOMICILIO Y CONTACTO */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>
-              Sección 2: Domicilio y Localización del Paciente
+        <section id="hf-domicilio" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <span className="hc-card-step" aria-hidden="true">2</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>
+              Domicilio y Localización del Paciente
             </h3>
           </div>
           <div className="card-body">
@@ -294,13 +307,14 @@ export default function HojaFrontalMod() {
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* SECCIÓN 3: PERSONAL MÉDICO RESPONSABLE */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>
-              Sección 3: Personal Médico Responsable
+        <section id="hf-medico" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <span className="hc-card-step" aria-hidden="true">3</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>
+              Personal Médico Responsable
             </h3>
           </div>
           <div className="card-body">
@@ -330,16 +344,19 @@ export default function HojaFrontalMod() {
               </div>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* SECCIÓN 4: TABLA DE DIAGNÓSTICOS CRONOLÓGICOS */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h3 style={{ margin: 0 }}>Sección 4: Diagnósticos por Fecha de Atención</h3>
-              <p style={{ margin: '2px 0 0 0', fontSize: 12, color: 'var(--text-light)' }}>
-                Renglones oficiales (máximo 20 renglones para la portada oficial).
-              </p>
+        <section id="hf-diagnosticos" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div className="hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">4</span>
+              <div>
+                <h3 style={{ margin: 0 }}>Diagnósticos por Fecha de Atención</h3>
+                <p style={{ margin: '2px 0 0 0', fontSize: 12, color: 'var(--text-light)' }}>
+                  Renglones oficiales (máximo 20 renglones para la portada oficial).
+                </p>
+              </div>
             </div>
             <button
               type="button"
@@ -410,13 +427,14 @@ export default function HojaFrontalMod() {
               </table>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* SECCIÓN 5: DATOS CRÍTICOS Y ANTECEDENTES DE ALERTA */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
-            <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>
-              Sección 5: Datos Críticos y Alertas Médicas (Parte Inferior)
+        <section id="hf-alertas" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <span className="hc-card-step" aria-hidden="true">5</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>
+              Datos Críticos y Alertas Médicas (Parte Inferior)
             </h3>
           </div>
           <div className="card-body">
@@ -475,9 +493,9 @@ export default function HojaFrontalMod() {
               />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
+        <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 12 }}>
             {isEditing && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

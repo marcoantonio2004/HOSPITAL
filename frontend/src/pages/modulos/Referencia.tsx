@@ -3,9 +3,16 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { referencia } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { Save, RotateCcw, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_REFERENCIA = [
+  { id: 'ref-destino', num: '1', label: 'Unidad receptora y motivo' },
+  { id: 'ref-resumen', num: '2', label: 'Resumen, diagnóstico y plan' },
+  { id: 'ref-medico', num: '3', label: 'Médico receptor' },
+];
 
 export default function ReferenciaMod() {
   const { id } = useParams();
@@ -111,17 +118,44 @@ export default function ReferenciaMod() {
         </div>
       )}
 
-      <form id="form-referencia" onSubmit={handleSubmit}>
-        <div className="card">
-          <div className="card-header"><h3>Datos de la Referencia</h3></div>
+      <SectionQuickNav sections={SECCIONES_REFERENCIA} ariaLabel="Apartados de la nota de referencia" watchKey={loading} />
+
+      <form id="form-referencia" className="hc-unified-form" onSubmit={handleSubmit}>
+        <section id="ref-destino" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3>Unidad receptora, especialidad y motivo de envío</h3>
+          </div>
           <div className="card-body">
             <div className="form-grid">
               <div className="form-group"><label>Hospital Receptor *</label><input value={form.hospital_receptor} onChange={(e)=>setForm(p=>({...p,hospital_receptor:e.target.value}))} placeholder="Hospital de destino" required/></div>
               <div className="form-group"><label>Especialidad *</label><input value={form.especialidad} onChange={(e)=>setForm(p=>({...p,especialidad:e.target.value}))} placeholder="Especialidad solicitada" required/></div>
               <div className="form-group full-width"><label>Motivo *</label><textarea value={form.motivo} onChange={(e)=>setForm(p=>({...p,motivo:e.target.value}))} placeholder="Motivo de la referencia..." required/></div>
-              <div className="form-group full-width"><label>Resumen Clinico *</label><textarea value={form.resumen_clinico} onChange={(e)=>setForm(p=>({...p,resumen_clinico:e.target.value}))} placeholder="Resumen del paciente, evolucion, estudios..." style={{minHeight:100}} required/></div>
-              <div className="form-group full-width"><label>Diagnostico</label><textarea value={form.diagnostico} onChange={(e)=>setForm(p=>({...p,diagnostico:e.target.value}))}/></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="ref-resumen" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">2</span>
+            <h3>Resumen clínico, diagnóstico y plan</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-grid">
+              <div className="form-group full-width"><label>Resumen Clínico *</label><textarea value={form.resumen_clinico} onChange={(e)=>setForm(p=>({...p,resumen_clinico:e.target.value}))} placeholder="Resumen del paciente, evolución, estudios..." style={{minHeight:100}} required/></div>
+              <div className="form-group full-width"><label>Diagnóstico</label><textarea value={form.diagnostico} onChange={(e)=>setForm(p=>({...p,diagnostico:e.target.value}))}/></div>
               <div className="form-group full-width"><label>Plan</label><textarea value={form.plan} onChange={(e)=>setForm(p=>({...p,plan:e.target.value}))}/></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="ref-medico" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">3</span>
+            <h3>Médico que recibe</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-grid">
               <div className="form-group">
                 <SelectorPersonalMedico
                   label="Médico que recibe"
@@ -140,8 +174,9 @@ export default function ReferenciaMod() {
               <div className="form-group"><label>Cédula médico que recibe</label><input value={form.medico_recibe_cedula} onChange={(e)=>setForm(p=>({...p,medico_recibe_cedula:e.target.value}))} placeholder="Cédula profesional"/></div>
             </div>
           </div>
-        </div>
-        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', marginTop:'var(--space-lg)' }}>
+        </section>
+
+        <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

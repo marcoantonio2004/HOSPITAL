@@ -4,10 +4,17 @@ import { laboratorioOficial, encuentro as encuentroApi, openOfficialPdf } from '
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { FlaskConical, Save, Printer, CheckSquare, Square, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_LAB = [
+  { id: 'lab-paciente', num: '1', label: 'Datos del paciente' },
+  { id: 'lab-prescripcion', num: '2', label: 'Servicio y prescripción' },
+  { id: 'lab-reactivos', num: '3', label: 'Catálogo de reactivos' },
+];
 
 const CATEGORIAS_LAB = [
   {
@@ -227,50 +234,54 @@ export default function SolicitudLaboratorioMod() {
         </div>
       </div>
 
-      {/* Datos Autocompletados */}
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Unidad Médica" value="Hospital General San Felipe del Progreso" />
-            <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-            <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="F. Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData?.fecha_nacimiento).substring(0, 10) : '--'} />
-          </div>
-        </div>
-      </div>
+      <SectionQuickNav sections={SECCIONES_LAB} ariaLabel="Apartados de solicitud de laboratorio" watchKey={loading} />
 
-      {/* Banner Modo Edición */}
-      {isEdit && (
-        <div style={{
-          background: '#eff6ff',
-          border: '1px solid #93c5fd',
-          borderRadius: 8,
-          padding: '12px 16px',
-          marginBottom: 'var(--space-md)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          color: '#1e40af',
-          fontSize: 13
-        }}>
-          <CheckCircle2 size={18} color="#2563eb" />
-          <div>
-            <strong>Modo Edición:</strong> Solicitud de Laboratorio previamente registrada. Puede modificar los reactivos, diagnósticos o indicaciones y actualizar los datos.
+      <div className="hc-unified-form">
+        {/* 1. Datos Autocompletados */}
+        <section id="lab-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
           </div>
-        </div>
-      )}
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Unidad Médica" value="Hospital General San Felipe del Progreso" />
+              <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+              <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
+              <AutoField label="F. Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData?.fecha_nacimiento).substring(0, 10) : '--'} />
+            </div>
+          </div>
+        </section>
 
-      <form id="form-laboratorio" onSubmit={handleSubmit}>
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0 }}>Datos del Servicio y Prescripción</h3>
+        {/* Banner Modo Edición */}
+        {isEdit && (
+          <div style={{
+            background: '#eff6ff',
+            border: '1px solid #93c5fd',
+            borderRadius: 8,
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            color: '#1e40af',
+            fontSize: 13
+          }}>
+            <CheckCircle2 size={18} color="#2563eb" />
+            <div>
+              <strong>Modo Edición:</strong> Solicitud de Laboratorio previamente registrada. Puede modificar los reactivos, diagnósticos o indicaciones y actualizar los datos.
+            </div>
           </div>
+        )}
+
+        <form id="form-laboratorio" className="hc-unified-form" onSubmit={handleSubmit}>
+          <section id="lab-prescripcion" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">2</span>
+              <h3 style={{ margin: 0 }}>Datos del Servicio y Prescripción</h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div className="form-group">
@@ -320,13 +331,14 @@ export default function SolicitudLaboratorioMod() {
               </div>
             </div>
           </div>
-        </div>
+          </section>
 
-        {/* Checklist Exhaustivo de 16 Categorías */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0 }}>Checklist de Reactivos Clínicos ({form.estudios_seleccionados.length} seleccionados)</h3>
-          </div>
+          {/* 3: Checklist Exhaustivo de 16 Categorías */}
+          <section id="lab-reactivos" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">3</span>
+              <h3 style={{ margin: 0 }}>Checklist de Reactivos Clínicos ({form.estudios_seleccionados.length} seleccionados)</h3>
+            </div>
           <div className="card-body">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap: 16 }}>
               {CATEGORIAS_LAB.map((cat) => (
@@ -374,26 +386,27 @@ export default function SolicitudLaboratorioMod() {
               />
             </div>
           </div>
-        </div>
+          </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {isEdit && (
-              <button 
-                type="button" 
-                onClick={handleDelete} 
-                className="btn btn-danger" 
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Trash2 size={16} /> Eliminar Registro
+          <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 12 }}>
+              {isEdit && (
+                <button 
+                  type="button" 
+                  onClick={handleDelete} 
+                  className="btn btn-danger" 
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <Trash2 size={16} /> Eliminar Registro
+                </button>
+              )}
+              <button type="submit" className="btn btn-success" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar Solicitud de Laboratorio' : 'Generar Solicitud de Laboratorio')}
               </button>
-            )}
-            <button type="submit" className="btn btn-success" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar Solicitud de Laboratorio' : 'Generar Solicitud de Laboratorio')}
-            </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

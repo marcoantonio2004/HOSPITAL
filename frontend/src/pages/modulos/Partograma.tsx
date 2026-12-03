@@ -8,6 +8,15 @@ import {
 } from '../../utils/obstetricia';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
+
+const SECCIONES_PARTOGRAMA = [
+  { id: 'parto-identificacion', num: '1', label: 'Identificación y AGO' },
+  { id: 'parto-dinamica', num: '2', label: 'Dinámica y signos' },
+  { id: 'parto-diagnostico', num: '3', label: 'Diagnóstico e indicaciones' },
+  { id: 'parto-diagramas', num: '4', label: 'Exploración y diagramas' },
+  { id: 'parto-bitacora', num: '5', label: 'Bitácora horaria' },
+];
 import { formatEdadPaciente } from '../../utils/pacienteDisplay';
 import { 
   Save, Plus, Trash2, Baby, Printer, Eye, Edit3, 
@@ -546,17 +555,20 @@ export default function PartogramaMod() {
         </div>
       </div>
 
+      <SectionQuickNav sections={SECCIONES_PARTOGRAMA} ariaLabel="Apartados del partograma" watchKey={loading} />
+
       {/* ============================================================ */}
       {/* 2. FORMULARIO DE VALORACIÓN OBSTÉTRICA (PÁGINA 1)             */}
       {/* ============================================================ */}
       <form id="form-partograma-ingreso" noValidate onSubmit={handleSaveIngreso}>
         {/* BLOQUE SUPERIOR (ANCHO COMPLETO): IDENTIFICACIÓN Y ANTECEDENTES */}
-        <div className="card" style={{ marginBottom: 16 }}>
-          <div className="card-header" style={{ background: '#fdf2f8', borderBottom: '1px solid #fbcfe8', padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="parto-identificacion" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 16 }}>
+          <div className="card-header" style={{ background: '#fdf2f8', borderBottom: '1px solid #fbcfe8', padding: '12px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="hc-card-step" style={{ background: '#be185d' }} aria-hidden="true">1</span>
               <Stethoscope size={16} color="#db2777" />
               <h3 style={{ margin: 0, fontSize: 14, color: '#9d174d', fontWeight: 700 }}>
-                1. Identificación de la Paciente y Antecedentes Gineco-Obstétricos (Página 1)
+                Identificación de la Paciente y Antecedentes Gineco-Obstétricos (Página 1)
               </h3>
             </div>
             <span style={{ fontSize: 11, background: '#fce7f3', color: '#9d174d', padding: '2px 8px', borderRadius: 12, fontWeight: 700 }}>
@@ -898,10 +910,11 @@ export default function PartogramaMod() {
           {/* ---------------------------------------------------------- */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* Tarjeta 2: Dinámica Uterina, Membranas y Signos Vitales */}
-            <div className="card">
+            <div id="parto-dinamica" tabIndex={-1} className="card hc-section-card">
               <div className="card-header" style={{ background: '#f8fafc', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
-                <h3 style={{ margin: 0, fontSize: 13, color: '#334155', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                  <Clock size={15} color="#db2777" /> 2. Dinámica Uterina, Membranas y Signos Vitales
+                <h3 style={{ margin: 0, fontSize: 13, color: '#334155', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                  <span className="hc-card-step" style={{ background: '#be185d' }} aria-hidden="true">2</span>
+                  <Clock size={15} color="#db2777" /> Dinámica Uterina, Membranas y Signos Vitales
                 </h3>
               </div>
               <div className="card-body" style={{ padding: 14 }}>
@@ -1045,10 +1058,11 @@ export default function PartogramaMod() {
             </div>
 
             {/* Tarjeta 3: Diagnóstico e Indicaciones Médicas */}
-            <div className="card">
+            <div id="parto-diagnostico" tabIndex={-1} className="card hc-section-card">
               <div className="card-header" style={{ background: '#f8fafc', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
-                <h3 style={{ margin: 0, fontSize: 13, color: '#334155', display: 'flex', alignItems: 'center', gap: 6, fontWeight: 700 }}>
-                  <FileText size={15} color="#db2777" /> 3. Diagnóstico e Indicaciones al Ingreso
+                <h3 style={{ margin: 0, fontSize: 13, color: '#334155', display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                  <span className="hc-card-step" style={{ background: '#be185d' }} aria-hidden="true">3</span>
+                  <FileText size={15} color="#db2777" /> Diagnóstico e Indicaciones al Ingreso
                 </h3>
               </div>
               <div className="card-body" style={{ padding: 14 }}>
@@ -1095,7 +1109,7 @@ export default function PartogramaMod() {
         {/* COLUMNA DERECHA: VENTANA DE DIAGRAMAS ANATÓMICOS EN VIVO    */}
         {/* ---------------------------------------------------------- */}
         <div>
-          <div className="card" style={{ border: '2px solid #db2777', boxShadow: '0 4px 12px rgba(219,39,119,0.12)' }}>
+          <div id="parto-diagramas" tabIndex={-1} className="card hc-section-card" style={{ border: '2px solid #db2777', boxShadow: '0 4px 12px rgba(219,39,119,0.12)' }}>
             <div className="card-header" style={{ 
               display: 'flex', 
               justifyContent: 'space-between', 
@@ -1105,8 +1119,9 @@ export default function PartogramaMod() {
               borderBottom: '1px solid #fbcfe8'
             }}>
               <div>
-                <h3 style={{ margin: 0, fontSize: 13, color: '#9d174d', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Eye size={16} color="#db2777" /> 4. Exploración Obstétrica y Diagramas Anatómicos
+                <h3 style={{ margin: 0, fontSize: 13, color: '#9d174d', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span className="hc-card-step" style={{ background: '#be185d' }} aria-hidden="true">4</span>
+                  <Eye size={16} color="#db2777" /> Exploración Obstétrica y Diagramas Anatómicos
                 </h3>
                 <span style={{ fontSize: 10, color: '#831843' }}>NOM-007 / 208C0101100000L-033-19</span>
               </div>
@@ -1591,7 +1606,7 @@ export default function PartogramaMod() {
       {/* ============================================================ */}
       {/* 3. SECCIÓN INFERIOR: BITÁCORA HORARIA (PÁGINA 2)               */}
       {/* ============================================================ */}
-      <div className="card" style={{ marginTop: 20 }}>
+      <div id="parto-bitacora" tabIndex={-1} className="card hc-section-card" style={{ marginTop: 20 }}>
         <div 
           className="card-header" 
           style={{ 
@@ -1605,6 +1620,7 @@ export default function PartogramaMod() {
           onClick={() => setShowBitacora(prev => !prev)}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span className="hc-card-step" style={{ background: '#be185d' }} aria-hidden="true">5</span>
             <Clock size={16} color="#db2777" />
             <h3 style={{ margin: 0, fontSize: 14, color: '#1e293b' }}>
               Bitácora Horaria y Tococirugía (Página 2 / Curva de Parto)

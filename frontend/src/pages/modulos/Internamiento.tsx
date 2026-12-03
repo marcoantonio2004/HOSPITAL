@@ -2,9 +2,15 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { internamiento, pacientes } from '../../services/api';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { Save, Stethoscope, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_INTERNAMIENTO = [
+  { id: 'inter-area', num: '1', label: 'Área destino y cama' },
+  { id: 'inter-diagnostico', num: '2', label: 'Diagnóstico y firma' },
+];
 
 export default function InternamientoMod() {
   const { id } = useParams();
@@ -121,16 +127,21 @@ export default function InternamientoMod() {
         </div>
       )}
 
-      <form id="form-internamiento" onSubmit={handleSubmit}>
-        <div className="card">
-          <div className="card-header"><h3>Datos del Internamiento</h3></div>
+      <SectionQuickNav sections={SECCIONES_INTERNAMIENTO} ariaLabel="Apartados de la orden de internamiento" watchKey={loading} />
+
+      <form id="form-internamiento" className="hc-unified-form" onSubmit={handleSubmit}>
+        <section id="inter-area" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3>Área destino y asignación de cama</h3>
+          </div>
           <div className="card-body">
             <div className="form-grid">
               <div className="form-group">
-                <label>Area Destino *</label>
+                <label>Área Destino *</label>
                 <select value={form.area_destino} onChange={(e) => setForm(p => ({...p, area_destino: e.target.value}))}>
-                  <option value="hospitalizacion">Hospitalizacion</option>
-                  <option value="observacion">Observacion</option>
+                  <option value="hospitalizacion">Hospitalización</option>
+                  <option value="observacion">Observación</option>
                   <option value="terapia">Terapia Intensiva</option>
                   <option value="uci">UCI Neonatal</option>
                 </select>
@@ -158,6 +169,17 @@ export default function InternamientoMod() {
                   </optgroup>
                 </select>
               </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="inter-diagnostico" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">2</span>
+            <h3>Diagnóstico resumen y validez oficial</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-grid">
               <div className="form-group full-width">
                 <label>Diagnóstico resumen</label>
                 <textarea value={form.diagnostico_resumen} onChange={(e) => setForm(p => ({...p, diagnostico_resumen: e.target.value}))}
@@ -168,8 +190,9 @@ export default function InternamientoMod() {
               </div>
             </div>
           </div>
-        </div>
-        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', marginTop:'var(--space-lg)' }}>
+        </section>
+
+        <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

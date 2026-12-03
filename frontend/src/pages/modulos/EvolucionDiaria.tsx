@@ -4,6 +4,7 @@ import { evolucion, encuentro as encuentroApi, openOfficialPdf } from '../../ser
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente, formatFechaHoraEs } from '../../utils/pacienteDisplay';
 import { FileText, Save, Plus, Printer, ShieldCheck, Edit3, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -208,29 +209,42 @@ export default function EvolucionDiariaMod() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-          </div>
-        </div>
-      </div>
+      <SectionQuickNav
+        sections={[
+          { id: 'evo-paciente', num: '1', label: 'Datos del paciente' },
+          ...(showForm ? [{ id: 'evo-captura', num: '2', label: editingId ? 'Editar nota' : 'Nueva nota' }] : []),
+          { id: 'evo-historial', num: showForm ? '3' : '2', label: `Historial (${lista.length})` },
+        ]}
+        ariaLabel="Apartados de notas de evolución"
+        watchKey={`${loading}-${showForm}-${lista.length}`}
+      />
 
-      {showForm && (
-        <form onSubmit={handleCreate}>
-          <div className="card" style={{ marginBottom: 'var(--space-md)', border: editingId ? '2px solid #047857' : '2px solid #0f3f2f' }}>
-            <div className="card-header" style={{ background: editingId ? '#047857' : '#0f3f2f', color: '#fff' }}>
-              <h3 style={{ margin: 0, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-                {editingId ? <><Edit3 size={18} /> Editando Nota de Evolución #{lista.findIndex(x => x.id_nota_evolucion === editingId) + 1}</> : 'Nueva Nota de Evolución (Solo-Anexar Inmutable)'}
-              </h3>
+      <div className="hc-unified-form">
+        <section id="evo-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
+          </div>
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
             </div>
+          </div>
+        </section>
+
+        {showForm && (
+          <form onSubmit={handleCreate}>
+            <section id="evo-captura" tabIndex={-1} className="card hc-section-card" style={{ border: editingId ? '2px solid #047857' : '2px solid #0f3f2f' }}>
+              <div className="card-header hc-section-header" style={{ background: editingId ? '#047857' : '#0f3f2f', color: '#fff' }}>
+                <span className="hc-card-step" style={{ background: 'rgba(255,255,255,0.22)' }} aria-hidden="true">2</span>
+                <h3 style={{ margin: 0, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {editingId ? <><Edit3 size={18} /> Editando Nota de Evolución #{lista.findIndex(x => x.id_nota_evolucion === editingId) + 1}</> : 'Nueva Nota de Evolución (Solo-Anexar Inmutable)'}
+                </h3>
+              </div>
             <div className="card-body">
               {editingId && (
                 <div style={{ padding: '10px 14px', background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 6, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -312,15 +326,16 @@ export default function EvolucionDiariaMod() {
                 {saving ? 'Guardando...' : (editingId ? <><Save size={14} /> Actualizar nota de evolución</> : <><Save size={14} /> Guardar y anexar nota</>)}
               </button>
             </div>
-          </div>
-        </form>
-      )}
+            </section>
+          </form>
+        )}
 
-      {/* Historial de Notas de Evolución */}
-      <div className="card">
-        <div className="card-header">
-          <h3 style={{ margin: 0 }}>Historial Cronológico de Notas ({lista.length})</h3>
-        </div>
+        {/* Historial de Notas de Evolución */}
+        <section id="evo-historial" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">{showForm ? 3 : 2}</span>
+            <h3 style={{ margin: 0 }}>Historial Cronológico de Notas ({lista.length})</h3>
+          </div>
         <div className="card-body">
           {lista.length === 0 ? (
             <div className="empty-state"><p>Sin notas de evolución registradas para este encuentro</p></div>
@@ -378,6 +393,7 @@ export default function EvolucionDiariaMod() {
             ))
           )}
         </div>
+        </section>
       </div>
     </div>
   );

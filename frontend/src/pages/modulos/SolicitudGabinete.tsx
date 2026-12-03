@@ -4,10 +4,17 @@ import { gabineteOficial, encuentro as encuentroApi, openOfficialPdf } from '../
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { Scan, Save, Printer, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_GABINETE = [
+  { id: 'gab-paciente', num: '1', label: 'Datos del paciente' },
+  { id: 'gab-solicitud', num: '2', label: 'Solicitud clínica' },
+  { id: 'gab-interpretacion', num: '3', label: 'Interpretación radiológica' },
+];
 
 export default function SolicitudGabineteMod() {
   const { id } = useParams();
@@ -158,50 +165,54 @@ export default function SolicitudGabineteMod() {
         </div>
       </div>
 
-      {/* Datos Autocompletados */}
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Unidad Médica" value="Hospital General San Felipe del Progreso" />
-            <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-            <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-          </div>
-        </div>
-      </div>
+      <SectionQuickNav sections={SECCIONES_GABINETE} ariaLabel="Apartados de solicitud de gabinete" watchKey={loading} />
 
-      {/* Banner Modo Edición */}
-      {isEdit && (
-        <div style={{
-          background: '#eff6ff',
-          border: '1px solid #93c5fd',
-          borderRadius: 8,
-          padding: '12px 16px',
-          marginBottom: 'var(--space-md)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          color: '#1e40af',
-          fontSize: 13
-        }}>
-          <CheckCircle2 size={18} color="#2563eb" />
-          <div>
-            <strong>Modo Edición:</strong> Estudio de Gabinete previamente registrado. Puede modificar la solicitud o la interpretación radiológica y actualizar los datos.
+      <div className="hc-unified-form">
+        {/* 1. Datos Autocompletados */}
+        <section id="gab-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Campos Autocompletados del Maestro de Pacientes (Solo Lectura)</h3>
           </div>
-        </div>
-      )}
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Unidad Médica" value="Hospital General San Felipe del Progreso" />
+              <AutoField label="Paciente" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+              <AutoField label="Expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
+            </div>
+          </div>
+        </section>
 
-      <form id="form-gabinete" onSubmit={handleSubmit}>
-        {/* SECCIÓN I: SOLICITUD */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0 }}>I. Solicitud Clínica (Personal Médico Solicitante)</h3>
+        {/* Banner Modo Edición */}
+        {isEdit && (
+          <div style={{
+            background: '#eff6ff',
+            border: '1px solid #93c5fd',
+            borderRadius: 8,
+            padding: '12px 16px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            color: '#1e40af',
+            fontSize: 13
+          }}>
+            <CheckCircle2 size={18} color="#2563eb" />
+            <div>
+              <strong>Modo Edición:</strong> Estudio de Gabinete previamente registrado. Puede modificar la solicitud o la interpretación radiológica y actualizar los datos.
+            </div>
           </div>
+        )}
+
+        <form id="form-gabinete" className="hc-unified-form" onSubmit={handleSubmit}>
+          {/* 2: SOLICITUD */}
+          <section id="gab-solicitud" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">2</span>
+              <h3 style={{ margin: 0 }}>Solicitud Clínica (Personal Médico Solicitante)</h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div className="form-group">
@@ -273,13 +284,14 @@ export default function SolicitudGabineteMod() {
               </div>
             </div>
           </div>
-        </div>
+          </section>
 
-        {/* SECCIÓN II: INTERPRETACIÓN RADIOLÓGICA */}
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ background: '#f8fafc' }}>
-            <h3 style={{ margin: 0, color: '#0f3f2f' }}>II. Interpretación Radiológica (Personal de Imagenología)</h3>
-          </div>
+          {/* 3: INTERPRETACIÓN RADIOLÓGICA */}
+          <section id="gab-interpretacion" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+              <span className="hc-card-step" aria-hidden="true">3</span>
+              <h3 style={{ margin: 0, color: '#0f3f2f' }}>Interpretación Radiológica (Personal de Imagenología)</h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div className="form-group">
@@ -334,26 +346,27 @@ export default function SolicitudGabineteMod() {
               </div>
             </div>
           </div>
-        </div>
+          </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {isEdit && (
-              <button 
-                type="button" 
-                onClick={handleDelete} 
-                className="btn btn-danger" 
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Trash2 size={16} /> Eliminar Registro
+          <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 12 }}>
+              {isEdit && (
+                <button 
+                  type="button" 
+                  onClick={handleDelete} 
+                  className="btn btn-danger" 
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                >
+                  <Trash2 size={16} /> Eliminar Registro
+                </button>
+              )}
+              <button type="submit" className="btn btn-success" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar Solicitud / Interpretación' : 'Guardar Solicitud / Interpretación')}
               </button>
-            )}
-            <button type="submit" className="btn btn-success" disabled={saving} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar Solicitud / Interpretación' : 'Guardar Solicitud / Interpretación')}
-            </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

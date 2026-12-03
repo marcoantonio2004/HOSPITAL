@@ -2,9 +2,17 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { notaIngreso } from '../../services/api';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { Save, FileText, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_INGRESO = [
+  { id: 'ing-subjetivo', num: '1', label: 'S — Subjetivo' },
+  { id: 'ing-objetivo', num: '2', label: 'O — Objetivo' },
+  { id: 'ing-analisis', num: '3', label: 'A — Análisis' },
+  { id: 'ing-plan', num: '4', label: 'P — Plan' },
+];
 
 export default function NotaIngresoMod() {
   const { id } = useParams();
@@ -105,33 +113,66 @@ export default function NotaIngresoMod() {
         </div>
       )}
 
-      <form id="form-nota-ingreso" onSubmit={handleSubmit}>
-        <div className="card">
-          <div className="card-header"><h3>Formato SOAP</h3></div>
+      <SectionQuickNav sections={SECCIONES_INGRESO} ariaLabel="Apartados de la nota de ingreso SOAP" watchKey={loading} />
+
+      <form id="form-nota-ingreso" className="hc-unified-form" onSubmit={handleSubmit}>
+        <section id="ing-subjetivo" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3>S — Subjetivo (lo que refiere el paciente)</h3>
+          </div>
           <div className="card-body">
-            <div className="form-group full-width" style={{ marginBottom: 'var(--space-md)' }}>
-              <label><strong>S</strong> — Subjetivo (lo que refiere el paciente)</label>
-              <textarea value={form.subjetivo} onChange={(e) => setForm(p => ({...p, subjetivo: e.target.value}))}
-                placeholder="Motivo de consulta, sintomas, evolucion..." style={{minHeight:100}} />
-            </div>
-            <div className="form-group full-width" style={{ marginBottom: 'var(--space-md)' }}>
-              <label><strong>O</strong> — Objetivo (hallazgos de exploracion y estudios)</label>
-              <textarea value={form.objetivo} onChange={(e) => setForm(p => ({...p, objetivo: e.target.value}))}
-                placeholder="Signos vitales, hallazgos de exploracion fisica, resultados de estudios..." style={{minHeight:100}} />
-            </div>
-            <div className="form-group full-width" style={{ marginBottom: 'var(--space-md)' }}>
-              <label><strong>A</strong> — Analisis (razonamiento clinico)</label>
-              <textarea value={form.analisis} onChange={(e) => setForm(p => ({...p, analisis: e.target.value}))}
-                placeholder="Correlacion clinica, diagnostico diferencial..." style={{minHeight:100}} />
-            </div>
             <div className="form-group full-width">
-              <label><strong>P</strong> — Plan</label>
-              <textarea value={form.plan} onChange={(e) => setForm(p => ({...p, plan: e.target.value}))}
+              <label htmlFor="ing-s">Motivo de consulta, síntomas y evolución</label>
+              <textarea id="ing-s" value={form.subjetivo} onChange={(e) => setForm(p => ({...p, subjetivo: e.target.value}))}
+                placeholder="Motivo de consulta, síntomas, evolución..." style={{minHeight:100}} />
+            </div>
+          </div>
+        </section>
+
+        <section id="ing-objetivo" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">2</span>
+            <h3>O — Objetivo (exploración física y estudios)</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-group full-width">
+              <label htmlFor="ing-o">Signos vitales, hallazgos físicos y resultados</label>
+              <textarea id="ing-o" value={form.objetivo} onChange={(e) => setForm(p => ({...p, objetivo: e.target.value}))}
+                placeholder="Signos vitales, hallazgos de exploración física, resultados de estudios..." style={{minHeight:100}} />
+            </div>
+          </div>
+        </section>
+
+        <section id="ing-analisis" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">3</span>
+            <h3>A — Análisis (razonamiento clínico)</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-group full-width">
+              <label htmlFor="ing-a">Correlación clínica y diagnóstico diferencial</label>
+              <textarea id="ing-a" value={form.analisis} onChange={(e) => setForm(p => ({...p, analisis: e.target.value}))}
+                placeholder="Correlación clínica, diagnóstico diferencial..." style={{minHeight:100}} />
+            </div>
+          </div>
+        </section>
+
+        <section id="ing-plan" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">4</span>
+            <h3>P — Plan de manejo</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-group full-width">
+              <label htmlFor="ing-p">Tratamiento, estudios e interconsultas</label>
+              <textarea id="ing-p" value={form.plan} onChange={(e) => setForm(p => ({...p, plan: e.target.value}))}
                 placeholder="Plan de tratamiento, estudios, interconsultas..." style={{minHeight:100}} />
             </div>
           </div>
-        </div>
-        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', marginTop:'var(--space-lg)' }}>
+        </section>
+
+        <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

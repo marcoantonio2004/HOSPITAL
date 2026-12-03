@@ -4,6 +4,20 @@ import { sinba16, encuentro as encuentroApi, openOfficialPdf } from '../../servi
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
+
+const SECCIONES_SINBA16 = [
+  { id: 's16-identificacion', num: '1', label: 'Identificación' },
+  { id: 's16-prehosp', num: '2', label: 'Prehospitalaria' },
+  { id: 's16-triage', num: '3', label: 'Triage y motivo' },
+  { id: 's16-reproductiva', num: '4', label: 'Salud reproductiva' },
+  { id: 's16-diagnosticos', num: '5', label: 'Diagnósticos CIE-10' },
+  { id: 's16-lesiones', num: '6', label: 'Causa externa' },
+  { id: 's16-interconsultas', num: '7', label: 'Interconsultas' },
+  { id: 's16-procedimientos', num: '8', label: 'Procedimientos' },
+  { id: 's16-medicamentos', num: '9', label: 'Medicamentos' },
+  { id: 's16-medico', num: '10', label: 'Médico responsable' },
+];
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   Siren,
@@ -400,13 +414,16 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
       )}
 
+      <SectionQuickNav sections={SECCIONES_SINBA16} ariaLabel="Apartados de Hoja Diaria de Urgencias SINBA-16" watchKey={loading} />
+
       {/* Datos del Maestro de Pacientes (Autocompletados y Solo Lectura) */}
-      <div className="card" style={{ marginBottom: 20, border: '1px solid #cbd5e1' }}>
+      <div id="s16-identificacion" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20, border: '1px solid #cbd5e1' }}>
         <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#1e293b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="hc-card-step" aria-hidden="true">1</span>
               <FileText size={16} color="#0f3f2f" />
-              1. Identificación del Paciente y Unidad (Autocompletado desde Expediente)
+              Identificación del Paciente y Unidad (Autocompletado desde Expediente)
             </h3>
             <span style={{ fontSize: 11, padding: '2px 8px', background: '#e2e8f0', borderRadius: 4, color: '#475569', fontWeight: 600 }}>
               NOM-004 / DGIS SEUL-2026
@@ -433,10 +450,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
 
       <form id="form-sinba16" onSubmit={handleSubmit}>
         {/* BLOQUE 1: ATENCIÓN PREHOSPITALARIA Y TIEMPOS */}
-        <div className="card" style={{ marginBottom: 20 }}>
+        <div id="s16-prehosp" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Clock size={16} /> 2. Atención Prehospitalaria, Tiempos de Traslado e Ingreso
+              <span className="hc-card-step" aria-hidden="true">2</span>
+              <Clock size={16} /> Atención Prehospitalaria, Tiempos de Traslado e Ingreso
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -488,10 +506,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 2: CLASIFICACIÓN DE TRIAGE, MOTIVO Y CAMA */}
-        <div className="card" style={{ marginBottom: 20 }}>
+        <div id="s16-triage" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={16} /> 3. Triage, Clasificación del Motivo y Ubicación en Urgencias
+              <span className="hc-card-step" aria-hidden="true">3</span>
+              <Activity size={16} /> Triage, Clasificación del Motivo y Ubicación en Urgencias
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -575,10 +594,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 3: SALUD REPRODUCTIVA (MUJERES EN EDAD FÉRTIL) */}
-        <div className="card" style={{ marginBottom: 20, borderLeft: esMujer ? '4px solid #db2777' : undefined }}>
+        <div id="s16-reproductiva" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20, borderLeft: esMujer ? '4px solid #db2777' : undefined }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#be185d', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Baby size={16} /> 4. Salud Reproductiva (Mujeres de 10 a 54 años)
+              <span className="hc-card-step" aria-hidden="true">4</span>
+              <Baby size={16} /> Salud Reproductiva (Mujeres de 10 a 54 años)
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -614,10 +634,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 4: DIAGNÓSTICO PRINCIPAL Y COMORBILIDADES */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s16-diagnosticos" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Stethoscope size={16} /> 5. Diagnósticos al Egreso y Codificación CIE-10 (DGIS SEUL-2026)
+              <span className="hc-card-step" aria-hidden="true">5</span>
+              <Stethoscope size={16} /> Diagnósticos al Egreso y Codificación CIE-10 (DGIS SEUL-2026)
             </h3>
             <span style={{ fontSize: 11.5, color: '#64748b' }}>Afección principal obligatoria + hasta 5 comorbilidades</span>
           </div>
@@ -714,10 +735,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 5: CAUSA EXTERNA Y HOJA DE LESIONES / VIOLENCIA */}
-        <div className="card" style={{ marginBottom: 20 }}>
+        <div id="s16-lesiones" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <AlertTriangle size={16} color="#d97706" /> 6. Causa Externa de Traumatismos y Notificación de Lesiones / Violencia
+              <span className="hc-card-step" aria-hidden="true">6</span>
+              <AlertTriangle size={16} color="#d97706" /> Causa Externa de Traumatismos y Notificación de Lesiones / Violencia
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -760,10 +782,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 6: INTERCONSULTAS SOLICITADAS EN URGENCIAS */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s16-interconsultas" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <HeartPulse size={16} /> 7. Interconsultas Solicitadas en Urgencias (Hasta 3 en Formato DGIS)
+              <span className="hc-card-step" aria-hidden="true">7</span>
+              <HeartPulse size={16} /> Interconsultas Solicitadas en Urgencias (Hasta 3 en Formato DGIS)
             </h3>
             {form.interconsultas_urgencias.length < 3 && (
               <button
@@ -880,10 +903,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 7: PROCEDIMIENTOS REALIZADOS EN URGENCIAS (CIE-9 MC) */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s16-procedimientos" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={16} /> 8. Procedimientos Realizados en Urgencias (CIE-9 MC) — Hasta 5
+              <span className="hc-card-step" aria-hidden="true">8</span>
+              <Activity size={16} /> Procedimientos Realizados en Urgencias (CIE-9 MC) — Hasta 5
             </h3>
             {form.procedimientos_realizados.length < 5 && (
               <button
@@ -945,10 +969,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 8: MEDICAMENTOS ADMINISTRADOS EN URGENCIAS */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s16-medicamentos" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Pill size={16} /> 9. Medicamentos Administrados en Urgencias — Hasta 6
+              <span className="hc-card-step" aria-hidden="true">9</span>
+              <Pill size={16} /> Medicamentos Administrados en Urgencias — Hasta 6
             </h3>
             {form.medicamentos_administrados.length < 6 && (
               <button
@@ -1010,10 +1035,11 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         </div>
 
         {/* BLOQUE 9: MÉDICO RESPONSABLE */}
-        <div className="card" style={{ marginBottom: 30 }}>
+        <div id="s16-medico" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 30 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Stethoscope size={16} /> 10. Médico Responsable de la Atención en Urgencias
+              <span className="hc-card-step" aria-hidden="true">10</span>
+              <Stethoscope size={16} /> Médico Responsable de la Atención en Urgencias
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>

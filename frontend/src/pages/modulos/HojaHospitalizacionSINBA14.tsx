@@ -4,6 +4,16 @@ import { sinba14, encuentro as encuentroApi, openOfficialPdf } from '../../servi
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
+
+const SECCIONES_SINBA14 = [
+  { id: 's14-identificacion', num: '1', label: 'Identificación' },
+  { id: 's14-estancia', num: '2', label: 'Admisión y estancia' },
+  { id: 's14-obstetrica', num: '3', label: 'Salud reproductiva' },
+  { id: 's14-diagnosticos', num: '4', label: 'Diagnósticos CIE-10' },
+  { id: 's14-procedimientos', num: '5', label: 'Procedimientos CIE-9' },
+  { id: 's14-medico', num: '6', label: 'Médico responsable' },
+];
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   Building2,
@@ -357,13 +367,16 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
       )}
 
+      <SectionQuickNav sections={SECCIONES_SINBA14} ariaLabel="Apartados de Hoja de Hospitalización SINBA-14" watchKey={loading} />
+
       {/* Datos Autocompletados desde Maestro */}
-      <div className="card" style={{ marginBottom: 20, border: '1px solid #cbd5e1' }}>
+      <div id="s14-identificacion" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20, border: '1px solid #cbd5e1' }}>
         <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#1e293b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span className="hc-card-step" aria-hidden="true">1</span>
               <FileText size={16} color="#0f3f2f" />
-              1. Identificación del Paciente y Unidad (Autocompletado desde Expediente)
+              Identificación del Paciente y Unidad (Autocompletado desde Expediente)
             </h3>
             <span style={{ fontSize: 11, padding: '2px 8px', background: '#e2e8f0', borderRadius: 4, color: '#475569', fontWeight: 600 }}>
               NOM-004 / DGIS SEUL-2026
@@ -392,10 +405,11 @@ export default function HojaHospitalizacionSINBA14Mod() {
 
       <form id="form-sinba14" onSubmit={handleSubmit}>
         {/* BLOQUE 1: ADMISIÓN, SOMATOMETRÍA Y ESTANCIA */}
-        <div className="card" style={{ marginBottom: 20 }}>
+        <div id="s14-estancia" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Bed size={16} /> 2. Admisión, Somatometría y Estancia Hospitalaria
+              <span className="hc-card-step" aria-hidden="true">2</span>
+              <Bed size={16} /> Admisión, Somatometría y Estancia Hospitalaria
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -519,10 +533,11 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
 
         {/* BLOQUE 2: SALUD REPRODUCTIVA E HISTORIA GINECO-OBSTÉTRICA */}
-        <div className="card" style={{ marginBottom: 20, borderLeft: esMujer ? '4px solid #db2777' : undefined }}>
+        <div id="s14-obstetrica" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20, borderLeft: esMujer ? '4px solid #db2777' : undefined }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#be185d', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Baby size={16} /> 3. Salud Reproductiva e Historia Gineco-obstétrica (Mujeres en Edad Fértil 10 a 54 años)
+              <span className="hc-card-step" aria-hidden="true">3</span>
+              <Baby size={16} /> Salud Reproductiva e Historia Gineco-obstétrica (Mujeres en Edad Fértil 10 a 54 años)
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>
@@ -646,10 +661,11 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
 
         {/* BLOQUE 3: DIAGNÓSTICO PRINCIPAL Y COMORBILIDADES (CIE-10) */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s14-diagnosticos" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Stethoscope size={16} /> 4. Diagnósticos al Egreso y Codificación CIE-10 (DGIS SEUL-2026)
+              <span className="hc-card-step" aria-hidden="true">4</span>
+              <Stethoscope size={16} /> Diagnósticos al Egreso y Codificación CIE-10 (DGIS SEUL-2026)
             </h3>
             <span style={{ fontSize: 11.5, color: '#64748b' }}>Afección principal obligatoria + hasta 6 comorbilidades</span>
           </div>
@@ -780,10 +796,11 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
 
         {/* BLOQUE 4: PROCEDIMIENTOS QUIRÚRGICOS Y ANESTESIA (CIE-9 MC) */}
-        <div className="card" style={{ marginBottom: 20 }}>
-          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div id="s14-procedimientos" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 20 }}>
+          <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={16} /> 5. Procedimientos Quirúrgicos y Obstétricos Realizados (CIE-9 MC) — Hasta 8
+              <span className="hc-card-step" aria-hidden="true">5</span>
+              <Activity size={16} /> Procedimientos Quirúrgicos y Obstétricos Realizados (CIE-9 MC) — Hasta 8
             </h3>
             {form.procedimientos_quirurgicos.length < 8 && (
               <button
@@ -893,10 +910,11 @@ export default function HojaHospitalizacionSINBA14Mod() {
         </div>
 
         {/* BLOQUE 5: MÉDICO RESPONSABLE DEL EGRESO */}
-        <div className="card" style={{ marginBottom: 30 }}>
+        <div id="s14-medico" tabIndex={-1} className="card hc-section-card" style={{ marginBottom: 30 }}>
           <div className="card-header" style={{ background: '#f8fafc', padding: '12px 18px', borderBottom: '1px solid #e2e8f0' }}>
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#0f3f2f', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Stethoscope size={16} /> 6. Médico Responsable del Egreso Hospitalario
+              <span className="hc-card-step" aria-hidden="true">6</span>
+              <Stethoscope size={16} /> Médico Responsable del Egreso Hospitalario
             </h3>
           </div>
           <div className="card-body" style={{ padding: 18 }}>

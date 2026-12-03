@@ -4,10 +4,18 @@ import { notaEgreso, encuentro as encuentroApi, openOfficialPdf } from '../../se
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { LogOut, Save, Printer, Lock, CheckCircle2, Trash2, FileText, UserCheck } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_EGRESO = [
+  { id: 'egreso-paciente', num: '1', label: 'Identificación' },
+  { id: 'egreso-datos', num: '2', label: 'Ingreso y egreso' },
+  { id: 'egreso-clinico', num: '3', label: 'Secciones clínicas' },
+  { id: 'egreso-medico', num: '4', label: 'Médico responsable' },
+];
 
 export default function NotaEgresoMod() {
   const { id } = useParams();
@@ -238,31 +246,36 @@ export default function NotaEgresoMod() {
         </div>
       )}
 
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Identificación de la o el paciente (autocompletado del expediente)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Nombre completo" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData, '--')} />
-            <AutoField label="Municipio" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
-            <AutoField label="Teléfono" value={pacienteData?.telefono || '--'} />
-          </div>
-        </div>
-      </div>
+      <SectionQuickNav sections={SECCIONES_EGRESO} ariaLabel="Apartados de la nota de egreso" watchKey={loading} />
 
-      <form id="form-nota-egreso" onSubmit={handleSubmit}>
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <FileText size={18} />
-              Datos del ingreso y del egreso
-            </h3>
+      <div className="hc-unified-form">
+        <section id="egreso-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Identificación de la o el paciente (autocompletado del expediente)</h3>
           </div>
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Nombre completo" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData, '--')} />
+              <AutoField label="Municipio" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
+              <AutoField label="Teléfono" value={pacienteData?.telefono || '--'} />
+            </div>
+          </div>
+        </section>
+
+        <form id="form-nota-egreso" className="hc-unified-form" onSubmit={handleSubmit}>
+          <section id="egreso-datos" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">2</span>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <FileText size={18} />
+                Datos del ingreso y del egreso
+              </h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
               <div className="form-group">
@@ -354,12 +367,13 @@ export default function NotaEgresoMod() {
               </div>
             </div>
           </div>
-        </div>
+          </section>
 
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0 }}>Secciones clínicas oficiales de la nota de egreso</h3>
-          </div>
+          <section id="egreso-clinico" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">3</span>
+              <h3 style={{ margin: 0 }}>Secciones clínicas oficiales de la nota de egreso</h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: '1fr', gap: 14 }}>
               <div className="form-group full-width">
@@ -455,15 +469,16 @@ export default function NotaEgresoMod() {
               </div>
             </div>
           </div>
-        </div>
+          </section>
 
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <UserCheck size={18} />
-              Médico responsable del egreso
-            </h3>
-          </div>
+          <section id="egreso-medico" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">4</span>
+              <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <UserCheck size={18} />
+                Médico responsable del egreso
+              </h3>
+            </div>
           <div className="card-body">
             <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
               <div className="form-group">
@@ -499,21 +514,22 @@ export default function NotaEgresoMod() {
               <strong>Firma autógrafa obligatoria:</strong> Conforme a la NOM-004-SSA3-2012, la firma física y sello del médico responsable son obligatorios al imprimir la nota de egreso. No está permitido firmar digitalmente ni mediante huella electrónica.
             </div>
           </div>
-        </div>
+          </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
-          <div style={{ display: 'flex', gap: 12 }}>
-            {isEdit && (
-              <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Trash2 size={16} /> Eliminar registro
+          <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
+            <div style={{ display: 'flex', gap: 12 }}>
+              {isEdit && (
+                <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Trash2 size={16} /> Eliminar registro
+                </button>
+              )}
+              <button type="submit" className="btn btn-success" disabled={saving || estaBloqueado} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar nota de egreso' : 'Guardar y registrar nota de egreso')}
               </button>
-            )}
-            <button type="submit" className="btn btn-success" disabled={saving || estaBloqueado} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <Save size={16} /> {saving ? 'Guardando...' : (isEdit ? 'Actualizar nota de egreso' : 'Guardar y registrar nota de egreso')}
-            </button>
+            </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { interconsultas, openOfficialPdf } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { Save, Plus, Trash2, Stethoscope, Edit3, CheckCircle2, Printer } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -188,14 +189,25 @@ export default function InterconsultasMod() {
         </div>
       </div>
 
-      {showForm && (
-        <form id="form-interconsulta" onSubmit={handleCreate}>
-          <div className="card" style={{ marginBottom:'var(--space-md)', border: editingId ? '2px solid #047857' : undefined }}>
-            <div className="card-header" style={{ background: editingId ? '#047857' : undefined, color: editingId ? '#fff' : undefined }}>
-              <h3 style={{ margin:0, color: editingId ? '#fff' : undefined, display: 'flex', alignItems: 'center', gap: 8 }}>
-                {editingId ? <><Edit3 size={18} /> Editando Interconsulta</> : 'Nueva Interconsulta'}
-              </h3>
-            </div>
+      <SectionQuickNav
+        sections={[
+          ...(showForm ? [{ id: 'ic-captura', num: '1', label: editingId ? 'Editar solicitud' : 'Nueva solicitud' }] : []),
+          { id: 'ic-historial', num: showForm ? '2' : '1', label: `Interconsultas (${lista.length})` },
+        ]}
+        ariaLabel="Apartados de interconsultas médicas"
+        watchKey={`${loading}-${showForm}-${lista.length}`}
+      />
+
+      <div className="hc-unified-form">
+        {showForm && (
+          <form id="form-interconsulta" className="hc-unified-form" onSubmit={handleCreate}>
+            <section id="ic-captura" tabIndex={-1} className="card hc-section-card" style={{ border: editingId ? '2px solid #047857' : undefined }}>
+              <div className="card-header hc-section-header" style={{ background: editingId ? '#047857' : undefined, color: editingId ? '#fff' : undefined }}>
+                <span className="hc-card-step" style={editingId ? { background: 'rgba(255,255,255,0.22)' } : undefined} aria-hidden="true">1</span>
+                <h3 style={{ margin:0, color: editingId ? '#fff' : undefined, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  {editingId ? <><Edit3 size={18} /> Editando Interconsulta</> : 'Nueva Interconsulta'}
+                </h3>
+              </div>
             <div className="card-body">
               {editingId && (
                 <div style={{ padding: '8px 12px', background: '#ecfdf5', border: '1px solid #6ee7b7', borderRadius: 6, marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -252,18 +264,21 @@ export default function InterconsultasMod() {
                 </div>
               </div>
             </div>
-          </div>
-          <div style={{ display:'flex', justifyContent:'flex-end', gap:8, marginBottom:'var(--space-lg)' }}>
-            <button type="button" className="btn btn-secondary" onClick={handleCancel}>Cancelar</button>
-            <button type="submit" className="btn btn-success" disabled={saving}>
-              {saving ? 'Guardando...' : (editingId ? <><Save size={14}/> Actualizar Interconsulta</> : <><Save size={14}/> Guardar</>)}
-            </button>
-          </div>
-        </form>
-      )}
+            </section>
+            <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-secondary" onClick={handleCancel}>Cancelar</button>
+              <button type="submit" className="btn btn-success" disabled={saving}>
+                {saving ? 'Guardando...' : (editingId ? <><Save size={14}/> Actualizar Interconsulta</> : <><Save size={14}/> Guardar</>)}
+              </button>
+            </div>
+          </form>
+        )}
 
-      <div className="card">
-        <div className="card-header"><h3>Interconsultas ({lista.length})</h3></div>
+        <section id="ic-historial" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">{showForm ? 2 : 1}</span>
+            <h3>Interconsultas ({lista.length})</h3>
+          </div>
         <div className="card-body">
           {lista.length === 0 ? (
             <div className="empty-state"><p>Sin interconsultas</p></div>
@@ -294,6 +309,7 @@ export default function InterconsultasMod() {
             </div>
           )}
         </div>
+        </section>
       </div>
     </div>
   );

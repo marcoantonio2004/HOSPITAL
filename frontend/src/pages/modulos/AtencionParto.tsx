@@ -2,9 +2,16 @@ import { useState, useEffect, FormEvent } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { atencionParto } from '../../services/api';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { Save, Baby, CheckCircle2, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
+
+const SECCIONES_PARTO = [
+  { id: 'parto-procedimiento', num: '1', label: 'Fecha y técnica' },
+  { id: 'parto-hallazgos', num: '2', label: 'Hallazgos y gasas' },
+  { id: 'parto-postparto', num: '3', label: 'Postparto y observaciones' },
+];
 
 export default function AtencionPartoMod() {
   const { id } = useParams();
@@ -117,26 +124,54 @@ export default function AtencionPartoMod() {
         </div>
       )}
 
-      <form id="form-atencion-parto" onSubmit={handleSubmit}>
-        <div className="card">
-          <div className="card-header"><h3>Nota Operatoria</h3></div>
+      <SectionQuickNav sections={SECCIONES_PARTO} ariaLabel="Apartados de atención de parto" watchKey={loading} />
+
+      <form id="form-atencion-parto" className="hc-unified-form" onSubmit={handleSubmit}>
+        <section id="parto-procedimiento" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3>Fecha, indicación y técnica operatoria</h3>
+          </div>
           <div className="card-body">
             <div className="form-grid">
               <div className="form-group"><label>Fecha y Hora del Parto</label><input type="datetime-local" value={form.fecha_hora_parto} onChange={(e)=>setForm(p=>({...p,fecha_hora_parto:e.target.value}))}/></div>
-              <div className="form-group"><label>Perdida Hematica (ml)</label><input type="number" value={form.perdida_hematica_ml} onChange={(e)=>setForm(p=>({...p,perdida_hematica_ml:e.target.value}))}/></div>
-              <div className="form-group full-width"><label>Indicacion del Parto</label><textarea value={form.indicacion_parto} onChange={(e)=>setForm(p=>({...p,indicacion_parto:e.target.value}))} placeholder="Indicacion medica del parto..."/></div>
-              <div className="form-group full-width"><label>Tecnica Quirurgica</label><textarea value={form.tecnica_quirurgica} onChange={(e)=>setForm(p=>({...p,tecnica_quirurgica:e.target.value}))} placeholder="Descripcion de la tecnica..." style={{minHeight:80}}/></div>
+              <div className="form-group"><label>Pérdida Hemática (ml)</label><input type="number" value={form.perdida_hematica_ml} onChange={(e)=>setForm(p=>({...p,perdida_hematica_ml:e.target.value}))}/></div>
+              <div className="form-group full-width"><label>Indicación del Parto</label><textarea value={form.indicacion_parto} onChange={(e)=>setForm(p=>({...p,indicacion_parto:e.target.value}))} placeholder="Indicación médica del parto..."/></div>
+              <div className="form-group full-width"><label>Técnica Quirúrgica</label><textarea value={form.tecnica_quirurgica} onChange={(e)=>setForm(p=>({...p,tecnica_quirurgica:e.target.value}))} placeholder="Descripción de la técnica..." style={{minHeight:80}}/></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="parto-hallazgos" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">2</span>
+            <h3>Hallazgos, complicaciones y conteo de gasas</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-grid">
               <div className="form-group full-width"><label>Hallazgos</label><textarea value={form.hallazgos} onChange={(e)=>setForm(p=>({...p,hallazgos:e.target.value}))}/></div>
               <div className="form-group full-width"><label>Complicaciones</label><textarea value={form.complicaciones} onChange={(e)=>setForm(p=>({...p,complicaciones:e.target.value}))}/></div>
-              <div className="form-group"><label>Gasas Completas</label><label className="checkbox-row"><input type="checkbox" checked={form.gasas_completas} onChange={(e)=>setForm(p=>({...p,gasas_completas:e.target.checked}))}/> Si</label></div>
+              <div className="form-group"><label>Gasas Completas</label><label className="checkbox-row"><input type="checkbox" checked={form.gasas_completas} onChange={(e)=>setForm(p=>({...p,gasas_completas:e.target.checked}))}/> Sí</label></div>
               <div className="form-group"><label>Gasas Contadas</label><input type="number" value={form.gasas_contadas} onChange={(e)=>setForm(p=>({...p,gasas_contadas:e.target.value}))}/></div>
               <div className="form-group"><label>Gasas Esperadas</label><input type="number" value={form.gasas_esperadas} onChange={(e)=>setForm(p=>({...p,gasas_esperadas:e.target.value}))}/></div>
-              <div className="form-group full-width"><label>Metodo Planificacion Postparto</label><input value={form.metodo_planificacion_postparto} onChange={(e)=>setForm(p=>({...p,metodo_planificacion_postparto:e.target.value}))}/></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="parto-postparto" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">3</span>
+            <h3>Planificación postparto y observaciones</h3>
+          </div>
+          <div className="card-body">
+            <div className="form-grid">
+              <div className="form-group full-width"><label>Método Planificación Postparto</label><input value={form.metodo_planificacion_postparto} onChange={(e)=>setForm(p=>({...p,metodo_planificacion_postparto:e.target.value}))}/></div>
               <div className="form-group full-width"><label>Observaciones</label><textarea value={form.observaciones} onChange={(e)=>setForm(p=>({...p,observaciones:e.target.value}))}/></div>
             </div>
           </div>
-        </div>
-        <div style={{ display:'flex', justifyContent:'flex-end', alignItems:'center', marginTop:'var(--space-lg)' }}>
+        </section>
+
+        <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
           <div style={{ display: 'flex', gap: 10 }}>
             {isEdit && (
               <button type="button" onClick={handleDelete} className="btn btn-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>

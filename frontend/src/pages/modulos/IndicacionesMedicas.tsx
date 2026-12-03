@@ -4,6 +4,7 @@ import { hojaIndicaciones, encuentro as encuentroApi, openOfficialPdf } from '..
 import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { Syringe, Save, Plus, Printer, ShieldAlert, Edit3, Trash2, Activity } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -212,29 +213,45 @@ export default function IndicacionesMedicasMod() {
         </div>
       </div>
 
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Identificación de la o el paciente (autocompletado del expediente)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Nombre completo" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-            <AutoField label="Alergias" value={pacienteData?.alergias || 'Negadas'} />
+      <SectionQuickNav
+        sections={[
+          { id: 'ind-paciente', num: '1', label: 'Identificación' },
+          { id: 'ind-hoja', num: '2', label: 'Hoja y signos vitales' },
+          ...(showOrdenForm ? [{ id: 'ind-nueva', num: '3', label: editingOrdenId ? 'Editar indicación' : 'Nueva indicación' }] : []),
+          { id: 'ind-lista', num: showOrdenForm ? '4' : '3', label: `Indicaciones (${ordenesList.length})` },
+        ]}
+        ariaLabel="Apartados de indicaciones médicas"
+        watchKey={`${loading}-${showOrdenForm}-${ordenesList.length}`}
+      />
+
+      <div className="hc-unified-form">
+        <div id="ind-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Identificación de la o el paciente (autocompletado del expediente)</h3>
+          </div>
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Nombre completo" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="Núm. expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
+              <AutoField label="CURP" value={pacienteData?.curp || '--'} />
+              <AutoField label="Alergias" value={pacienteData?.alergias || 'Negadas'} />
+            </div>
           </div>
         </div>
-      </div>
 
-      <form onSubmit={handleSaveHeader}>
-        <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-          <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Activity size={18} />
-              Datos de la hoja y signos vitales
-            </h3>
+        <form onSubmit={handleSaveHeader}>
+          <div id="ind-hoja" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+              <div className="hc-section-header">
+                <span className="hc-card-step" aria-hidden="true">2</span>
+                <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Activity size={18} />
+                  Datos de la hoja y signos vitales
+                </h3>
+              </div>
             <button type="submit" className="btn btn-primary btn-sm" disabled={savingHeader} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
               <Save size={14} /> {savingHeader ? 'Guardando...' : 'Guardar datos de la hoja'}
             </button>
@@ -360,8 +377,9 @@ export default function IndicacionesMedicasMod() {
 
       {showOrdenForm && (
         <form onSubmit={handleSaveOrden}>
-          <div className="card" style={{ marginBottom: 'var(--space-md)', border: '2px solid #0f3f2f' }}>
-            <div className="card-header" style={{ background: '#0f3f2f', color: '#fff' }}>
+          <div id="ind-nueva" tabIndex={-1} className="card hc-section-card" style={{ border: '2px solid #0f3f2f' }}>
+            <div className="card-header hc-section-header" style={{ background: '#0f3f2f', color: '#fff' }}>
+              <span className="hc-card-step" style={{ background: 'rgba(255,255,255,0.22)' }} aria-hidden="true">3</span>
               <h3 style={{ margin: 0, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
                 {editingOrdenId ? <><Edit3 size={18} /> Modificar indicación médica</> : <><Plus size={18} /> Anexar nueva indicación médica</>}
               </h3>
@@ -442,9 +460,12 @@ export default function IndicacionesMedicasMod() {
         </form>
       )}
 
-      <div className="card">
-        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ margin: 0 }}>Indicaciones médicas registradas ({ordenesList.length})</h3>
+      <div id="ind-lista" tabIndex={-1} className="card hc-section-card">
+        <div className="card-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          <div className="hc-section-header">
+            <span className="hc-card-step" aria-hidden="true">{showOrdenForm ? 4 : 3}</span>
+            <h3 style={{ margin: 0 }}>Indicaciones médicas registradas ({ordenesList.length})</h3>
+          </div>
           <span style={{ fontSize: 12, color: '#64748b' }}>Formato oficial 208C0101100000L-047-19</span>
         </div>
         <div className="card-body">
@@ -516,6 +537,7 @@ export default function IndicacionesMedicasMod() {
             <span style={{ fontWeight: 600 }}>208C0101100000L-047-19</span>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

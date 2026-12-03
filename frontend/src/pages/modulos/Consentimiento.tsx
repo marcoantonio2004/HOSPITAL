@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { consentimientos, encuentro as encuentroApi, openOfficialPdf } from '../../services/api';
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
+import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import { FileText, Save, Plus, Trash2, Edit3, CheckCircle2, AlertCircle, Printer } from 'lucide-react';
@@ -260,31 +261,52 @@ export default function ConsentimientoMod() {
         </div>
       )}
 
-      {/* Tarjeta de Datos Maestros del Paciente */}
-      <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-        <div className="card-header" style={{ background: '#f8fafc' }}>
-          <h3 style={{ margin: 0, fontSize: 13, color: '#334155' }}>Ficha de Identificación del Paciente (Autocompletado Oficial)</h3>
-        </div>
-        <div className="card-body">
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-            <AutoField label="Nombre de la o del Paciente" value={formatNombrePaciente(pacienteData)} />
-            <AutoField label="Núm. de Expediente" value={pacienteData?.expediente_clinico || '--'} />
-            <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData.fecha_nacimiento).substring(0, 10) : '--'} />
-            <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
-            <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="Estado Civil" value={pacienteData?.estado_civil || 'No especificado'} />
-            <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData)} />
-          </div>
-        </div>
-      </div>
+      <SectionQuickNav
+        sections={[
+          { id: 'cons-paciente', num: '1', label: 'Identificación' },
+          ...(showForm
+            ? [
+                { id: 'cons-atencion', num: '2', label: 'Datos de atención' },
+                { id: 'cons-procedimientos', num: '3', label: 'Procedimientos y riesgos' },
+                { id: 'cons-firmas', num: '4', label: 'Firmas y testigos' },
+              ]
+            : []),
+          ...(lista.length > 0
+            ? [{ id: 'cons-historial', num: showForm ? '5' : '2', label: `Historial (${lista.length})` }]
+            : []),
+        ]}
+        ariaLabel="Apartados de la carta de consentimiento informado"
+        watchKey={`${loading}-${showForm}-${lista.length}`}
+      />
 
-      {showForm && (
-        <form id="form-consentimiento" onSubmit={handleSubmit}>
-          {/* Sección 1: Datos de la Atención */}
-          <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-            <div className="card-header">
-              <h3 style={{ margin: 0 }}>Datos de la atención médica</h3>
+      <div className="hc-unified-form">
+        {/* 1. Tarjeta de Datos Maestros del Paciente */}
+        <section id="cons-paciente" tabIndex={-1} className="card hc-section-card">
+          <div className="card-header hc-section-header" style={{ background: '#f8fafc' }}>
+            <span className="hc-card-step" aria-hidden="true">1</span>
+            <h3 style={{ margin: 0, fontSize: 13.5, color: '#334155' }}>Ficha de Identificación del Paciente (Autocompletado Oficial)</h3>
+          </div>
+          <div className="card-body">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+              <AutoField label="Nombre de la o del Paciente" value={formatNombrePaciente(pacienteData)} />
+              <AutoField label="Núm. de Expediente" value={pacienteData?.expediente_clinico || '--'} />
+              <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData.fecha_nacimiento).substring(0, 10) : '--'} />
+              <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
+              <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
+              <AutoField label="Estado Civil" value={pacienteData?.estado_civil || 'No especificado'} />
+              <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData)} />
             </div>
+          </div>
+        </section>
+
+        {showForm && (
+          <form id="form-consentimiento" className="hc-unified-form" onSubmit={handleSubmit}>
+            {/* 2: Datos de la Atención */}
+            <section id="cons-atencion" tabIndex={-1} className="card hc-section-card">
+              <div className="card-header hc-section-header">
+                <span className="hc-card-step" aria-hidden="true">2</span>
+                <h3 style={{ margin: 0 }}>Datos de la atención médica</h3>
+              </div>
             <div className="card-body">
               <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
                 <div className="form-group">
@@ -344,13 +366,14 @@ export default function ConsentimientoMod() {
                 </div>
               </div>
             </div>
-          </div>
+            </section>
 
-          {/* Sección 2: Procedimientos e Intervenciones Médicas */}
-          <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-            <div className="card-header">
-              <h3 style={{ margin: 0 }}>Procedimientos e intervenciones médicas bajo consentimiento</h3>
-            </div>
+            {/* 3: Procedimientos e Intervenciones Médicas */}
+            <section id="cons-procedimientos" tabIndex={-1} className="card hc-section-card">
+              <div className="card-header hc-section-header">
+                <span className="hc-card-step" aria-hidden="true">3</span>
+                <h3 style={{ margin: 0 }}>Procedimientos e intervenciones médicas bajo consentimiento</h3>
+              </div>
             <div className="card-body">
               <div style={{ padding: 12, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 16, fontSize: 13, lineHeight: 1.6 }}>
                 El personal médico tratante del servicio indicado informa al paciente sobre su padecimiento, procedimientos diagnósticos,
@@ -418,13 +441,14 @@ export default function ConsentimientoMod() {
                 />
               </div>
             </div>
-          </div>
+            </section>
 
-          {/* Sección 3: Firmas y Personal Responsable */}
-          <div className="card" style={{ marginBottom: 'var(--space-md)' }}>
-            <div className="card-header">
-              <h3 style={{ margin: 0 }}>Firmas y personal responsable</h3>
-            </div>
+            {/* 4: Firmas y Personal Responsable */}
+            <section id="cons-firmas" tabIndex={-1} className="card hc-section-card">
+              <div className="card-header hc-section-header">
+                <span className="hc-card-step" aria-hidden="true">4</span>
+                <h3 style={{ margin: 0 }}>Firmas y personal responsable</h3>
+              </div>
             <div className="card-body">
               <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: 14 }}>
                 <div className="form-group">
@@ -499,39 +523,40 @@ export default function ConsentimientoMod() {
                 <strong>Firma autógrafa obligatoria:</strong> Conforme a la normativa NOM-004-SSA3-2012, la firma física de puño y letra del médico tratante, paciente/familiar y testigos es obligatoria al imprimir el documento oficial. No está permitido firmar digitalmente ni mediante huella electrónica.
               </div>
             </div>
-          </div>
+            </section>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', marginBottom: 40 }}>
-            <div style={{ display: 'flex', gap: 12 }}>
-              {editingId && (
+            <div className="form-actions-bar" style={{ justifyContent: 'flex-end' }}>
+              <div style={{ display: 'flex', gap: 12 }}>
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(editingId)}
+                    className="btn btn-danger"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <Trash2 size={16} /> Eliminar Consentimiento
+                  </button>
+                )}
                 <button
-                  type="button"
-                  onClick={() => handleDelete(editingId)}
-                  className="btn btn-danger"
+                  type="submit"
+                  className="btn btn-success"
+                  disabled={saving}
                   style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
                 >
-                  <Trash2 size={16} /> Eliminar Consentimiento
+                  <Save size={16} /> {saving ? 'Guardando...' : (editingId ? 'Actualizar consentimiento' : 'Registrar y guardar consentimiento')}
                 </button>
-              )}
-              <button
-                type="submit"
-                className="btn btn-success"
-                disabled={saving}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
-              >
-                <Save size={16} /> {saving ? 'Guardando...' : (editingId ? 'Actualizar consentimiento' : 'Registrar y guardar consentimiento')}
-              </button>
+              </div>
             </div>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
 
-      {/* Historial de Consentimientos Registrados */}
-      {lista.length > 0 && (
-        <div className="card" style={{ marginBottom: 40 }}>
-          <div className="card-header">
-            <h3 style={{ margin: 0 }}>Historial de cartas de consentimiento para este encuentro ({lista.length})</h3>
-          </div>
+        {/* Historial de Consentimientos Registrados */}
+        {lista.length > 0 && (
+          <section id="cons-historial" tabIndex={-1} className="card hc-section-card">
+            <div className="card-header hc-section-header">
+              <span className="hc-card-step" aria-hidden="true">{showForm ? 5 : 2}</span>
+              <h3 style={{ margin: 0 }}>Historial de cartas de consentimiento para este encuentro ({lista.length})</h3>
+            </div>
           <div className="card-body">
             <div className="table-container">
               <table>
@@ -591,8 +616,9 @@ export default function ConsentimientoMod() {
               </table>
             </div>
           </div>
-        </div>
-      )}
+          </section>
+        )}
+      </div>
     </div>
   );
 }
