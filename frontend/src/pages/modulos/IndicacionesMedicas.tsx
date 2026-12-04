@@ -237,7 +237,7 @@ export default function IndicacionesMedicasMod() {
               <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
               <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
               <AutoField label="CURP" value={pacienteData?.curp || '--'} />
-              <AutoField label="Alergias" value={pacienteData?.alergias || 'Negadas'} />
+              <AutoField label="Alergias" value={pacienteData?.alergias || 'Sin registrar'} />
             </div>
           </div>
         </div>

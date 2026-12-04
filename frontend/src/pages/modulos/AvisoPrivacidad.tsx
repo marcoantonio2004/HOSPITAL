@@ -182,7 +182,7 @@ export default function AvisoPrivacidadMod() {
               <AutoField label="Número de Expediente" value={pacienteData?.expediente_clinico || '--'} />
               <AutoField label="Edad Calculada" value={formatEdadPaciente(pacienteData)} />
               <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-              <AutoField label="Municipio de Residencia" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
+              <AutoField label="Municipio de Residencia" value={pacienteData?.domicilio_municipio || '--'} />
             </div>
           </div>
         </section>

@@ -5,6 +5,12 @@ import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import SectionQuickNav from '../../components/SectionQuickNav';
+import DatosComplementariosDgis, {
+  DatosDgisPaciente,
+  EMPTY_DATOS_DGIS,
+  extractDatosDgisFromApi,
+  buildDgisPayload,
+} from '../../components/DatosComplementariosDgis';
 
 const SECCIONES_SINBA14 = [
   { id: 's14-identificacion', num: '1', label: 'Identificación' },
@@ -59,6 +65,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
+  const [dgisForm, setDgisForm] = useState<DatosDgisPaciente>(EMPTY_DATOS_DGIS);
 
   const [form, setForm] = useState({
     clues: 'MCIMB004694',
@@ -129,6 +136,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
         setEncuentroData(eRes.data);
         setPacienteData(eRes.data);
       }
+      setDgisForm(extractDatosDgisFromApi(eRes.success ? eRes.data : null, sRes.success ? sRes.data : null));
 
       if (sRes.success && sRes.data) {
         setIsEdit(Boolean(sRes.data.id_sinba14));
@@ -250,6 +258,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
     try {
       const payload = {
         ...form,
+        ...buildDgisPayload(dgisForm),
         folio: form.folio.trim() || pacienteData?.expediente_clinico || '',
         peso_kg: form.peso_kg ? parseFloat(form.peso_kg) : null,
         talla_cm: form.talla_cm ? parseInt(form.talla_cm, 10) : null,
@@ -473,14 +482,18 @@ export default function HojaHospitalizacionSINBA14Mod() {
             <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? new Date(pacienteData.fecha_nacimiento).toLocaleDateString('es-MX', { timeZone: 'UTC' }) : '--'} />
             <AutoField label="Edad Calculada" value={formatEdadPaciente(pacienteData)} />
             <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="Estado Conyugal" value={pacienteData?.estado_civil || 'No especificado'} />
-            <AutoField label="Afiliación" value={pacienteData?.afiliacion || 'IMSS BIENESTAR'} />
-            <AutoField label="Gratuidad" value={pacienteData?.gratuidad !== false ? 'SÍ (100% Gratuito)' : 'NO'} />
-            <AutoField label="Autoadscripción Indígena" value={pacienteData?.es_indigena ? 'SÍ' : 'NO'} />
-            <AutoField label="Comunidad LGBT+" value={pacienteData?.comunidad_lgbt ? 'SÍ' : 'NO'} />
+            <AutoField label="Estado Conyugal" value={pacienteData?.estado_civil || '--'} />
             <AutoField label="Domicilio Registrado" value={formatDomicilioPaciente(pacienteData)} />
             <AutoField label="Teléfono de Contacto" value={pacienteData?.telefono || '--'} />
           </div>
+
+          <DatosComplementariosDgis
+            idPrefix="s14"
+            value={dgisForm}
+            onChange={setDgisForm}
+            showLenguaIndigena
+            showIdentidadLgbt={false}
+          />
         </div>
       </div>
 

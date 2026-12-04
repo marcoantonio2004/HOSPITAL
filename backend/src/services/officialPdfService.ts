@@ -1130,7 +1130,7 @@ export class OfficialPdfService {
     drawComb(346, 112.5, 4, 7.8, 10.5, dob.yyyy, { sublabel: 'Año', fontSize: 6.6 });
 
     drawText('ENTIDAD DE NAC.:', 384, 121.5, fontBold, 5.4);
-    const entidadNac = cleanStr(paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento).toUpperCase();
+    const entidadNac = cleanStr(paciente.entidad_nacimiento || paciente.lugar_nacimiento).toUpperCase();
     drawLineField(442, RIN, 123, entidadNac, { bold: true, size: 6.5 });
 
     // 1.3 EDAD CUMPLIDA Y SEXO
@@ -1178,7 +1178,6 @@ export class OfficialPdfService {
     const isIssfam = afil.includes('issfam');
     const isOtra = afil.includes('otra');
     const isIgnora = afil.includes('ignora');
-    const defaultBienestar = !(isNoEspec || isNinguna || isIssste || isPemex || isSedena || isSemar || isImssBienestar || isImss || isIssfam || isOtra || isIgnora);
 
     drawText('AFILIACIÓN A LOS SERVICIOS DE SALUD:', IN, 159.5, fontBold, 5.4);
     drawCheckbox(178, 152.5, isNoEspec, 'No especificado', { labelSize: 5.3 });
@@ -1191,13 +1190,13 @@ export class OfficialPdfService {
     drawCheckbox(514, 152.5, isOtra, 'Otra', { labelSize: 5.3 });
 
     drawCheckbox(178, 165.0, isIssfam, 'ISSFAM', { labelSize: 5.3 });
-    drawCheckbox(244, 165.0, isImssBienestar || defaultBienestar, 'OPD IMSS Bienestar', { labelSize: 5.3 });
+    drawCheckbox(244, 165.0, isImssBienestar, 'OPD IMSS Bienestar', { labelSize: 5.3 });
     drawCheckbox(342, 165.0, isIgnora, 'Se ignora', { labelSize: 5.3 });
 
-    // 1.5 GRATUIDAD Y NÚM. AFILIACIÓN
-    const grat = datos.gratuidad !== undefined ? datos.gratuidad : paciente.gratuidad;
+    // 1.5 GRATUIDAD Y NÚM. AFILIACIÓN (solo marcar si fue capturado explícitamente)
+    const grat = datos.gratuidad !== undefined && datos.gratuidad !== null ? datos.gratuidad : paciente.gratuidad;
     drawText('GRATUIDAD:', IN, 185.5, fontBold, 5.6);
-    drawCheckbox(102, 178.5, grat !== false, 'Sí');
+    drawCheckbox(102, 178.5, grat === true, 'Sí');
     drawCheckbox(128, 178.5, grat === false, 'No');
 
     drawText('NÚM. AFILIACIÓN:', 166, 185.5, fontBold, 5.6);
@@ -1221,7 +1220,7 @@ export class OfficialPdfService {
       rotate: degrees(90),
     });
 
-    const domEnt = cleanStr(paciente.domicilio_entidad || paciente.domicilio_pais).toUpperCase();
+    const domEnt = cleanStr(paciente.domicilio_entidad).toUpperCase();
     const domMun = cleanStr(paciente.domicilio_municipio).toUpperCase();
     const domLoc = cleanStr(paciente.domicilio_localidad).toUpperCase();
     const domCp = cleanStr(paciente.domicilio_cp);
@@ -1277,9 +1276,10 @@ export class OfficialPdfService {
     drawCheckbox(178, 274, !paciente.es_migrante_retornado, 'No');
     drawText('Persona mexicana que vivía en el exterior y regresa al país de forma voluntaria o involuntaria.', 210, 281, fontItalic, 4.4, C_MUTED, 356);
 
+    const idLgbt = cleanStr(paciente.identidad_lgbt).toLowerCase();
     const lgbtStr = cleanStr(paciente.comunidad_lgbt).toLowerCase();
     const lgbtSi = paciente.comunidad_lgbt === true || lgbtStr === 'true' || lgbtStr === 'si' || lgbtStr === 'sí';
-    const lgbtPref = lgbtStr.includes('pref');
+    const lgbtPref = !lgbtSi && (lgbtStr.includes('pref') || idLgbt.includes('pref'));
     const lgbtNo = !lgbtSi && !lgbtPref;
     drawText('¿COMUNIDAD LGBT+?', IN, 295, fontBold, 5.3);
     drawText('(Mayores de 10 años)', IN, 301.2, fontItalic, 4.3, C_MUTED);
@@ -1287,7 +1287,6 @@ export class OfficialPdfService {
     drawCheckbox(158, 289, lgbtNo, 'No', { labelSize: 5.2 });
     drawCheckbox(184, 289, lgbtPref, 'Prefiere no responder', { labelSize: 5.0 });
 
-    const idLgbt = cleanStr(paciente.identidad_lgbt).toLowerCase();
     drawText('¿CÓMO SE IDENTIFICA?', 272, 295, fontBold, 5.1);
     drawCheckbox(350, 286, idLgbt.includes('mujer trans'), 'Mujer trans', { boxSize: 7.4, labelSize: 4.9 });
     drawCheckbox(412, 286, idLgbt.includes('hombre trans'), 'Hombre trans', { boxSize: 7.4, labelSize: 4.9 });
@@ -1858,7 +1857,7 @@ export class OfficialPdfService {
     this.drawBoxesByEdges(page, dob.dd, [302.1, 310.0, 317.9], 901.8, fontBold, 6.5);
     this.drawBoxesByEdges(page, dob.mm, [325.6, 333.6, 341.6], 901.8, fontBold, 6.5);
     this.drawBoxesByEdges(page, dob.yyyy, [349.5, 357.6, 365.5, 373.4, 381.1], 901.8, fontBold, 6.5);
-    const entidadNac = String(paciente.entidad_nacimiento || paciente.pais_nacimiento || paciente.lugar_nacimiento || '').trim().toUpperCase();
+    const entidadNac = String(paciente.entidad_nacimiento || paciente.lugar_nacimiento || '').trim().toUpperCase();
     if (entidadNac) {
       this.drawAt(page, entidadNac, 470.0, 901.6, fontBold, 6.5, 92);
     }
@@ -1900,12 +1899,11 @@ export class OfficialPdfService {
     else if (afil.includes('issfam')) this.drawXCentered(page, 442.0, 874.0, fontBold);
     else if (afil.includes('otra')) this.drawXCentered(page, 409.3, 874.0, fontBold);
     else if (afil.includes('ignora')) this.drawXCentered(page, 529.0, 874.0, fontBold);
-    else this.drawXCentered(page, 473.5, 874.0, fontBold);
 
-    // GRATUIDAD & NÚM. AFILIACIÓN (18 casillas x=238.62..381.12)
-    const grat = datos.gratuidad !== undefined ? datos.gratuidad : paciente.gratuidad;
-    if (grat !== false) this.drawXCentered(page, 91.5, 861.5, fontBold);
-    else this.drawXCentered(page, 123.5, 861.5, fontBold);
+    // GRATUIDAD & NÚM. AFILIACIÓN (18 casillas x=238.62..381.12; solo marcar si fue capturado)
+    const grat = datos.gratuidad !== undefined && datos.gratuidad !== null ? datos.gratuidad : paciente.gratuidad;
+    if (grat === true) this.drawXCentered(page, 91.5, 861.5, fontBold);
+    else if (grat === false) this.drawXCentered(page, 123.5, 861.5, fontBold);
 
     const numAfil = paciente.num_afiliacion || datos.num_afiliacion || '';
     if (numAfil) {
@@ -1938,7 +1936,7 @@ export class OfficialPdfService {
     }
 
     // 7. DOMICILIO (sin valores ficticios hardcodeados)
-    const domEnt = String(paciente.domicilio_entidad || paciente.domicilio_pais || '').trim().toUpperCase();
+    const domEnt = String(paciente.domicilio_entidad || '').trim().toUpperCase();
     const domMun = String(paciente.domicilio_municipio || '').trim().toUpperCase();
     const domLoc = String(paciente.domicilio_localidad || '').trim().toUpperCase();
     const domCp = String(paciente.domicilio_cp || '').trim();
@@ -1982,7 +1980,7 @@ export class OfficialPdfService {
     else this.drawXCentered(page, 393.5, 759.2, fontBold);
 
     if (paciente.comunidad_lgbt === true) this.drawXCentered(page, 187.2, 743.2, fontBold);
-    else if (String(paciente.comunidad_lgbt || '').toLowerCase().includes('pref')) this.drawXCentered(page, 250.8, 743.2, fontBold);
+    else if (String(paciente.comunidad_lgbt || '').toLowerCase().includes('pref') || String(paciente.identidad_lgbt || '').toLowerCase().includes('pref')) this.drawXCentered(page, 250.8, 743.2, fontBold);
     else this.drawXCentered(page, 219.0, 743.2, fontBold);
 
     // 9. ESTANCIA: EXPEDIENTE, TIPO DE SERVICIO, SERVICIOS, INGRESO, EGRESO, TERAPIAS

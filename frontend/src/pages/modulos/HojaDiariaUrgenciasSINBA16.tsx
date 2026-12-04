@@ -5,6 +5,12 @@ import AutoField from '../../components/AutoField';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import SectionQuickNav from '../../components/SectionQuickNav';
+import DatosComplementariosDgis, {
+  DatosDgisPaciente,
+  EMPTY_DATOS_DGIS,
+  extractDatosDgisFromApi,
+  buildDgisPayload,
+} from '../../components/DatosComplementariosDgis';
 
 const SECCIONES_SINBA16 = [
   { id: 's16-identificacion', num: '1', label: 'Identificación' },
@@ -75,12 +81,13 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [isEdit, setIsEdit] = useState(false);
+  const [dgisForm, setDgisForm] = useState<DatosDgisPaciente>(EMPTY_DATOS_DGIS);
 
   const [form, setForm] = useState({
     clues: 'MCIMB004694',
     folio: '',
     atencion_prehospitalaria: false,
-    tiempo_traslado_horas: '00:30',
+    tiempo_traslado_horas: '',
     fecha_hora_ingreso: new Date().toISOString().substring(0, 16),
     fecha_hora_alta: '',
     tipo_urgencia: 'Urgencia calificada',
@@ -135,6 +142,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
         setEncuentroData(eRes.data);
         setPacienteData(eRes.data);
       }
+      setDgisForm(extractDatosDgisFromApi(eRes.success ? eRes.data : null, sRes.success ? sRes.data : null));
 
       if (sRes.success && sRes.data) {
         setIsEdit(Boolean(sRes.data.id_sinba16));
@@ -150,7 +158,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           clues: item.clues && item.clues !== 'MCSSA004921' ? item.clues : 'MCIMB004694',
           folio: item.folio || expDefault,
           atencion_prehospitalaria: Boolean(item.atencion_prehospitalaria),
-          tiempo_traslado_horas: item.tiempo_traslado_horas || '00:30',
+          tiempo_traslado_horas: item.tiempo_traslado_horas || '',
           fecha_hora_ingreso: item.fecha_hora_ingreso
             ? String(item.fecha_hora_ingreso).substring(0, 16)
             : new Date().toISOString().substring(0, 16),
@@ -305,6 +313,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
     try {
       const payload = {
         ...form,
+        ...buildDgisPayload(dgisForm),
         folio: form.folio.trim() || pacienteData?.expediente_clinico || '',
         semanas_gestacion: form.semanas_gestacion ? parseInt(form.semanas_gestacion, 10) : null,
       };
@@ -520,12 +529,16 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
             <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? new Date(pacienteData.fecha_nacimiento).toLocaleDateString('es-MX', { timeZone: 'UTC' }) : '--'} />
             <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
             <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-            <AutoField label="Afiliación" value={pacienteData?.afiliacion || 'IMSS BIENESTAR'} />
-            <AutoField label="Gratuidad" value={pacienteData?.gratuidad !== false ? 'SÍ (100% Gratuito)' : 'NO'} />
-            <AutoField label="Indígena / Afromexicano" value={`${pacienteData?.es_indigena ? 'Indígena' : 'No indígena'} / ${pacienteData?.es_afromexicano ? 'Afromexicano' : 'No'}`} />
             <AutoField label="Domicilio Registrado" value={formatDomicilioPaciente(pacienteData)} />
             <AutoField label="Teléfono de Contacto" value={pacienteData?.telefono || '--'} />
           </div>
+
+          <DatosComplementariosDgis
+            idPrefix="s16"
+            value={dgisForm}
+            onChange={setDgisForm}
+            showIdentidadLgbt
+          />
         </div>
       </div>
 

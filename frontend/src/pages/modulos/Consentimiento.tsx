@@ -293,7 +293,7 @@ export default function ConsentimientoMod() {
               <AutoField label="Fecha de Nacimiento" value={pacienteData?.fecha_nacimiento ? String(pacienteData.fecha_nacimiento).substring(0, 10) : '--'} />
               <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
               <AutoField label="Sexo" value={formatSexoPaciente(pacienteData?.sexo)} />
-              <AutoField label="Estado Civil" value={pacienteData?.estado_civil || 'No especificado'} />
+              <AutoField label="Estado Civil" value={pacienteData?.estado_civil || '--'} />
               <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData)} />
             </div>
           </div>

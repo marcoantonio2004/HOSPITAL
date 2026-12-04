@@ -261,7 +261,7 @@ export default function NotaEgresoMod() {
               <AutoField label="Género" value={formatSexoPaciente(pacienteData?.sexo)} />
               <AutoField label="Edad" value={formatEdadPaciente(pacienteData)} />
               <AutoField label="Domicilio" value={formatDomicilioPaciente(pacienteData, '--')} />
-              <AutoField label="Municipio" value={pacienteData?.domicilio_municipio || 'San Felipe del Progreso'} />
+              <AutoField label="Municipio" value={pacienteData?.domicilio_municipio || '--'} />
               <AutoField label="Teléfono" value={pacienteData?.telefono || '--'} />
             </div>
           </div>

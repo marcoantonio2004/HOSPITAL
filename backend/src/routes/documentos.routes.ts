@@ -928,6 +928,19 @@ router.get('/encuentros/:id/sinba-14', async (req: AuthRequest, res: Response) =
   }
 });
 
+let sinba16ColsEnsured = false;
+async function ensureSinba16ExtraCols(): Promise<void> {
+  if (sinba16ColsEnsured) return;
+  try {
+    await pool.query(
+      `ALTER TABLE doc_hoja_diaria_urgencias_sinba16 ADD COLUMN IF NOT EXISTS gratuidad BOOLEAN`
+    );
+    sinba16ColsEnsured = true;
+  } catch (err) {
+    console.warn('No se pudo asegurar columna gratuidad en sinba16:', err);
+  }
+}
+
 async function resolveEncuentroExpediente(encuentroId: string | number): Promise<string | null> {
   const res = await pool.query(
     `SELECT p.expediente_clinico
@@ -940,11 +953,84 @@ async function resolveEncuentroExpediente(encuentroId: string | number): Promise
   return res.rows[0]?.expediente_clinico || null;
 }
 
+/**
+ * Sincroniza los campos demográficos/DGIS editables capturados en SINBA-14 / SINBA-16
+ * (que no forman parte del formulario de Nuevo Paciente) hacia la tabla `paciente`.
+ */
+async function syncPacienteDatosDgis(encuentroId: string | number, d: any): Promise<void> {
+  const updates: string[] = [];
+  const params: any[] = [encuentroId];
+  const pushField = (col: string, val: any) => {
+    params.push(val);
+    updates.push(`${col} = $${params.length}`);
+  };
+  const normStr = (v: any, maxLen: number) => {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim();
+    return s ? s.slice(0, maxLen) : null;
+  };
+  const normBool = (v: any) => {
+    if (v === true || v === 'true' || v === 'si' || v === 'sí' || v === 1) return true;
+    if (v === false || v === 'false' || v === 'no' || v === 0) return false;
+    return false;
+  };
+
+  if (d.afiliacion !== undefined) pushField('afiliacion', normStr(d.afiliacion, 50) || 'No especificado');
+  if (d.num_afiliacion !== undefined) pushField('num_afiliacion', normStr(d.num_afiliacion, 50));
+  if (d.estado_civil !== undefined) pushField('estado_civil', normStr(d.estado_civil, 30));
+  if (d.entidad_nacimiento !== undefined) pushField('entidad_nacimiento', normStr(d.entidad_nacimiento, 100));
+  if (d.es_indigena !== undefined) pushField('es_indigena', normBool(d.es_indigena));
+  if (d.habla_lengua_indigena !== undefined) pushField('habla_lengua_indigena', normBool(d.habla_lengua_indigena));
+  if (d.lengua_indigena !== undefined) pushField('lengua_indigena', normStr(d.lengua_indigena, 100));
+  if (d.es_afromexicano !== undefined) pushField('es_afromexicano', normBool(d.es_afromexicano));
+  if (d.es_migrante_retornado !== undefined) pushField('es_migrante_retornado', normBool(d.es_migrante_retornado));
+
+  if (d.comunidad_lgbt_estado !== undefined) {
+    const st = String(d.comunidad_lgbt_estado || '').toLowerCase();
+    if (st === 'si') {
+      pushField('comunidad_lgbt', true);
+      pushField('identidad_lgbt', normStr(d.identidad_lgbt, 50));
+    } else if (st.includes('pref')) {
+      pushField('comunidad_lgbt', false);
+      pushField('identidad_lgbt', 'Prefiere no responder');
+    } else {
+      pushField('comunidad_lgbt', false);
+      pushField('identidad_lgbt', null);
+    }
+  } else if (d.comunidad_lgbt !== undefined) {
+    pushField('comunidad_lgbt', normBool(d.comunidad_lgbt));
+    if (d.identidad_lgbt !== undefined) pushField('identidad_lgbt', normStr(d.identidad_lgbt, 50));
+  }
+
+  if (d.domicilio_entidad !== undefined) pushField('domicilio_entidad', normStr(d.domicilio_entidad, 100));
+  if (d.domicilio_municipio !== undefined) pushField('domicilio_municipio', normStr(d.domicilio_municipio, 100));
+  if (d.domicilio_localidad !== undefined) pushField('domicilio_localidad', normStr(d.domicilio_localidad, 150));
+  if (d.domicilio_cp !== undefined) pushField('domicilio_cp', normStr(d.domicilio_cp, 10));
+  if (d.domicilio_tipo_vialidad !== undefined) pushField('domicilio_tipo_vialidad', normStr(d.domicilio_tipo_vialidad, 50));
+  if (d.domicilio_nombre_vialidad !== undefined) pushField('domicilio_nombre_vialidad', normStr(d.domicilio_nombre_vialidad, 150));
+  if (d.domicilio_num_exterior !== undefined) pushField('domicilio_num_exterior', normStr(d.domicilio_num_exterior, 20));
+  if (d.domicilio_num_interior !== undefined) pushField('domicilio_num_interior', normStr(d.domicilio_num_interior, 20));
+  if (d.domicilio_tipo_asentamiento !== undefined) pushField('domicilio_tipo_asentamiento', normStr(d.domicilio_tipo_asentamiento, 50));
+  if (d.domicilio_nombre_asentamiento !== undefined) pushField('domicilio_nombre_asentamiento', normStr(d.domicilio_nombre_asentamiento, 150));
+
+  if (updates.length === 0) return;
+
+  await pool.query(
+    `UPDATE paciente p
+     SET ${updates.join(', ')}, updated_at = NOW()
+     FROM encuentro e
+     WHERE p.id_paciente = e.id_paciente AND e.id_encuentro = $1`,
+    params
+  );
+}
+
 router.post('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (req: AuthRequest, res: Response) => {
   const d = req.body;
   try {
+    await syncPacienteDatosDgis(req.params.id, d);
     const rawFolio = d.folio !== undefined && d.folio !== null ? String(d.folio).trim() : '';
     const folioFinal = (rawFolio || (await resolveEncuentroExpediente(req.params.id)) || 'HOSP-001').slice(0, 30);
+    const gratuidadVal = d.gratuidad === true ? true : (d.gratuidad === false ? false : null);
     const result = await pool.query(
       `INSERT INTO doc_hoja_hospitalizacion_sinba14 (
         id_encuentro, clues, folio, gratuidad, nacio_en_hospital, peso_kg, talla_cm,
@@ -1011,11 +1097,11 @@ router.post('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, d.gratuidad !== false, d.nacio_en_hospital || false,
+        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, gratuidadVal, d.nacio_en_hospital || false,
         d.peso_kg || null, d.talla_cm || null, d.tipo_servicio || 'Hospitalización', d.fecha_ingreso || new Date(), d.fecha_egreso || null,
         d.traslados_internos || null, d.dias_uti || 0, d.dias_terapia_intermedia || 0, d.procedencia || 'Consulta externa',
         d.motivo_egreso || 'Mejoría', d.mujer_edad_fertil || 'No estaba embarazada ni en puerperio',
-        d.afeccion_principal || 'Estudio clínico', d.afeccion_principal_cie || 'Z00.0', d.afeccion_primera_vez !== false,
+        d.afeccion_principal || null, d.afeccion_principal_cie || null, d.afeccion_primera_vez !== false,
         JSON.stringify(d.comorbilidades || []), d.causa_externa || null, d.infeccion_intrahospitalaria || false,
         JSON.stringify(d.procedimientos_quirurgicos || []), d.tipo_anestesia || 'Local', d.hoja_lesiones_violencia || false,
         d.hoja_lesiones_folio || null, d.metodo_gineco_obstetrico || null, d.tipo_procedimiento_aborto || null,
@@ -1051,6 +1137,7 @@ router.delete('/encuentros/:id/sinba-14', authorize('admin', 'medico'), async (r
 // ============================================================
 router.get('/encuentros/:id/sinba-16', async (req: AuthRequest, res: Response) => {
   try {
+    await ensureSinba16ExtraCols();
     const result = await pool.query(
       'SELECT * FROM doc_hoja_diaria_urgencias_sinba16 WHERE id_encuentro = $1',
       [req.params.id]
@@ -1065,11 +1152,14 @@ router.get('/encuentros/:id/sinba-16', async (req: AuthRequest, res: Response) =
 router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req: AuthRequest, res: Response) => {
   const d = req.body;
   try {
+    await ensureSinba16ExtraCols();
+    await syncPacienteDatosDgis(req.params.id, d);
     const rawFolio = d.folio !== undefined && d.folio !== null ? String(d.folio).trim() : '';
     const folioFinal = (rawFolio || (await resolveEncuentroExpediente(req.params.id)) || 'URG-SINBA-001').slice(0, 30);
+    const gratuidadVal = d.gratuidad === true ? true : (d.gratuidad === false ? false : null);
     const result = await pool.query(
       `INSERT INTO doc_hoja_diaria_urgencias_sinba16 (
-        id_encuentro, clues, folio, atencion_prehospitalaria, tiempo_traslado_horas,
+        id_encuentro, clues, folio, gratuidad, atencion_prehospitalaria, tiempo_traslado_horas,
         fecha_hora_ingreso, fecha_hora_alta, tipo_urgencia, motivo_atencion, tipo_caso,
         traslado_transferido, destino_unidad, alta_por, mujer_edad_fertil, afeccion_principal,
         afeccion_principal_cie, comorbilidades, causa_externa, hoja_lesiones_violencia,
@@ -1079,11 +1169,12 @@ router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req
       ) VALUES (
         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-        $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31
+        $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32
       )
       ON CONFLICT (id_encuentro) DO UPDATE SET
         clues = EXCLUDED.clues,
         folio = EXCLUDED.folio,
+        gratuidad = EXCLUDED.gratuidad,
         atencion_prehospitalaria = EXCLUDED.atencion_prehospitalaria,
         tiempo_traslado_horas = EXCLUDED.tiempo_traslado_horas,
         fecha_hora_ingreso = EXCLUDED.fecha_hora_ingreso,
@@ -1115,12 +1206,12 @@ router.post('/encuentros/:id/sinba-16', authorize('admin', 'medico'), async (req
         updated_at = NOW()
       RETURNING *`,
       [
-        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, d.atencion_prehospitalaria || false,
-        d.tiempo_traslado_horas || '00:00', d.fecha_hora_ingreso || new Date(), d.fecha_hora_alta || null,
+        req.params.id, (d.clues && d.clues !== 'MCSSA004921' ? d.clues : 'MCIMB004694'), folioFinal, gratuidadVal, d.atencion_prehospitalaria || false,
+        d.atencion_prehospitalaria ? (d.tiempo_traslado_horas || null) : null, d.fecha_hora_ingreso || new Date(), d.fecha_hora_alta || null,
         d.tipo_urgencia || 'Urgencia calificada', d.motivo_atencion || 'Médico', d.tipo_caso || 'Caso de observación',
         d.traslado_transferido || false, d.destino_unidad || null, d.alta_por || 'Domicilio',
-        d.mujer_edad_fertil || 'No estaba embarazada ni en puerperio', d.afeccion_principal || 'Causa médica',
-        d.afeccion_principal_cie || 'R69', JSON.stringify(d.comorbilidades || []), d.causa_externa || null,
+        d.mujer_edad_fertil || 'No estaba embarazada ni en puerperio', d.afeccion_principal || null,
+        d.afeccion_principal_cie || null, JSON.stringify(d.comorbilidades || []), d.causa_externa || null,
         d.hoja_lesiones_violencia || false, d.hoja_lesiones_folio || null, JSON.stringify(d.interconsultas_urgencias || []),
         JSON.stringify(d.procedimientos_realizados || []), JSON.stringify(d.medicamentos_administrados || []),
         JSON.stringify(d.seccion_menores_5_anios || {}), d.medico_responsable || req.user?.username,
@@ -1641,6 +1732,7 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
         return await OfficialPdfService.generarSINBA14(res, datosS14, ctx.paciente);
       }
       case 'sinba-16': {
+        await ensureSinba16ExtraCols();
         const ctx = await resolveBase(
           pool.query(`
             SELECT s.*,
