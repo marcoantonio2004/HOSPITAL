@@ -155,19 +155,6 @@ export default function DatosComplementariosDgis({
     onChange((prev) => ({ ...prev, [field]: val }));
   };
 
-  const hasDomicilioDesglosado = Boolean(
-    value.domicilio_entidad ||
-    value.domicilio_municipio ||
-    value.domicilio_localidad ||
-    value.domicilio_cp ||
-    value.domicilio_tipo_vialidad ||
-    value.domicilio_nombre_vialidad ||
-    value.domicilio_num_exterior ||
-    value.domicilio_num_interior ||
-    value.domicilio_tipo_asentamiento ||
-    value.domicilio_nombre_asentamiento
-  );
-
   return (
     <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
       <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
@@ -331,23 +318,10 @@ export default function DatosComplementariosDgis({
         )}
       </div>
 
-      {/* Domicilio desglosado DGIS (opcional / desplegable) */}
-      <details
-        open={hasDomicilioDesglosado}
-        style={{
-          marginTop: 14,
-          padding: '10px 14px',
-          background: '#f8fafc',
-          border: '1px solid #e2e8f0',
-          borderRadius: 8,
-        }}
-      >
-        <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: '#334155' }}>
-          Domicilio
-        </summary>
+      <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
         <div
           className="form-grid"
-          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12, marginTop: 12 }}
+          style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}
         >
           <div className="form-group">
             <label htmlFor={`${idPrefix}-dom-ent`}>Entidad federativa / país</label>
@@ -473,7 +447,7 @@ export default function DatosComplementariosDgis({
             />
           </div>
         </div>
-      </details>
+      </div>
     </div>
   );
 }
