@@ -1,5 +1,4 @@
 import React from 'react';
-import { Pencil } from 'lucide-react';
 
 export interface DatosDgisPaciente {
   afiliacion: string;
@@ -170,32 +169,7 @@ export default function DatosComplementariosDgis({
   );
 
   return (
-    <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-        <span style={{ fontSize: 12.5, fontWeight: 700, color: '#0f3f2f' }}>
-          Datos complementarios DGIS (afiliación, gratuidad y grupos prioritarios)
-        </span>
-        <span
-          style={{
-            fontSize: 10,
-            padding: '2px 7px',
-            borderRadius: 4,
-            background: '#dcfce7',
-            color: '#166534',
-            fontFamily: 'monospace',
-            fontWeight: 700,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 3,
-          }}
-        >
-          <Pencil size={9} aria-hidden="true" /> EDITABLE
-        </span>
-        <span style={{ fontSize: 11.5, color: '#64748b' }}>
-          — No vienen de Nuevo Paciente; se capturan aquí y se imprimen en el PDF oficial.
-        </span>
-      </div>
-
+    <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #e2e8f0' }}>
       <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14 }}>
         <div className="form-group">
           <label htmlFor={`${idPrefix}-afiliacion`}>Afiliación a servicios de salud</label>
@@ -369,7 +343,7 @@ export default function DatosComplementariosDgis({
         }}
       >
         <summary style={{ cursor: 'pointer', fontSize: 12.5, fontWeight: 700, color: '#334155' }}>
-          Domicilio desglosado para formato DGIS (editable — Entidad, Municipio, Localidad, C.P., Vialidad)
+          Domicilio
         </summary>
         <div
           className="form-grid"

@@ -396,12 +396,8 @@ export default function NuevoPaciente() {
                     autoCorrect="off"
                     autoCapitalize="characters"
                     spellCheck={false}
-                    aria-describedby="nuevo-paciente-exp-hint"
                     style={{ fontFamily: 'monospace' }}
                   />
-                  <span id="nuevo-paciente-exp-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
-                    Si se deja vacío, el sistema asigna un folio automático (editable después).
-                  </span>
                 </div>
                 <div className="form-group">
                   <label>CURP *</label>
@@ -595,12 +591,8 @@ export default function NuevoPaciente() {
                     autoCorrect="off"
                     autoCapitalize="characters"
                     spellCheck={false}
-                    aria-describedby="nuevo-paciente-rn-exp-hint"
                     style={{ fontFamily: 'monospace' }}
                   />
-                  <span id="nuevo-paciente-rn-exp-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
-                    Si se deja vacío, el sistema asigna un folio automático.
-                  </span>
                 </div>
                 <div className="form-group">
                   <label>Fecha de Nacimiento del Bebé *</label>

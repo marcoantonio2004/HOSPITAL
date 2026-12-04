@@ -392,7 +392,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
             <h3 style={{ margin: 0, fontSize: 13.5, color: '#1e293b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
               <span className="hc-card-step" aria-hidden="true">1</span>
               <FileText size={16} color="#0f3f2f" />
-              Identificación del Paciente y Unidad (Autocompletado desde Expediente)
+              Identificación del Paciente y Unidad
             </h3>
             <span style={{ fontSize: 11, padding: '2px 8px', background: '#e2e8f0', borderRadius: 4, color: '#475569', fontWeight: 600 }}>
               NOM-004 / DGIS SEUL-2026
@@ -438,7 +438,6 @@ export default function HojaHospitalizacionSINBA14Mod() {
                 autoCapitalize="characters"
                 spellCheck={false}
                 placeholder={pacienteData?.expediente_clinico || 'Ej. 2026-00001'}
-                aria-describedby="s14-folio-hint"
                 style={{
                   background: '#ffffff',
                   border: '1.5px solid #0f3f2f',
@@ -451,9 +450,8 @@ export default function HojaHospitalizacionSINBA14Mod() {
                   width: '100%',
                 }}
               />
-              <div id="s14-folio-hint" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6, marginTop: 4, fontSize: 11, color: '#64748b' }}>
-                <span>Sugerido por el sistema; editable según folio del hospital.</span>
-                {pacienteData?.expediente_clinico && form.folio.trim() !== pacienteData.expediente_clinico && (
+              {pacienteData?.expediente_clinico && form.folio.trim() !== pacienteData.expediente_clinico && (
+                <div style={{ marginTop: 4 }}>
                   <button
                     type="button"
                     onClick={() => setForm(p => ({ ...p, folio: pacienteData.expediente_clinico }))}
@@ -468,14 +466,13 @@ export default function HojaHospitalizacionSINBA14Mod() {
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 3,
-                      whiteSpace: 'nowrap',
                     }}
                     title={`Restaurar folio del sistema (${pacienteData.expediente_clinico})`}
                   >
                     <RotateCcw size={11} aria-hidden="true" /> Restaurar
                   </button>
-                )}
-              </div>
+                </div>
+              )}
             </div>
             <AutoField label="Nombre del Paciente" value={formatNombrePaciente(pacienteData)} />
             <AutoField label="CURP" value={pacienteData?.curp || '--'} />

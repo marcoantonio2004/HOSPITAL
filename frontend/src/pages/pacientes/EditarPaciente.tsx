@@ -303,13 +303,9 @@ export default function EditarPaciente() {
                   autoCorrect="off"
                   autoCapitalize="characters"
                   spellCheck={false}
-                  aria-describedby="paciente-expediente-hint"
                   style={{ fontFamily: 'monospace', fontWeight: 600 }}
                   required
                 />
-                <span id="paciente-expediente-hint" style={{ fontSize: 11, color: '#64748b', marginTop: 3, display: 'block' }}>
-                  Generado por el sistema; puede editarlo para empatarlo con el folio del hospital.
-                </span>
               </div>
               <div className="form-group">
                 <label>CURP (Opcional si aún está en trámite)</label>
