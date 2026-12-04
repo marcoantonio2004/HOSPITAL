@@ -465,8 +465,8 @@ export default function NavigationAssistant() {
           >
             <span className="assistant-eagle-badge is-sm" aria-hidden="true">
               <picture>
-                <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
-                <img src="/imss_eagle_emblem.png" alt="" width={18} height={18} />
+                <source srcSet="/imss_eagle_emblem.webp?v=2" type="image/webp" />
+                <img src="/imss_eagle_emblem.png?v=2" alt="" width={18} height={18} />
               </picture>
             </span>
             <span>
@@ -501,8 +501,8 @@ export default function NavigationAssistant() {
           ) : (
             <span className="assistant-eagle-badge" aria-hidden="true">
               <picture>
-                <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
-                <img src="/imss_eagle_emblem.png" alt="" width={24} height={24} />
+                <source srcSet="/imss_eagle_emblem.webp?v=2" type="image/webp" />
+                <img src="/imss_eagle_emblem.png?v=2" alt="" width={24} height={24} />
               </picture>
             </span>
           )}
@@ -525,8 +525,8 @@ export default function NavigationAssistant() {
             <div className="assistant-brand">
               <div className="assistant-brand-icon" aria-hidden="true">
                 <picture>
-                  <source srcSet="/imss_eagle_emblem.webp" type="image/webp" />
-                  <img src="/imss_eagle_emblem.png" alt="" width={28} height={28} />
+                  <source srcSet="/imss_eagle_emblem.webp?v=2" type="image/webp" />
+                  <img src="/imss_eagle_emblem.png?v=2" alt="" width={28} height={28} />
                 </picture>
               </div>
               <div className="assistant-brand-text">

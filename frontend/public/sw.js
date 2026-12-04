@@ -3,8 +3,8 @@
  * Las peticiones /api/* se gestionan en el cliente vía IndexedDB + cola de sincronización.
  */
 
-const SHELL_CACHE = 'hospital-shell-v1';
-const RUNTIME_CACHE = 'hospital-runtime-v1';
+const SHELL_CACHE = 'hospital-shell-v2';
+const RUNTIME_CACHE = 'hospital-runtime-v2';
 
 const PRECACHE_URLS = [
   '/',
