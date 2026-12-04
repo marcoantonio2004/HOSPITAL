@@ -1050,10 +1050,14 @@ export class OfficialPdfService {
     };
 
     // Campo de texto sobre línea horizontal
-    const drawLineField = (x0: number, x1: number, topLine: number, value?: string, opts: { bold?: boolean; size?: number; sublabel?: string } = {}) => {
+    const drawLineField = (x0: number, x1: number, topLine: number, value?: string, opts: { bold?: boolean; size?: number; sublabel?: string; center?: boolean } = {}) => {
       drawHLine(x0, x1, topLine, 0.55, C_RULE);
       if (value) {
-        drawText(value, x0 + 2, topLine - 2.0, opts.bold ? fontBold : font, opts.size ?? 6.3, C_BLACK, x1 - x0 - 4);
+        if (opts.center) {
+          drawCentered(value, x0 + 2, x1 - 2, topLine - 2.0, opts.bold ? fontBold : font, opts.size ?? 6.3, C_BLACK);
+        } else {
+          drawText(value, x0 + 2, topLine - 2.0, opts.bold ? fontBold : font, opts.size ?? 6.3, C_BLACK, x1 - x0 - 4);
+        }
       }
       if (opts.sublabel) {
         drawCentered(opts.sublabel, x0, x1, topLine + 5.5, fontItalic, 4.7, C_MUTED);
@@ -1111,9 +1115,9 @@ export class OfficialPdfService {
 
     // 1.1 NOMBRE
     drawText('NOMBRE:', IN, 97, fontBold, 6.0);
-    drawLineField(96, 256, 99, (paciente.nombre || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Nombre(s)' });
-    drawLineField(262, 412, 99, (paciente.apellido_paterno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Primer Apellido' });
-    drawLineField(418, RIN, 99, (paciente.apellido_materno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Segundo Apellido' });
+    drawLineField(96, 256, 99, (paciente.nombre || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Nombre(s)', center: true });
+    drawLineField(262, 412, 99, (paciente.apellido_paterno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Primer Apellido', center: true });
+    drawLineField(418, RIN, 99, (paciente.apellido_materno || '').toUpperCase(), { bold: true, size: 7.4, sublabel: 'Segundo Apellido', center: true });
 
     // 1.2 CURP, FECHA DE NACIMIENTO, ENTIDAD O PAÍS DE NACIMIENTO
     drawText('C.U.R.P.:', IN, 121.5, fontBold, 5.8);
@@ -1591,9 +1595,9 @@ export class OfficialPdfService {
           sAp = docParts.segundoApellido.toUpperCase();
         }
       }
-      drawLineField(193, 274, rTop + 20.0, nom, { size: 5.9, sublabel: 'Nombre(s)' });
-      drawLineField(278, 344, rTop + 20.0, pAp, { size: 5.9, sublabel: 'Primer Apellido' });
-      drawLineField(348, 412, rTop + 20.0, sAp, { size: 5.9, sublabel: 'Segundo Apellido' });
+      drawLineField(193, 274, rTop + 20.0, nom, { size: 5.9, sublabel: 'Nombre(s)', center: true });
+      drawLineField(278, 344, rTop + 20.0, pAp, { size: 5.9, sublabel: 'Primer Apellido', center: true });
+      drawLineField(348, 412, rTop + 20.0, sAp, { size: 5.9, sublabel: 'Segundo Apellido', center: true });
       drawComb(418, rTop + 11.8, 18, 8.2, 8.6, it?.curp ? String(it.curp) : '', { fill: C_SHADE, fullBox: true, sublabel: 'CURP', fontSize: 5.8 });
     }
 
@@ -1730,9 +1734,9 @@ export class OfficialPdfService {
 
     const medResp = cleanStr(datos.medico_responsable || paciente.medico_tratante);
     const medParts = medResp ? this.splitNombre(medResp) : { nombres: '', primerApellido: '', segundoApellido: '' };
-    drawLineField(96, 256, s7Top + 25.5, medParts.nombres.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Nombre(s)' });
-    drawLineField(262, 412, s7Top + 25.5, medParts.primerApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Primer Apellido' });
-    drawLineField(418, RIN, s7Top + 25.5, medParts.segundoApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Segundo Apellido' });
+    drawLineField(96, 256, s7Top + 25.5, medParts.nombres.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Nombre(s)', center: true });
+    drawLineField(262, 412, s7Top + 25.5, medParts.primerApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Primer Apellido', center: true });
+    drawLineField(418, RIN, s7Top + 25.5, medParts.segundoApellido.toUpperCase(), { bold: true, size: 6.8, sublabel: 'Segundo Apellido', center: true });
 
     drawText('C.U.R.P.:', IN, s7Top + 47, fontBold, 5.5);
     drawComb(88, s7Top + 38.5, 18, 7.6, 10.2, datos.medico_curp || '', { fontSize: 6.3 });
