@@ -32,6 +32,51 @@ async function getPacientePorEncuentro(encuentroId: string | number) {
   return res.rows[0] || null;
 }
 
+let planificacionTablesEnsured = false;
+async function ensurePlanificacionFamiliarTables(): Promise<void> {
+  if (planificacionTablesEnsured) return;
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS doc_anticoncepcion_quirurgica (
+      id_aqf SERIAL PRIMARY KEY,
+      id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE CASCADE,
+      unidad_medica VARCHAR(200) DEFAULT 'Hospital General San Felipe del Progreso',
+      fecha DATE DEFAULT CURRENT_DATE,
+      hora VARCHAR(15),
+      direccion_unidad TEXT,
+      telefono_unidad VARCHAR(40),
+      ocupacion VARCHAR(150),
+      estado_civil VARCHAR(50),
+      domicilio_paciente TEXT,
+      telefono_paciente VARCHAR(40),
+      nombre_quien_autoriza VARCHAR(200),
+      testigo1_nombre VARCHAR(200),
+      testigo2_nombre VARCHAR(200),
+      firmado BOOLEAN DEFAULT FALSE,
+      fecha_firma TIMESTAMPTZ,
+      firmado_por INT REFERENCES usuarios(id_usuario),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS doc_consentimiento_anticonceptivo (
+      id_cons_anti SERIAL PRIMARY KEY,
+      id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE CASCADE,
+      unidad_medica VARCHAR(200) DEFAULT 'Hospital General San Felipe del Progreso',
+      fecha DATE DEFAULT CURRENT_DATE,
+      nombre_aceptante VARCHAR(200),
+      metodo_anticonceptivo VARCHAR(250),
+      personal_salud_nombre VARCHAR(200),
+      personal_salud_cedula VARCHAR(40),
+      testigo_nombre VARCHAR(200),
+      firmado BOOLEAN DEFAULT FALSE,
+      fecha_firma TIMESTAMPTZ,
+      firmado_por INT REFERENCES usuarios(id_usuario),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+  `);
+  planificacionTablesEnsured = true;
+}
+
 // ============================================================
 // 4.1 AVISO DE PRIVACIDAD
 // ============================================================
@@ -230,6 +275,189 @@ router.delete('/encuentros/:id/consentimientos-oficiales/:id_consentimiento', au
   } catch (err) {
     console.error('Error al eliminar consentimiento:', err);
     res.status(500).json({ success: false, error: 'Error al eliminar consentimiento' });
+  }
+});
+
+// ============================================================
+// 4.2B AUTORIZACIÓN VOLUNTARIA DE ANTICONCEPCIÓN QUIRÚRGICA FEMENINA (OTB)
+// Formato oficial 208C0101100000L-087-19
+// ============================================================
+router.get('/encuentros/:id/anticoncepcion-quirurgica', async (req: AuthRequest, res: Response) => {
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const result = await pool.query(
+      'SELECT * FROM doc_anticoncepcion_quirurgica WHERE id_encuentro = $1 LIMIT 1',
+      [req.params.id]
+    );
+    res.json({ success: true, data: result.rows[0] || null });
+  } catch (err) {
+    console.error('Error al obtener autorización de anticoncepción quirúrgica:', err);
+    res.status(500).json({ success: false, error: 'Error al obtener autorización de anticoncepción quirúrgica' });
+  }
+});
+
+router.post('/encuentros/:id/anticoncepcion-quirurgica', authorize('admin', 'admision', 'medico', 'obstetricia'), async (req: AuthRequest, res: Response) => {
+  const d = req.body || {};
+  const clean = (v: any, maxLen: number) => {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim();
+    return s ? s.slice(0, maxLen) : null;
+  };
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const firmadoVal = d.firmado !== false;
+    const result = await pool.query(
+      `INSERT INTO doc_anticoncepcion_quirurgica (
+        id_encuentro, unidad_medica, fecha, hora, direccion_unidad, telefono_unidad,
+        ocupacion, estado_civil, domicilio_paciente, telefono_paciente,
+        nombre_quien_autoriza, testigo1_nombre, testigo2_nombre,
+        firmado, fecha_firma, firmado_por
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+      ON CONFLICT (id_encuentro) DO UPDATE SET
+        unidad_medica = EXCLUDED.unidad_medica,
+        fecha = EXCLUDED.fecha,
+        hora = EXCLUDED.hora,
+        direccion_unidad = EXCLUDED.direccion_unidad,
+        telefono_unidad = EXCLUDED.telefono_unidad,
+        ocupacion = EXCLUDED.ocupacion,
+        estado_civil = EXCLUDED.estado_civil,
+        domicilio_paciente = EXCLUDED.domicilio_paciente,
+        telefono_paciente = EXCLUDED.telefono_paciente,
+        nombre_quien_autoriza = EXCLUDED.nombre_quien_autoriza,
+        testigo1_nombre = EXCLUDED.testigo1_nombre,
+        testigo2_nombre = EXCLUDED.testigo2_nombre,
+        firmado = EXCLUDED.firmado,
+        fecha_firma = EXCLUDED.fecha_firma,
+        firmado_por = EXCLUDED.firmado_por,
+        updated_at = NOW()
+      RETURNING *`,
+      [
+        req.params.id,
+        clean(d.unidad_medica, 200) || 'Hospital General San Felipe del Progreso',
+        d.fecha || new Date(),
+        clean(d.hora, 15),
+        clean(d.direccion_unidad, 400),
+        clean(d.telefono_unidad, 40),
+        clean(d.ocupacion, 150),
+        clean(d.estado_civil, 50),
+        clean(d.domicilio_paciente, 400),
+        clean(d.telefono_paciente, 40),
+        clean(d.nombre_quien_autoriza, 200),
+        clean(d.testigo1_nombre, 200),
+        clean(d.testigo2_nombre, 200),
+        firmadoVal,
+        firmadoVal ? new Date() : null,
+        req.user?.id_usuario || null,
+      ]
+    );
+    await logAudit(req, 'UPSERT', 'doc_anticoncepcion_quirurgica', result.rows[0].id_aqf, null, result.rows[0]);
+    res.status(201).json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Error al guardar autorización de anticoncepción quirúrgica:', err);
+    res.status(500).json({ success: false, error: 'Error al guardar autorización de anticoncepción quirúrgica' });
+  }
+});
+
+router.delete('/encuentros/:id/anticoncepcion-quirurgica', authorize('admin', 'admision', 'medico', 'obstetricia'), async (req: AuthRequest, res: Response) => {
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const result = await pool.query(
+      'DELETE FROM doc_anticoncepcion_quirurgica WHERE id_encuentro = $1 RETURNING id_aqf',
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Autorización no encontrada' });
+    }
+    res.json({ success: true, message: 'Autorización eliminada correctamente' });
+  } catch (err) {
+    console.error('Error al eliminar autorización de anticoncepción quirúrgica:', err);
+    res.status(500).json({ success: false, error: 'Error al eliminar autorización de anticoncepción quirúrgica' });
+  }
+});
+
+// ============================================================
+// 4.2C CARTA DE CONSENTIMIENTO INFORMADO PARA USAR UN MÉTODO ANTICONCEPTIVO
+// Formato oficial 208C0101100000L-290-24
+// ============================================================
+router.get('/encuentros/:id/consentimiento-anticonceptivo', async (req: AuthRequest, res: Response) => {
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const result = await pool.query(
+      'SELECT * FROM doc_consentimiento_anticonceptivo WHERE id_encuentro = $1 LIMIT 1',
+      [req.params.id]
+    );
+    res.json({ success: true, data: result.rows[0] || null });
+  } catch (err) {
+    console.error('Error al obtener consentimiento de método anticonceptivo:', err);
+    res.status(500).json({ success: false, error: 'Error al obtener consentimiento de método anticonceptivo' });
+  }
+});
+
+router.post('/encuentros/:id/consentimiento-anticonceptivo', authorize('admin', 'admision', 'medico', 'enfermeria', 'obstetricia'), async (req: AuthRequest, res: Response) => {
+  const d = req.body || {};
+  const clean = (v: any, maxLen: number) => {
+    if (v === null || v === undefined) return null;
+    const s = String(v).trim();
+    return s ? s.slice(0, maxLen) : null;
+  };
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const firmadoVal = d.firmado !== false;
+    const result = await pool.query(
+      `INSERT INTO doc_consentimiento_anticonceptivo (
+        id_encuentro, unidad_medica, fecha, nombre_aceptante, metodo_anticonceptivo,
+        personal_salud_nombre, personal_salud_cedula, testigo_nombre,
+        firmado, fecha_firma, firmado_por
+      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+      ON CONFLICT (id_encuentro) DO UPDATE SET
+        unidad_medica = EXCLUDED.unidad_medica,
+        fecha = EXCLUDED.fecha,
+        nombre_aceptante = EXCLUDED.nombre_aceptante,
+        metodo_anticonceptivo = EXCLUDED.metodo_anticonceptivo,
+        personal_salud_nombre = EXCLUDED.personal_salud_nombre,
+        personal_salud_cedula = EXCLUDED.personal_salud_cedula,
+        testigo_nombre = EXCLUDED.testigo_nombre,
+        firmado = EXCLUDED.firmado,
+        fecha_firma = EXCLUDED.fecha_firma,
+        firmado_por = EXCLUDED.firmado_por,
+        updated_at = NOW()
+      RETURNING *`,
+      [
+        req.params.id,
+        clean(d.unidad_medica, 200) || 'Hospital General San Felipe del Progreso',
+        d.fecha || new Date(),
+        clean(d.nombre_aceptante, 200),
+        clean(d.metodo_anticonceptivo, 250),
+        clean(d.personal_salud_nombre, 200),
+        clean(d.personal_salud_cedula, 40),
+        clean(d.testigo_nombre, 200),
+        firmadoVal,
+        firmadoVal ? new Date() : null,
+        req.user?.id_usuario || null,
+      ]
+    );
+    await logAudit(req, 'UPSERT', 'doc_consentimiento_anticonceptivo', result.rows[0].id_cons_anti, null, result.rows[0]);
+    res.status(201).json({ success: true, data: result.rows[0] });
+  } catch (err) {
+    console.error('Error al guardar consentimiento de método anticonceptivo:', err);
+    res.status(500).json({ success: false, error: 'Error al guardar consentimiento de método anticonceptivo' });
+  }
+});
+
+router.delete('/encuentros/:id/consentimiento-anticonceptivo', authorize('admin', 'admision', 'medico', 'enfermeria', 'obstetricia'), async (req: AuthRequest, res: Response) => {
+  try {
+    await ensurePlanificacionFamiliarTables();
+    const result = await pool.query(
+      'DELETE FROM doc_consentimiento_anticonceptivo WHERE id_encuentro = $1 RETURNING id_cons_anti',
+      [req.params.id]
+    );
+    if (result.rows.length === 0) {
+      return res.status(404).json({ success: false, error: 'Consentimiento no encontrado' });
+    }
+    res.json({ success: true, message: 'Consentimiento eliminado correctamente' });
+  } catch (err) {
+    console.error('Error al eliminar consentimiento de método anticonceptivo:', err);
+    res.status(500).json({ success: false, error: 'Error al eliminar consentimiento de método anticonceptivo' });
   }
 });
 
@@ -1362,12 +1590,17 @@ router.delete('/encuentros/:id/nota-egreso', authorize('admin', 'medico'), async
 // ============================================================
 router.get('/encuentros/:id/resumen-documentos', async (req: AuthRequest, res: Response) => {
   try {
+    await ensurePlanificacionFamiliarTables();
     const encId = parseInt(req.params.id, 10);
     const result = await pool.query(
       `SELECT
         (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
            FROM doc_aviso_privacidad WHERE id_encuentro = $1 LIMIT 1) AS aviso,
         (SELECT COUNT(*)::int FROM doc_consentimiento_informado WHERE id_encuentro = $1) AS consent_count,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
+           FROM doc_anticoncepcion_quirurgica WHERE id_encuentro = $1 LIMIT 1) AS aqf,
+        (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
+           FROM doc_consentimiento_anticonceptivo WHERE id_encuentro = $1 LIMIT 1) AS cons_anti,
         (SELECT json_build_object('registrado', true, 'firmado', COALESCE(firmado, false), 'count', 1)
            FROM doc_hoja_frontal WHERE id_encuentro = $1 LIMIT 1) AS frontal,
         (SELECT COUNT(*)::int FROM historia_clinica WHERE id_encuentro = $1) AS hc_adulto_count,
@@ -1406,6 +1639,8 @@ router.get('/encuentros/:id/resumen-documentos', async (req: AuthRequest, res: R
     const data = {
       aviso_privacidad: { registrado: Boolean(r.aviso?.registrado), firmado: Boolean(r.aviso?.firmado), count: r.aviso?.registrado ? 1 : 0 },
       consentimiento: { registrado: (r.consent_count || 0) > 0, firmado: true, count: r.consent_count || 0 },
+      anticoncepcion_quirurgica: { registrado: Boolean(r.aqf?.registrado), firmado: Boolean(r.aqf?.firmado), count: r.aqf?.registrado ? 1 : 0 },
+      consentimiento_anticonceptivo: { registrado: Boolean(r.cons_anti?.registrado), firmado: Boolean(r.cons_anti?.firmado), count: r.cons_anti?.registrado ? 1 : 0 },
       hoja_frontal: { registrado: Boolean(r.frontal?.registrado), firmado: Boolean(r.frontal?.firmado), count: r.frontal?.registrado ? 1 : 0 },
       historia_clinica: { registrado: hcAdultoCount > 0 || hcPedReg, firmado: hcPedReg ? Boolean(r.hc_ped?.firmado) : hcAdultoCount > 0, count: hcAdultoCount + (hcPedReg ? 1 : 0) },
       evolucion: { registrado: evolCount > 0, firmado: true, count: evolCount, ultima_fecha: r.evolucion?.ultima_fecha || null },
@@ -1467,6 +1702,22 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
         );
         if (!ctx) return;
         return PDFGeneratorService.generarConsentimiento(res, ctx.docRes.rows[0] || {}, ctx.paciente);
+      }
+      case 'anticoncepcion-quirurgica': {
+        await ensurePlanificacionFamiliarTables();
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_anticoncepcion_quirurgica WHERE id_encuentro = $1 LIMIT 1', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarAnticoncepcionQuirurgica(res, ctx.docRes.rows[0] || {}, ctx.paciente);
+      }
+      case 'consentimiento-anticonceptivo': {
+        await ensurePlanificacionFamiliarTables();
+        const ctx = await resolveBase(
+          pool.query('SELECT * FROM doc_consentimiento_anticonceptivo WHERE id_encuentro = $1 LIMIT 1', [id])
+        );
+        if (!ctx) return;
+        return PDFGeneratorService.generarConsentimientoAnticonceptivo(res, ctx.docRes.rows[0] || {}, ctx.paciente);
       }
       case 'hoja-frontal': {
         const ctx = await resolveBase(

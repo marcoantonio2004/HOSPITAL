@@ -255,6 +255,8 @@ export function describirOperacionClinica(method: string, path: string): string 
   if (p.includes('/notas-urgencias')) return m === 'DELETE' ? 'Eliminación de nota de urgencias' : 'Nota de urgencias';
   if (p.includes('/estudios')) return 'Solicitud de estudio';
   if (p.includes('/aviso-privacidad')) return 'Aviso de privacidad';
+  if (p.includes('/anticoncepcion-quirurgica')) return 'Autorización de anticoncepción quirúrgica (OTB)';
+  if (p.includes('/consentimiento-anticonceptivo')) return 'Consentimiento para método anticonceptivo';
   if (p.includes('/consentimientos')) return 'Carta de consentimiento informado';
   if (p.includes('/hoja-frontal')) return 'Hoja frontal';
   if (p.includes('/historia-clinica')) return 'Historia clínica general';

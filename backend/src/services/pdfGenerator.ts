@@ -3994,4 +3994,474 @@ export class PDFGeneratorService {
   public static generarSINBA16(res: Response, datos: any, paciente: any): Promise<void> {
     return OfficialPdfService.generarSINBA16(res, datos, paciente);
   }
+
+  // ============================================================
+  // 16. AUTORIZACIÓN VOLUNTARIA DE ANTICONCEPCIÓN QUIRÚRGICA FEMENINA (OTB)
+  // Formato oficial 208C0101100000L-087-19
+  // ============================================================
+  public static generarAnticoncepcionQuirurgica(res: Response, datos: any, paciente: any) {
+    const doc = this.crearDoc(res, `Autorizacion_OTB_${paciente.expediente_clinico || 'SIN_EXP'}`, {
+      margins: { top: 18, bottom: 18, left: 32, right: 32 },
+    });
+
+    const left = 32;
+    const totalW = 548;
+    const regF = this.fontReg(doc);
+    const semiF = this.fontSemi(doc);
+    const boldF = this.fontBold(doc);
+
+    LogoConfigService.dibujarEncabezado(doc, '', { startX: left, bannerWidth: totalW, soloLogos: true });
+
+    // Encabezado oficial fiel a 208C0101100000L-087-19
+    doc.lineWidth(1.2).moveTo(left, 65.0).lineTo(left + totalW, 65.0).stroke('#000000');
+    doc.fontSize(12.8).font(boldF).fillColor('#000000')
+      .text('Autorización Voluntaria de Anticoncepción Quirúrgica Femenina', left + 2, 70.5, { width: totalW - 4, align: 'left' });
+    doc.lineWidth(1.2).moveTo(left, 90.0).lineTo(left + totalW, 90.0).stroke('#000000');
+    doc.lineWidth(0.6).moveTo(left, 94.0).lineTo(left + totalW, 94.0).stroke('#000000');
+
+    const nombreApellidos = `${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''} ${paciente.nombre || ''}`
+      .replace(/\s+/g, ' ')
+      .trim();
+    const nombreNatural = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`
+      .replace(/\s+/g, ' ')
+      .trim();
+    const edadStr = paciente.edad !== undefined && paciente.edad !== null ? `${paciente.edad} años` : '';
+    const unidadVal = datos.unidad_medica || LogoConfigService.getUnidadMedica();
+    const fechaVal = datos.fecha ? this.formatFecha(datos.fecha) : '';
+    const horaVal = datos.hora ? String(datos.hora).substring(0, 5) : '';
+    const dirUnidad = datos.direccion_unidad || '';
+    const telUnidad = datos.telefono_unidad || '';
+    const ocupacionVal = datos.ocupacion ?? paciente.ocupacion ?? '';
+    const estadoCivilVal = datos.estado_civil ?? paciente.estado_civil ?? '';
+    const domPaciente = datos.domicilio_paciente ?? paciente.domicilio ?? '';
+    const telPaciente = datos.telefono_paciente ?? paciente.telefono ?? '';
+    const nombreAutoriza = (datos.nombre_quien_autoriza || nombreNatural || nombreApellidos || '').trim();
+
+    // Bloque 1: Unidad Médica, Fecha, Hora / Dirección, Teléfono
+    const r1Top = 94.0;
+    const r1Bot = 124.0;
+    doc.fontSize(6.6).font(regF).fillColor('#000000').text('UNIDAD MÉDICA:', left + 3, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, unidadVal, left + 3, r1Top + 12.5, 304, 14, { maxFontSize: 8.2, minFontSize: 6.0, isBold: true });
+
+    doc.lineWidth(0.6).moveTo(left + 310, r1Top).lineTo(left + 310, r1Bot).stroke('#000000');
+    doc.fontSize(6.6).font(regF).fillColor('#000000').text('FECHA:', left + 314, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, fechaVal, left + 314, r1Top + 12.5, 144, 14, { maxFontSize: 8.2, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + 462, r1Top).lineTo(left + 462, r1Bot).stroke('#000000');
+    doc.fontSize(6.6).font(regF).fillColor('#000000').text('HORA:', left + 466, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, horaVal, left + 466, r1Top + 12.5, totalW - 470, 14, { maxFontSize: 8.2, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left, r1Bot).lineTo(left + totalW, r1Bot).stroke('#000000');
+
+    const r2Top = r1Bot;
+    const r2Bot = 154.0;
+    doc.fontSize(6.6).font(regF).fillColor('#000000').text('DIRECCIÓN:', left + 3, r2Top + 2.5);
+    this.dibujarTextoAjustado(doc, dirUnidad, left + 3, r2Top + 12.5, 358, 15, { maxFontSize: 7.8, minFontSize: 5.5, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + 365, r2Top).lineTo(left + 365, r2Bot).stroke('#000000');
+    doc.fontSize(6.6).font(regF).fillColor('#000000').text('TELÉFONO:', left + 369, r2Top + 2.5);
+    this.dibujarTextoAjustado(doc, telUnidad, left + 369, r2Top + 12.5, totalW - 373, 14, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left, r2Bot).lineTo(left + totalW, r2Bot).stroke('#000000');
+
+    // Separación intermedia entre bloque unidad y bloque paciente
+    const r3Top = 160.0;
+    const r3Bot = 190.0;
+    doc.lineWidth(0.6).moveTo(left, r3Top).lineTo(left + totalW, r3Top).stroke('#000000');
+
+    doc.fontSize(6.4).font(regF).fillColor('#000000')
+      .text('NOMBRE DE LA PACIENTE (APELLIDO PATERNO, APELLIDO MATERNO Y NOMBRE(S))', left + 3, r3Top + 2.5);
+    this.dibujarTextoAjustado(doc, nombreApellidos.toUpperCase(), left + 3, r3Top + 12.5, 426, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
+
+    doc.lineWidth(0.6).moveTo(left + 434, r3Top).lineTo(left + 434, r3Bot).stroke('#000000');
+    doc.fontSize(6.4).font(regF).fillColor('#000000').text('NO. DE EXPEDIENTE:', left + 438, r3Top + 2.5);
+    this.dibujarTextoAjustado(doc, paciente.expediente_clinico || '', left + 438, r3Top + 12.5, totalW - 442, 14, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true });
+
+    doc.lineWidth(0.6).moveTo(left, r3Bot).lineTo(left + totalW, r3Bot).stroke('#000000');
+
+    const r4Top = r3Bot;
+    const r4Bot = 220.0;
+    doc.fontSize(6.4).font(regF).fillColor('#000000').text('EDAD:', left + 3, r4Top + 2.5);
+    this.dibujarTextoAjustado(doc, edadStr, left + 3, r4Top + 12.5, 72, 14, { maxFontSize: 8.2, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + 78, r4Top).lineTo(left + 78, r4Bot).stroke('#000000');
+    doc.fontSize(6.4).font(regF).fillColor('#000000').text('OCUPACIÓN:', left + 82, r4Top + 2.5);
+    this.dibujarTextoAjustado(doc, ocupacionVal, left + 82, r4Top + 12.5, 318, 14, { maxFontSize: 8.0, minFontSize: 5.8, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + 404, r4Top).lineTo(left + 404, r4Bot).stroke('#000000');
+    doc.fontSize(6.4).font(regF).fillColor('#000000').text('ESTADO CIVIL:', left + 408, r4Top + 2.5);
+    this.dibujarTextoAjustado(doc, estadoCivilVal, left + 408, r4Top + 12.5, totalW - 412, 14, { maxFontSize: 8.0, minFontSize: 5.8, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left, r4Bot).lineTo(left + totalW, r4Bot).stroke('#000000');
+
+    const r5Top = r4Bot;
+    const r5Bot = 250.0;
+    doc.fontSize(6.4).font(regF).fillColor('#000000')
+      .text('DOMICILIO (CALLE, NÚMERO, COLONIA, LOCALIDAD, MUNICIPIO, ESTADO)', left + 3, r5Top + 2.5);
+    this.dibujarTextoAjustado(doc, domPaciente, left + 3, r5Top + 12.5, 358, 15, { maxFontSize: 7.8, minFontSize: 5.5, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + 365, r5Top).lineTo(left + 365, r5Bot).stroke('#000000');
+    doc.fontSize(6.4).font(regF).fillColor('#000000').text('TELÉFONO:', left + 369, r5Top + 2.5);
+    this.dibujarTextoAjustado(doc, telPaciente, left + 369, r5Top + 12.5, totalW - 373, 14, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left, r5Bot).lineTo(left + totalW, r5Bot).stroke('#000000');
+
+    // Cuerpo declaratorio oficial
+    const bodyX = left + 6;
+    const bodyW = totalW - 12;
+    const yDecl = 278.0;
+
+    doc.fontSize(10.0).font(regF).fillColor('#000000').text('La   que   suscribe', bodyX, yDecl, { lineBreak: false });
+    const lineStartX = bodyX + 108;
+    const lineEndX = bodyX + bodyW - 6;
+    doc.lineWidth(0.7).moveTo(lineStartX, yDecl + 12.0).lineTo(lineEndX, yDecl + 12.0).stroke('#000000');
+    if (nombreAutoriza) {
+      this.dibujarTextoAjustado(doc, nombreAutoriza.toUpperCase(), lineStartX + 4, yDecl - 0.5, lineEndX - lineStartX - 8, 12, {
+        maxFontSize: 9.2,
+        minFontSize: 6.5,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.fontSize(10.0).font(regF).fillColor('#000000').text(',', lineEndX + 2, yDecl, { lineBreak: false });
+
+    doc.fontSize(10.0).font(regF).fillColor('#000000')
+      .text(
+        'solicita y autoriza al personal del Instituto de Salud del Estado de México, para que se me realice el procedimiento quirúrgico de ',
+        bodyX,
+        yDecl + 18,
+        { width: bodyW, align: 'justify', lineGap: 3.5, continued: true }
+      )
+      .font(boldF)
+      .text('OCLUSIÓN TUBARIA BILATERAL.', { continued: false });
+
+    let curY = Math.max(doc.y + 22, 344);
+    doc.fontSize(10.0).font(regF).fillColor('#000000').text('Estoy enterada que:', bodyX, curY);
+    curY = doc.y + 18;
+
+    const numW = 28;
+    const itemX = bodyX + numW;
+    const itemW = bodyW - numW;
+
+    // Punto 1
+    doc.fontSize(9.8).font(regF).fillColor('#000000').text('1.', bodyX, curY, { lineBreak: false });
+    doc.text(
+      'Existen métodos anticonceptivos temporales que puedo utilizar para planificar mi familia.',
+      itemX,
+      curY,
+      { width: itemW, align: 'justify', lineGap: 3.0 }
+    );
+    curY = doc.y + 13;
+
+    // Punto 2
+    doc.fontSize(9.8).font(regF).fillColor('#000000').text('2.', bodyX, curY, { lineBreak: false });
+    doc.text('La ', itemX, curY, { width: itemW, align: 'justify', lineGap: 3.0, continued: true })
+      .font(boldF).text('OCLUSIÓN TUBARIA BILATERAL ', { continued: true })
+      .font(regF).text('es una operación quirúrgica y sus detalles, ventajas y riesgos me han sido explicados ampliamente.', { continued: false });
+    curY = doc.y + 13;
+
+    // Punto 3
+    doc.fontSize(9.8).font(regF).fillColor('#000000').text('3.', bodyX, curY, { lineBreak: false });
+    doc.text('La ', itemX, curY, { width: itemW, align: 'justify', lineGap: 3.0, continued: true })
+      .font(boldF).text('OCLUSIÓN TUBARIA BILATERAL ', { continued: true })
+      .font(regF).text('es un método anticonceptivo permanente y ya no podré tener más hijos. También se me ha explicado que el procedimiento puede fallar en algunas ocasiones, por causas no atribuibles al personal médico.', { continued: false });
+    curY = doc.y + 13;
+
+    // Punto 4
+    doc.fontSize(9.8).font(regF).fillColor('#000000').text('4.', bodyX, curY, { lineBreak: false });
+    doc.text(
+      'Puedo desistir del procedimiento en cualquier momento, antes de que se me realice la operación y como resultado de ello, no se me negarán los servicios médicos de salud ni los demás beneficios que la institución otorgue.',
+      itemX,
+      curY,
+      { width: itemW, align: 'justify', lineGap: 3.0 }
+    );
+
+    // Firmas
+    const sigCenterW = 228;
+    const sigCenterX = left + (totalW - sigCenterW) / 2;
+    const sigY1 = 636.0;
+    if (nombreAutoriza) {
+      this.dibujarTextoAjustado(doc, nombreAutoriza.toUpperCase(), sigCenterX, sigY1 - 14, sigCenterW, 12, {
+        maxFontSize: 8.2,
+        minFontSize: 6.0,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigCenterX, sigY1).lineTo(sigCenterX + sigCenterW, sigY1).stroke('#000000');
+    doc.fontSize(7.5).font(boldF).fillColor('#000000')
+      .text('NOMBRE Y FIRMA DE QUIEN AUTORIZA', sigCenterX, sigY1 + 4, { width: sigCenterW, align: 'center' });
+
+    const sigTW = 216;
+    const sigTLX = left + 4;
+    const sigTRX = left + totalW - sigTW - 4;
+    const sigY2 = 716.0;
+
+    if (datos.testigo1_nombre) {
+      this.dibujarTextoAjustado(doc, String(datos.testigo1_nombre).toUpperCase(), sigTLX, sigY2 - 14, sigTW, 12, {
+        maxFontSize: 8.0,
+        minFontSize: 5.8,
+        font: semiF,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigTLX, sigY2).lineTo(sigTLX + sigTW, sigY2).stroke('#000000');
+    doc.fontSize(7.5).font(boldF).fillColor('#000000')
+      .text('NOMBRE Y FIRMA DEL TESTIGO', sigTLX, sigY2 + 4, { width: sigTW, align: 'center' });
+
+    if (datos.testigo2_nombre) {
+      this.dibujarTextoAjustado(doc, String(datos.testigo2_nombre).toUpperCase(), sigTRX, sigY2 - 14, sigTW, 12, {
+        maxFontSize: 8.0,
+        minFontSize: 5.8,
+        font: semiF,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigTRX, sigY2).lineTo(sigTRX + sigTW, sigY2).stroke('#000000');
+    doc.fontSize(7.5).font(boldF).fillColor('#000000')
+      .text('NOMBRE Y FIRMA DEL TESTIGO', sigTRX, sigY2 + 4, { width: sigTW, align: 'center' });
+
+    doc.fontSize(7.5).font(regF).fillColor('#000000')
+      .text('208C0101100000L-087-19', left, 744, { width: totalW, align: 'right' });
+
+    doc.end();
+  }
+
+  // ============================================================
+  // 17. CARTA DE CONSENTIMIENTO INFORMADO PARA USAR UN MÉTODO ANTICONCEPTIVO
+  // Formato oficial 208C0101100000L-290-24
+  // ============================================================
+  public static generarConsentimientoAnticonceptivo(res: Response, datos: any, paciente: any) {
+    const doc = this.crearDoc(res, `Consentimiento_Anticonceptivo_${paciente.expediente_clinico || 'SIN_EXP'}`, {
+      margins: { top: 18, bottom: 18, left: 26, right: 26 },
+    });
+
+    const left = 26;
+    const totalW = 560;
+    const regF = this.fontReg(doc);
+    const semiF = this.fontSemi(doc);
+    const boldF = this.fontBold(doc);
+
+    LogoConfigService.dibujarEncabezado(doc, '', { startX: left, bannerWidth: totalW, soloLogos: true });
+
+    // Encabezado oficial fiel a 208C0101100000L-290-24
+    doc.lineWidth(0.8).moveTo(left, 64.0).lineTo(left + totalW, 64.0).stroke('#000000');
+    doc.fontSize(10.3).font(boldF).fillColor('#000000')
+      .text('CARTA DE CONSENTIMIENTO INFORMADO PARA USAR UN MÉTODO ANTICONCEPTIVO', left, 69.5, { width: totalW, align: 'center' });
+    doc.lineWidth(0.8).moveTo(left, 85.0).lineTo(left + totalW, 85.0).stroke('#000000');
+    doc.lineWidth(0.6).moveTo(left, 88.5).lineTo(left + totalW, 88.5).stroke('#000000');
+
+    const nombreNatural = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`
+      .replace(/\s+/g, ' ')
+      .trim();
+    const sexoUpper = String(paciente.sexo || '').toUpperCase();
+    const esFem = sexoUpper.startsWith('F') || sexoUpper === 'MUJER';
+    const esMasc = sexoUpper.startsWith('M') || sexoUpper.startsWith('H');
+    const edadStr = paciente.edad !== undefined && paciente.edad !== null ? `${paciente.edad} años` : '';
+    const unidadVal = datos.unidad_medica || LogoConfigService.getUnidadMedica();
+    const fechaVal = datos.fecha ? this.formatFecha(datos.fecha) : '';
+    const nombreAceptante = (datos.nombre_aceptante || nombreNatural || '').trim();
+    const metodoVal = (datos.metodo_anticonceptivo || '').trim();
+
+    // Fila 1: 1/ Unidad Médica | 2/ Fecha | 3/ Núm. de Expediente
+    const r1Top = 88.5;
+    const r1Bot = 116.5;
+    const c1 = 278;
+    const c2 = 138;
+
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('1/ Unidad Médica', left + 3, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, unidadVal, left + 3, r1Top + 12.5, c1 - 8, 13, { maxFontSize: 8.0, minFontSize: 5.8, isBold: true });
+
+    doc.lineWidth(0.6).moveTo(left + c1, r1Top).lineTo(left + c1, r1Bot).stroke('#000000');
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('2/ Fecha', left + c1 + 4, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, fechaVal, left + c1 + 4, r1Top + 12.5, c2 - 8, 13, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + c1 + c2, r1Top).lineTo(left + c1 + c2, r1Bot).stroke('#000000');
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('3/ Núm. de Expediente', left + c1 + c2 + 4, r1Top + 2.5);
+    this.dibujarTextoAjustado(doc, paciente.expediente_clinico || '', left + c1 + c2 + 4, r1Top + 12.5, totalW - c1 - c2 - 8, 13, { maxFontSize: 8.2, minFontSize: 6.0, isBold: true });
+
+    doc.lineWidth(0.7).moveTo(left, r1Bot).lineTo(left + totalW, r1Bot).stroke('#000000');
+
+    // Fila 2: 4/ Nombre | 5/ Edad | 6/ Sexo (Masculino [ ] Femenino [ ])
+    const r2Top = 121.5;
+    const r2Bot = 151.5;
+    doc.lineWidth(0.7).moveTo(left, r2Top).lineTo(left + totalW, r2Top).stroke('#000000');
+
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('4/ Nombre de la o el Paciente', left + 3, r2Top + 2.5);
+    this.dibujarTextoAjustado(doc, nombreNatural.toUpperCase(), left + 3, r2Top + 13.5, c1 - 8, 14, { maxFontSize: 8.2, minFontSize: 5.8, isBold: true });
+
+    doc.lineWidth(0.6).moveTo(left + c1, r2Top).lineTo(left + c1, r2Bot).stroke('#000000');
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('5/ Edad', left + c1 + 4, r2Top + 2.5);
+    this.dibujarTextoAjustado(doc, edadStr, left + c1 + 4, r2Top + 13.5, c2 - 8, 14, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
+
+    doc.lineWidth(0.6).moveTo(left + c1 + c2, r2Top).lineTo(left + c1 + c2, r2Bot).stroke('#000000');
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('6/ Sexo', left + c1 + c2 + 4, r2Top + 2.5);
+
+    const sxBase = left + c1 + c2 + 4;
+    const sxY = r2Top + 15.0;
+    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Masculino', sxBase, sxY + 1.0, { lineBreak: false });
+    doc.lineWidth(0.7).rect(sxBase + 46, sxY - 0.5, 10.5, 10.5).stroke('#000000');
+    if (esMasc) doc.fontSize(7.5).font(boldF).fillColor('#000000').text('X', sxBase + 48.6, sxY + 0.6, { lineBreak: false });
+
+    doc.fontSize(7.2).font(regF).fillColor('#000000').text('Femenino', sxBase + 66, sxY + 1.0, { lineBreak: false });
+    doc.lineWidth(0.7).rect(sxBase + 111, sxY - 0.5, 10.5, 10.5).stroke('#000000');
+    if (esFem) doc.fontSize(7.5).font(boldF).fillColor('#000000').text('X', sxBase + 113.6, sxY + 0.6, { lineBreak: false });
+
+    doc.lineWidth(0.7).moveTo(left, r2Bot).lineTo(left + totalW, r2Bot).stroke('#000000');
+
+    // Declaración 7/ Yo ___________________
+    const bodyX = left + 2;
+    const bodyW = totalW - 4;
+    const yDecl = 166.0;
+
+    doc.fontSize(8.2).font(regF).fillColor('#000000').text('7/ Yo', bodyX, yDecl, { lineBreak: false });
+    const yoStart = bodyX + 26;
+    const yoEnd = bodyX + 224;
+    doc.lineWidth(0.6).moveTo(yoStart, yDecl + 9.5).lineTo(yoEnd, yDecl + 9.5).stroke('#000000');
+    if (nombreAceptante) {
+      this.dibujarTextoAjustado(doc, nombreAceptante.toUpperCase(), yoStart + 3, yDecl - 0.5, yoEnd - yoStart - 6, 10, {
+        maxFontSize: 7.8,
+        minFontSize: 5.5,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.fontSize(8.2).font(regF).fillColor('#000000')
+      .text('reconozco que me han proporcionado información amplia, precisa y suficiente,', yoEnd + 5, yDecl, {
+        width: bodyW - (yoEnd - bodyX) - 5,
+        lineBreak: false,
+      });
+
+    doc.fontSize(8.2).font(regF).fillColor('#000000')
+      .text(
+        'sobre los beneficios de usar un método anticonceptivo para cuidar mi salud y prevenir embarazos, por lo que entiendo y declaro lo siguiente:',
+        bodyX,
+        yDecl + 14.5,
+        { width: bodyW, align: 'justify', lineGap: 2.6 }
+      );
+
+    // Puntos numerados 1 - 7
+    const puntos: string[] = [
+      'Se me ha informado que existen métodos anticonceptivos temporales y definitivos para mí y mi pareja. Que los únicos métodos anticonceptivos que me protegen de una Infección de Transmisión Sexual, son los métodos anticonceptivos de barrera (preservativo masculino o preservativo femenino).',
+      'Los métodos temporales disponibles en el Instituto de Salud del Estado de México (ISEM) son: las pastillas (hormonas orales), el implante subdérmico (una varilla o dos varillas), inyectables (de aplicación mensual, bimensual o trimestral), parche dérmico y el dispositivo intrauterino (DIU T de cobre o medicado).',
+      'Los métodos definitivos son: la ligadura de trompas (oclusión tubaria bilateral o Salpingoclasia), para las mujeres y la vasectomía sin bisturí o vasectomía tradicional para los hombres.',
+      'Que si decido usar un método definitivo ya no podré tener más hijos.',
+      'Que tanto los métodos temporales como los definitivos, llegan a fallar y por lo tanto, existe la posibilidad de quedar embarazada (o embarazar a mi pareja).',
+      'Que se me ha informado con amplitud y claridad sobre todas y cada una de las posibles molestias o efectos no deseados que puedo tener al usar un método anticonceptivo.',
+      'Que me comprometo acudir a revisión médica en caso de llegar a tener alguna duda, molestia o cuando se me indique.',
+    ];
+
+    let curY = doc.y + 12;
+    const numX = bodyX + 6;
+    const txtX = bodyX + 28;
+    const txtW = bodyW - 28;
+
+    puntos.forEach((texto, idx) => {
+      doc.fontSize(8.2).font(regF).fillColor('#000000').text(`${idx + 1}.`, numX, curY, { lineBreak: false });
+      doc.text(texto, txtX, curY, { width: txtW, align: 'justify', lineGap: 2.6 });
+      curY = doc.y + 7.5;
+    });
+
+    // Aceptación de método (8/)
+    curY += 2;
+    doc.fontSize(8.2).font(regF).fillColor('#000000')
+      .text('Por lo tanto, es mi decisión libre, consciente e informada aceptar el uso del siguiente método', bodyX + 6, curY, {
+        width: bodyW - 12,
+      });
+
+    const metLineW = 376;
+    const metLineX = left + (totalW - metLineW) / 2;
+    const metLineY = doc.y + 28;
+    if (metodoVal) {
+      this.dibujarTextoAjustado(doc, metodoVal.toUpperCase(), metLineX + 6, metLineY - 14, metLineW - 12, 13, {
+        maxFontSize: 9.2,
+        minFontSize: 6.2,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.75).moveTo(metLineX, metLineY).lineTo(metLineX + metLineW, metLineY).stroke('#000000');
+    doc.fontSize(8.0).font(regF).fillColor('#000000')
+      .text('8/ Método Anticonceptivo', metLineX, metLineY + 5, { width: metLineW, align: 'center' });
+
+    // Cláusula de libre voluntad
+    const yLibre = metLineY + 28;
+    doc.fontSize(8.2).font(regF).fillColor('#000000')
+      .text(
+        'Firmo este CONSENTIMIENTO por mi libre voluntad en presencia de un testigo y sin haber estado sujeta(o) a ningún tipo de presión o coerción para hacerlo.',
+        bodyX,
+        yLibre,
+        { width: bodyW, align: 'justify', lineGap: 2.5 }
+      );
+
+    // Firmas (9/, 10/, 11/)
+    const sigW = 212;
+    const sigLX = left + 42;
+    const sigRX = left + totalW - sigW - 42;
+    const sigY1 = Math.max(doc.y + 52, 636.0);
+
+    if (nombreAceptante) {
+      this.dibujarTextoAjustado(doc, nombreAceptante.toUpperCase(), sigLX, sigY1 - 13.5, sigW, 12, {
+        maxFontSize: 7.8,
+        minFontSize: 5.8,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigLX, sigY1).lineTo(sigLX + sigW, sigY1).stroke('#000000');
+    doc.fontSize(7.6).font(regF).fillColor('#000000')
+      .text('9/ Nombre y Firma de la o el Paciente', sigLX, sigY1 + 4, { width: sigW, align: 'center' });
+
+    const persNombre = (datos.personal_salud_nombre || '').trim();
+    const persCedula = (datos.personal_salud_cedula || '').trim();
+    if (persNombre && persCedula) {
+      this.dibujarTextoAjustado(doc, persNombre.toUpperCase(), sigRX, sigY1 - 22.5, sigW, 10, {
+        maxFontSize: 7.6,
+        minFontSize: 5.5,
+        isBold: true,
+        align: 'center',
+      });
+      this.dibujarTextoAjustado(doc, `Céd. Prof.: ${persCedula}`, sigRX, sigY1 - 11.5, sigW, 10, {
+        maxFontSize: 7.2,
+        minFontSize: 5.5,
+        font: semiF,
+        align: 'center',
+      });
+    } else if (persNombre) {
+      this.dibujarTextoAjustado(doc, persNombre.toUpperCase(), sigRX, sigY1 - 13.5, sigW, 12, {
+        maxFontSize: 7.8,
+        minFontSize: 5.8,
+        isBold: true,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigRX, sigY1).lineTo(sigRX + sigW, sigY1).stroke('#000000');
+    doc.fontSize(7.5).font(regF).fillColor('#000000')
+      .text(
+        '10/ Nombre, Cédula Profesional y Firma del\nPersonal de Salud que entrega o aplica el\nMétodo Anticonceptivo.',
+        sigRX,
+        sigY1 + 4,
+        { width: sigW, align: 'center', lineGap: 1.0 }
+      );
+
+    const sigCW = 224;
+    const sigCX = left + (totalW - sigCW) / 2;
+    const sigY2 = 720.0;
+    if (datos.testigo_nombre) {
+      this.dibujarTextoAjustado(doc, String(datos.testigo_nombre).toUpperCase(), sigCX, sigY2 - 13.5, sigCW, 12, {
+        maxFontSize: 7.8,
+        minFontSize: 5.8,
+        font: semiF,
+        align: 'center',
+      });
+    }
+    doc.lineWidth(0.7).moveTo(sigCX, sigY2).lineTo(sigCX + sigCW, sigY2).stroke('#000000');
+    doc.fontSize(7.6).font(regF).fillColor('#000000')
+      .text('11/ Nombre y Firma Testigo', sigCX, sigY2 + 4, { width: sigCW, align: 'center' });
+
+    doc.fontSize(8.0).font(boldF).fillColor('#000000')
+      .text('208C0101100000L-290-24', left, 748, { width: totalW, align: 'right' });
+
+    doc.end();
+  }
 }

@@ -449,6 +449,47 @@ CREATE TABLE IF NOT EXISTS doc_hoja_diaria_urgencias_sinba16 (
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 4.16 Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB — 208C0101100000L-087-19)
+CREATE TABLE IF NOT EXISTS doc_anticoncepcion_quirurgica (
+    id_aqf SERIAL PRIMARY KEY,
+    id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE CASCADE,
+    unidad_medica VARCHAR(200) DEFAULT 'Hospital General San Felipe del Progreso',
+    fecha DATE DEFAULT CURRENT_DATE,
+    hora VARCHAR(15),
+    direccion_unidad TEXT,
+    telefono_unidad VARCHAR(40),
+    ocupacion VARCHAR(150),
+    estado_civil VARCHAR(50),
+    domicilio_paciente TEXT,
+    telefono_paciente VARCHAR(40),
+    nombre_quien_autoriza VARCHAR(200),
+    testigo1_nombre VARCHAR(200),
+    testigo2_nombre VARCHAR(200),
+    firmado BOOLEAN DEFAULT FALSE,
+    fecha_firma TIMESTAMPTZ,
+    firmado_por INT REFERENCES usuarios(id_usuario),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 4.17 Carta de Consentimiento Informado para Usar un Método Anticonceptivo (208C0101100000L-290-24)
+CREATE TABLE IF NOT EXISTS doc_consentimiento_anticonceptivo (
+    id_cons_anti SERIAL PRIMARY KEY,
+    id_encuentro INT NOT NULL UNIQUE REFERENCES encuentro(id_encuentro) ON DELETE CASCADE,
+    unidad_medica VARCHAR(200) DEFAULT 'Hospital General San Felipe del Progreso',
+    fecha DATE DEFAULT CURRENT_DATE,
+    nombre_aceptante VARCHAR(200),
+    metodo_anticonceptivo VARCHAR(250),
+    personal_salud_nombre VARCHAR(200),
+    personal_salud_cedula VARCHAR(40),
+    testigo_nombre VARCHAR(200),
+    firmado BOOLEAN DEFAULT FALSE,
+    fecha_firma TIMESTAMPTZ,
+    firmado_por INT REFERENCES usuarios(id_usuario),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- 5. Reglas de Inmutabilidad para Bitácora de Auditoría
 DO $$
 BEGIN

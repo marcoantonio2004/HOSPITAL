@@ -790,6 +790,18 @@ export const avisoPrivacidad = {
   remove: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/aviso-privacidad`, { method: 'DELETE' }),
 };
 
+export const anticoncepcionQuirurgica = {
+  get: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/anticoncepcion-quirurgica`),
+  create: (encuentroId: number, data: any) => request(`/pacientes/encuentros/${encuentroId}/anticoncepcion-quirurgica`, { method: 'POST', body: JSON.stringify(data) }),
+  remove: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/anticoncepcion-quirurgica`, { method: 'DELETE' }),
+};
+
+export const consentimientoAnticonceptivo = {
+  get: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/consentimiento-anticonceptivo`),
+  create: (encuentroId: number, data: any) => request(`/pacientes/encuentros/${encuentroId}/consentimiento-anticonceptivo`, { method: 'POST', body: JSON.stringify(data) }),
+  remove: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/consentimiento-anticonceptivo`, { method: 'DELETE' }),
+};
+
 export const hojaFrontal = {
   get: (encuentroId: number) => request(`/pacientes/encuentros/${encuentroId}/hoja-frontal`),
   create: (encuentroId: number, data: any) => request(`/pacientes/encuentros/${encuentroId}/hoja-frontal`, { method: 'POST', body: JSON.stringify(data) }),

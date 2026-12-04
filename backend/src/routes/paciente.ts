@@ -1137,6 +1137,14 @@ router.delete('/:id', authorize('admin', 'admision'), async (req: AuthRequest, r
         await client.query(`DELETE FROM ${tabla} WHERE id_encuentro = ANY($1::int[])`, [encIds]);
       }
 
+      // Tablas opcionales creadas dinámicamente (Planificación Familiar)
+      for (const tablaOpt of ['doc_anticoncepcion_quirurgica', 'doc_consentimiento_anticonceptivo']) {
+        const existsRes = await client.query(`SELECT to_regclass($1) AS reg`, [`public.${tablaOpt}`]);
+        if (existsRes.rows[0]?.reg) {
+          await client.query(`DELETE FROM ${tablaOpt} WHERE id_encuentro = ANY($1::int[])`, [encIds]);
+        }
+      }
+
       // 5. Eliminar encuentros
       await client.query('DELETE FROM encuentro WHERE id_paciente = $1', [pacienteId]);
     }

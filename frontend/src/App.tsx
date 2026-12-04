@@ -19,9 +19,11 @@ const DetallePaciente = lazy(() => import('./pages/pacientes/DetallePaciente'));
 const HistoriaClinica = lazy(() => import('./pages/clinica/HistoriaClinica'));
 const ConsultaUrgencias = lazy(() => import('./pages/clinica/ConsultaUrgencias'));
 
-// 15 Formatos Oficiales (NOM-004-SSA3 / SINBA)
+// Formatos Oficiales (NOM-004-SSA3 / SINBA / Planificación Familiar)
 const AvisoPrivacidad = lazy(() => import('./pages/modulos/AvisoPrivacidad'));
 const Consentimiento = lazy(() => import('./pages/modulos/Consentimiento'));
+const AnticoncepcionQuirurgica = lazy(() => import('./pages/modulos/AnticoncepcionQuirurgica'));
+const ConsentimientoAnticonceptivo = lazy(() => import('./pages/modulos/ConsentimientoAnticonceptivo'));
 const HojaFrontal = lazy(() => import('./pages/modulos/HojaFrontal'));
 const HCPediatrica = lazy(() => import('./pages/modulos/HCPediatrica'));
 const EvolucionDiaria = lazy(() => import('./pages/modulos/EvolucionDiaria'));
@@ -96,6 +98,22 @@ export default function App() {
           element={
             <RequireRole roles={['admision', 'medico']} moduloNombre="la Carta de Consentimiento Informado">
               <Consentimiento />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/encuentros/:id/consentimiento-anticonceptivo"
+          element={
+            <RequireRole roles={['admision', 'medico', 'enfermeria', 'obstetricia']} moduloNombre="el Consentimiento para Método Anticonceptivo">
+              <ConsentimientoAnticonceptivo />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/encuentros/:id/anticoncepcion-quirurgica"
+          element={
+            <RequireRole roles={['admision', 'medico', 'obstetricia']} moduloNombre="la Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)">
+              <AnticoncepcionQuirurgica />
             </RequireRole>
           }
         />

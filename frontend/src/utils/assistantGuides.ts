@@ -107,6 +107,32 @@ const MODULO_GUIDES: Record<
       'Puedes editar y volver a guardar cuantas veces necesites antes de imprimir la versión final.',
     ],
   },
+  'consentimiento-anticonceptivo': {
+    title: 'Consentimiento para Método Anticonceptivo',
+    badge: 'Planificación familiar • Legal',
+    summary: 'Registra la aceptación libre e informada de un método anticonceptivo temporal, de barrera o definitivo (formato ISEM 208C0101100000L-290-24).',
+    steps: [
+      'Verifica la identificación del paciente y ajusta la unidad médica o fecha si es necesario.',
+      'Selecciona el método anticonceptivo del catálogo o especifícalo manualmente.',
+      'Captura al personal de salud que entrega/aplica el método y al testigo, luego guarda e imprime el PDF oficial.',
+    ],
+    tips: [
+      'Aplica para pacientes de ambos sexos y genera el formato oficial de una sola hoja listo para firma autógrafa.',
+    ],
+  },
+  'anticoncepcion-quirurgica': {
+    title: 'Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)',
+    badge: 'Planificación familiar • OTB',
+    summary: 'Documenta la autorización voluntaria de la paciente para realizar el procedimiento quirúrgico de Oclusión Tubaria Bilateral (formato ISEM 208C0101100000L-087-19).',
+    steps: [
+      'Revisa los datos precargados de la paciente y completa ocupación, estado civil, domicilio y datos de la unidad médica.',
+      'Confirma el nombre de quien autoriza el procedimiento de Oclusión Tubaria Bilateral.',
+      'Registra los nombres de ambos testigos, guarda y genera el PDF oficial para recabar las firmas autógrafas.',
+    ],
+    tips: [
+      'Este formato se habilita automáticamente en el índice del expediente para pacientes de sexo femenino.',
+    ],
+  },
   'hoja-frontal': {
     title: 'Hoja Frontal del Expediente',
     badge: 'Núcleo NOM-004',
