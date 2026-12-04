@@ -620,15 +620,7 @@ export default function DetallePaciente() {
         const bloque3Count = 3;
         const totalFormatos = bloque0Count + bloque1Count + bloque2Count + bloque3Count;
 
-        const b1Start = bloque0Count + 1;
-        const b1End = b1Start + bloque1Count - 1;
-        const b2Start = b1End + 1;
-        const b2End = b2Start + bloque2Count - 1;
-        const b3Start = b2End + 1;
-        const b3End = b3Start + bloque3Count - 1;
-
         const renderDocRow = (
-          num: number,
           IconComponent: any,
           title: string,
           normTag: string,
@@ -649,28 +641,12 @@ export default function DetallePaciente() {
             }}
           >
             <div className="doc-index-id">
-              <span style={{
-                width: 26,
-                height: 26,
-                borderRadius: 7,
-                background: tintBg,
-                color: accentColor,
-                border: `1px solid ${accentColor}22`,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: 11.5,
-                fontWeight: 800,
-                flexShrink: 0,
-              }}>
-                {num}
-              </span>
               <div style={{
                 width: 30,
                 height: 30,
                 borderRadius: 7,
-                background: '#f8fafc',
-                border: '1px solid #e2e8f0',
+                background: tintBg,
+                border: `1px solid ${accentColor}22`,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -807,13 +783,12 @@ export default function DetallePaciente() {
                   <h3 className="doc-block-title" style={{ color: '#1e293b' }}>
                     Ingreso y consentimientos legales
                   </h3>
-                  <span className="doc-block-range">Formatos 1 – {bloque0Count}</span>
                 </div>
                 <div className="card-body doc-block-body" style={{ padding: 0 }}>
-                  {renderDocRow(1, ShieldCheck, 'Aviso de Privacidad y Consentimiento de Transferencia', 'LGPDPPSO', 'aviso_privacidad', `/encuentros/${encuentroActivo.id_encuentro}/aviso-privacidad`, 'aviso-privacidad', 'Aviso de Privacidad (LGPDPPSO)', '#334155', '#f1f5f9', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
-                  {renderDocRow(2, FileText, 'Carta de Consentimiento Informado', 'NOM-004', 'consentimiento', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento`, 'consentimiento', 'Carta de Consentimiento Informado', '#334155', '#f1f5f9', false, { isMulti: true, allowedRoles: ['admin', 'admision', 'medico'] })}
-                  {renderDocRow(3, ClipboardCheck, 'Consentimiento Informado para Método Anticonceptivo', 'PLANIFICACIÓN', 'consentimiento_anticonceptivo', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento-anticonceptivo`, 'consentimiento-anticonceptivo', 'Consentimiento para Método Anticonceptivo', '#0f766e', '#f0fdfa', !esMujer, { allowedRoles: ['admin', 'admision', 'medico', 'enfermeria', 'obstetricia'] })}
-                  {esMujer && renderDocRow(4, FileCheck2, 'Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)', 'PLANIFICACIÓN / OTB', 'anticoncepcion_quirurgica', `/encuentros/${encuentroActivo.id_encuentro}/anticoncepcion-quirurgica`, 'anticoncepcion-quirurgica', 'Autorización Voluntaria OTB', '#be185d', '#fdf2f8', true, { allowedRoles: ['admin', 'admision', 'medico', 'obstetricia'] })}
+                  {renderDocRow(ShieldCheck, 'Aviso de Privacidad y Consentimiento de Transferencia', 'LGPDPPSO', 'aviso_privacidad', `/encuentros/${encuentroActivo.id_encuentro}/aviso-privacidad`, 'aviso-privacidad', 'Aviso de Privacidad (LGPDPPSO)', '#334155', '#f1f5f9', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
+                  {renderDocRow(FileText, 'Carta de Consentimiento Informado', 'NOM-004', 'consentimiento', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento`, 'consentimiento', 'Carta de Consentimiento Informado', '#334155', '#f1f5f9', false, { isMulti: true, allowedRoles: ['admin', 'admision', 'medico'] })}
+                  {renderDocRow(ClipboardCheck, 'Consentimiento Informado para Método Anticonceptivo', 'PLANIFICACIÓN', 'consentimiento_anticonceptivo', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento-anticonceptivo`, 'consentimiento-anticonceptivo', 'Consentimiento para Método Anticonceptivo', '#0f766e', '#f0fdfa', !esMujer, { allowedRoles: ['admin', 'admision', 'medico', 'enfermeria', 'obstetricia'] })}
+                  {esMujer && renderDocRow(FileCheck2, 'Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)', 'PLANIFICACIÓN / OTB', 'anticoncepcion_quirurgica', `/encuentros/${encuentroActivo.id_encuentro}/anticoncepcion-quirurgica`, 'anticoncepcion-quirurgica', 'Autorización Voluntaria OTB', '#be185d', '#fdf2f8', true, { allowedRoles: ['admin', 'admision', 'medico', 'obstetricia'] })}
                 </div>
               </div>
             )}
@@ -828,17 +803,15 @@ export default function DetallePaciente() {
                   <h3 className="doc-block-title" style={{ color: '#0f3f2f' }}>
                     Núcleo del expediente clínico (NOM-004-SSA3-2012)
                   </h3>
-                  <span className="doc-block-range">Formatos {b1Start} – {b1End}</span>
                 </div>
                 <div className="card-body doc-block-body" style={{ padding: 0 }}>
-                  {renderDocRow(b1Start, BookOpen, 'Hoja Frontal (Portada de Resumen)', 'NOM-004', 'hoja_frontal', `/encuentros/${encuentroActivo.id_encuentro}/hoja-frontal`, 'hoja-frontal', 'Hoja Frontal del Expediente', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
+                  {renderDocRow(BookOpen, 'Hoja Frontal (Portada de Resumen)', 'NOM-004', 'hoja_frontal', `/encuentros/${encuentroActivo.id_encuentro}/hoja-frontal`, 'hoja-frontal', 'Hoja Frontal del Expediente', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
                   {!esPediatrico
-                    ? renderDocRow(b1Start + 1, Stethoscope, 'Historia Clínica General (Adultos)', 'NOM-004', 'historia_clinica', `/encuentros/${encuentroActivo.id_encuentro}/historia-clinica`, 'historia-clinica', 'Historia Clínica General (Adultos)', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'medico'] })
-                    : renderDocRow(b1Start + 1, Baby, 'Historia Clínica Pediátrica', 'NOM-004', 'historia_clinica', `/encuentros/${encuentroActivo.id_encuentro}/hc-pediatrica`, 'hc-pediatrica', 'Historia Clínica Pediátrica', '#0284c7', '#e0f2fe', false, { allowedRoles: ['admin', 'medico', 'pediatria'] })
+                    ? renderDocRow(Stethoscope, 'Historia Clínica General (Adultos)', 'NOM-004', 'historia_clinica', `/encuentros/${encuentroActivo.id_encuentro}/historia-clinica`, 'historia-clinica', 'Historia Clínica General (Adultos)', '#0f3f2f', '#ecfdf5', false, { allowedRoles: ['admin', 'medico'] })
+                    : renderDocRow(Baby, 'Historia Clínica Pediátrica', 'NOM-004', 'historia_clinica', `/encuentros/${encuentroActivo.id_encuentro}/hc-pediatrica`, 'hc-pediatrica', 'Historia Clínica Pediátrica', '#0284c7', '#e0f2fe', false, { allowedRoles: ['admin', 'medico', 'pediatria'] })
                   }
-                  {renderDocRow(b1Start + 2, FileText, 'Notas de Evolución Médica (SOAP)', 'NOM-004', 'evolucion', `/encuentros/${encuentroActivo.id_encuentro}/evolucion`, 'evolucion', 'Notas de Evolución Médica (SOAP)', '#0f3f2f', '#ecfdf5', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
+                  {renderDocRow(FileText, 'Notas de Evolución Médica (SOAP)', 'NOM-004', 'evolucion', `/encuentros/${encuentroActivo.id_encuentro}/evolucion`, 'evolucion', 'Notas de Evolución Médica (SOAP)', '#0f3f2f', '#ecfdf5', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
                   {renderDocRow(
-                    b1Start + 3,
                     LogOut,
                     'Nota de Egreso / Contrarreferencia',
                     'NOM-004',
@@ -866,14 +839,13 @@ export default function DetallePaciente() {
                   <h3 className="doc-block-title" style={{ color: '#92400e' }}>
                     Módulos por área de atención (urgencias y hospitalización)
                   </h3>
-                  <span className="doc-block-range">Formatos {b2Start} – {b2End}</span>
                 </div>
                 <div className="card-body doc-block-body" style={{ padding: 0 }}>
-                  {renderDocRow(b2Start, AlertTriangle, 'Hoja de Consulta de Urgencias (Triage)', 'URGENCIAS', 'urgencias', `/encuentros/${encuentroActivo.id_encuentro}/urgencias`, 'urgencias', 'Consulta de Urgencias (Triage)', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
-                  {renderDocRow(b2Start + 1, Siren, 'Hoja Diaria de Urgencias (SINBA-SEUL-16-P)', 'SINBA-DGIS', 'sinba16', `/encuentros/${encuentroActivo.id_encuentro}/sinba-16`, 'sinba-16', 'Hoja Diaria Urgencias SINBA-16', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
-                  {renderDocRow(b2Start + 2, Syringe, 'Hoja de Indicaciones Médicas (Hospitalización)', 'HOSPITALIZACIÓN', 'indicaciones', `/encuentros/${encuentroActivo.id_encuentro}/indicaciones`, 'indicaciones', 'Hoja de Indicaciones Médicas', '#b45309', '#fef3c7', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
-                  {renderDocRow(b2Start + 3, Building2, 'Hoja de Hospitalización (SINBA-SEUL-14-P)', 'SINBA-DGIS', 'sinba14', `/encuentros/${encuentroActivo.id_encuentro}/sinba-14`, 'sinba-14', 'Hoja de Hospitalización SINBA-14', '#b45309', '#fef3c7', !esMujer, { allowedRoles: ['admin', 'medico'] })}
-                  {esMujer && renderDocRow(b2Start + 4, Baby, 'Partograma y Vigilancia (Tococirugía)', 'OBSTETRICIA', 'partograma', `/encuentros/${encuentroActivo.id_encuentro}/partograma`, 'partograma', 'Partograma y Curvas de Vigilancia', '#db2777', '#fce7f3', true, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria', 'obstetricia'] })}
+                  {renderDocRow(AlertTriangle, 'Hoja de Consulta de Urgencias (Triage)', 'URGENCIAS', 'urgencias', `/encuentros/${encuentroActivo.id_encuentro}/urgencias`, 'urgencias', 'Consulta de Urgencias (Triage)', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
+                  {renderDocRow(Siren, 'Hoja Diaria de Urgencias (SINBA-SEUL-16-P)', 'SINBA-DGIS', 'sinba16', `/encuentros/${encuentroActivo.id_encuentro}/sinba-16`, 'sinba-16', 'Hoja Diaria Urgencias SINBA-16', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
+                  {renderDocRow(Syringe, 'Hoja de Indicaciones Médicas (Hospitalización)', 'HOSPITALIZACIÓN', 'indicaciones', `/encuentros/${encuentroActivo.id_encuentro}/indicaciones`, 'indicaciones', 'Hoja de Indicaciones Médicas', '#b45309', '#fef3c7', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
+                  {renderDocRow(Building2, 'Hoja de Hospitalización (SINBA-SEUL-14-P)', 'SINBA-DGIS', 'sinba14', `/encuentros/${encuentroActivo.id_encuentro}/sinba-14`, 'sinba-14', 'Hoja de Hospitalización SINBA-14', '#b45309', '#fef3c7', !esMujer, { allowedRoles: ['admin', 'medico'] })}
+                  {esMujer && renderDocRow(Baby, 'Partograma y Vigilancia (Tococirugía)', 'OBSTETRICIA', 'partograma', `/encuentros/${encuentroActivo.id_encuentro}/partograma`, 'partograma', 'Partograma y Curvas de Vigilancia', '#db2777', '#fce7f3', true, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria', 'obstetricia'] })}
                 </div>
               </div>
             )}
@@ -888,12 +860,11 @@ export default function DetallePaciente() {
                   <h3 className="doc-block-title" style={{ color: '#4338ca' }}>
                     Estudios auxiliares, laboratorios e interconsulta
                   </h3>
-                  <span className="doc-block-range">Formatos {b3Start} – {b3End}</span>
                 </div>
                 <div className="card-body doc-block-body" style={{ padding: 0 }}>
-                  {renderDocRow(b3Start, FlaskConical, 'Solicitud de Laboratorio Clínico', 'AUX. DIAGNÓSTICO', 'laboratorio', `/encuentros/${encuentroActivo.id_encuentro}/laboratorio`, 'laboratorio', 'Solicitud de Laboratorio Clínico', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
-                  {renderDocRow(b3Start + 1, Scan, 'Solicitud y Reporte de Gabinete (Imagenología)', 'IMAGENOLOGÍA', 'gabinete', `/encuentros/${encuentroActivo.id_encuentro}/gabinete`, 'gabinete', 'Solicitud y Reporte de Gabinete', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
-                  {renderDocRow(b3Start + 2, FileSpreadsheet, 'Solicitud - Recepción de Interconsulta Médica', 'INTERCONSULTA', 'interconsulta', `/encuentros/${encuentroActivo.id_encuentro}/interconsultas`, 'interconsulta', 'Interconsulta Médica', '#4f46e5', '#ede9fe', true, { isMulti: true, allowedRoles: ['admin', 'medico'] })}
+                  {renderDocRow(FlaskConical, 'Solicitud de Laboratorio Clínico', 'AUX. DIAGNÓSTICO', 'laboratorio', `/encuentros/${encuentroActivo.id_encuentro}/laboratorio`, 'laboratorio', 'Solicitud de Laboratorio Clínico', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
+                  {renderDocRow(Scan, 'Solicitud y Reporte de Gabinete (Imagenología)', 'IMAGENOLOGÍA', 'gabinete', `/encuentros/${encuentroActivo.id_encuentro}/gabinete`, 'gabinete', 'Solicitud y Reporte de Gabinete', '#4f46e5', '#ede9fe', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'laboratorio'] })}
+                  {renderDocRow(FileSpreadsheet, 'Solicitud - Recepción de Interconsulta Médica', 'INTERCONSULTA', 'interconsulta', `/encuentros/${encuentroActivo.id_encuentro}/interconsultas`, 'interconsulta', 'Interconsulta Médica', '#4f46e5', '#ede9fe', true, { isMulti: true, allowedRoles: ['admin', 'medico'] })}
                 </div>
               </div>
             )}

@@ -4263,39 +4263,39 @@ export class PDFGeneratorService {
     const nombreAceptante = (datos.nombre_aceptante || nombreNatural || '').trim();
     const metodoVal = (datos.metodo_anticonceptivo || '').trim();
 
-    // Fila 1: 1/ Unidad Médica | 2/ Fecha | 3/ Núm. de Expediente
+    // Fila 1: Unidad Médica | Fecha | Núm. de Expediente
     const r1Top = 88.5;
     const r1Bot = 116.5;
     const c1 = 278;
     const c2 = 138;
 
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('1/ Unidad Médica', left + 3, r1Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Unidad Médica', left + 3, r1Top + 2.5);
     this.dibujarTextoAjustado(doc, unidadVal, left + 3, r1Top + 12.5, c1 - 8, 13, { maxFontSize: 8.0, minFontSize: 5.8, isBold: true });
 
     doc.lineWidth(0.6).moveTo(left + c1, r1Top).lineTo(left + c1, r1Bot).stroke('#000000');
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('2/ Fecha', left + c1 + 4, r1Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Fecha', left + c1 + 4, r1Top + 2.5);
     this.dibujarTextoAjustado(doc, fechaVal, left + c1 + 4, r1Top + 12.5, c2 - 8, 13, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
 
     doc.lineWidth(0.6).moveTo(left + c1 + c2, r1Top).lineTo(left + c1 + c2, r1Bot).stroke('#000000');
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('3/ Núm. de Expediente', left + c1 + c2 + 4, r1Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Núm. de Expediente', left + c1 + c2 + 4, r1Top + 2.5);
     this.dibujarTextoAjustado(doc, paciente.expediente_clinico || '', left + c1 + c2 + 4, r1Top + 12.5, totalW - c1 - c2 - 8, 13, { maxFontSize: 8.2, minFontSize: 6.0, isBold: true });
 
     doc.lineWidth(0.7).moveTo(left, r1Bot).lineTo(left + totalW, r1Bot).stroke('#000000');
 
-    // Fila 2: 4/ Nombre | 5/ Edad | 6/ Sexo (Masculino [ ] Femenino [ ])
+    // Fila 2: Nombre | Edad | Sexo (Masculino [ ] Femenino [ ])
     const r2Top = 121.5;
     const r2Bot = 151.5;
     doc.lineWidth(0.7).moveTo(left, r2Top).lineTo(left + totalW, r2Top).stroke('#000000');
 
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('4/ Nombre de la o el Paciente', left + 3, r2Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Nombre de la o el Paciente', left + 3, r2Top + 2.5);
     this.dibujarTextoAjustado(doc, nombreNatural.toUpperCase(), left + 3, r2Top + 13.5, c1 - 8, 14, { maxFontSize: 8.2, minFontSize: 5.8, isBold: true });
 
     doc.lineWidth(0.6).moveTo(left + c1, r2Top).lineTo(left + c1, r2Bot).stroke('#000000');
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('5/ Edad', left + c1 + 4, r2Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Edad', left + c1 + 4, r2Top + 2.5);
     this.dibujarTextoAjustado(doc, edadStr, left + c1 + 4, r2Top + 13.5, c2 - 8, 14, { maxFontSize: 8.0, minFontSize: 6.0, font: semiF });
 
     doc.lineWidth(0.6).moveTo(left + c1 + c2, r2Top).lineTo(left + c1 + c2, r2Bot).stroke('#000000');
-    doc.fontSize(7.0).font(regF).fillColor('#000000').text('6/ Sexo', left + c1 + c2 + 4, r2Top + 2.5);
+    doc.fontSize(7.0).font(regF).fillColor('#000000').text('Sexo', left + c1 + c2 + 4, r2Top + 2.5);
 
     const sxBase = left + c1 + c2 + 4;
     const sxY = r2Top + 15.0;
@@ -4309,13 +4309,13 @@ export class PDFGeneratorService {
 
     doc.lineWidth(0.7).moveTo(left, r2Bot).lineTo(left + totalW, r2Bot).stroke('#000000');
 
-    // Declaración 7/ Yo ___________________
+    // Declaración Yo ___________________
     const bodyX = left + 2;
     const bodyW = totalW - 4;
     const yDecl = 166.0;
 
-    doc.fontSize(8.2).font(regF).fillColor('#000000').text('7/ Yo', bodyX, yDecl, { lineBreak: false });
-    const yoStart = bodyX + 26;
+    doc.fontSize(8.2).font(regF).fillColor('#000000').text('Yo', bodyX, yDecl, { lineBreak: false });
+    const yoStart = bodyX + 16;
     const yoEnd = bodyX + 224;
     doc.lineWidth(0.6).moveTo(yoStart, yDecl + 9.5).lineTo(yoEnd, yDecl + 9.5).stroke('#000000');
     if (nombreAceptante) {
@@ -4382,7 +4382,7 @@ export class PDFGeneratorService {
     }
     doc.lineWidth(0.75).moveTo(metLineX, metLineY).lineTo(metLineX + metLineW, metLineY).stroke('#000000');
     doc.fontSize(8.0).font(regF).fillColor('#000000')
-      .text('8/ Método Anticonceptivo', metLineX, metLineY + 5, { width: metLineW, align: 'center' });
+      .text('Método Anticonceptivo', metLineX, metLineY + 5, { width: metLineW, align: 'center' });
 
     // Cláusula de libre voluntad
     const yLibre = metLineY + 28;
@@ -4394,7 +4394,7 @@ export class PDFGeneratorService {
         { width: bodyW, align: 'justify', lineGap: 2.5 }
       );
 
-    // Firmas (9/, 10/, 11/)
+    // Firmas
     const sigW = 212;
     const sigLX = left + 42;
     const sigRX = left + totalW - sigW - 42;
@@ -4410,7 +4410,7 @@ export class PDFGeneratorService {
     }
     doc.lineWidth(0.7).moveTo(sigLX, sigY1).lineTo(sigLX + sigW, sigY1).stroke('#000000');
     doc.fontSize(7.6).font(regF).fillColor('#000000')
-      .text('9/ Nombre y Firma de la o el Paciente', sigLX, sigY1 + 4, { width: sigW, align: 'center' });
+      .text('Nombre y Firma de la o el Paciente', sigLX, sigY1 + 4, { width: sigW, align: 'center' });
 
     const persNombre = (datos.personal_salud_nombre || '').trim();
     const persCedula = (datos.personal_salud_cedula || '').trim();
@@ -4438,7 +4438,7 @@ export class PDFGeneratorService {
     doc.lineWidth(0.7).moveTo(sigRX, sigY1).lineTo(sigRX + sigW, sigY1).stroke('#000000');
     doc.fontSize(7.5).font(regF).fillColor('#000000')
       .text(
-        '10/ Nombre, Cédula Profesional y Firma del\nPersonal de Salud que entrega o aplica el\nMétodo Anticonceptivo.',
+        'Nombre, Cédula Profesional y Firma del\nPersonal de Salud que entrega o aplica el\nMétodo Anticonceptivo.',
         sigRX,
         sigY1 + 4,
         { width: sigW, align: 'center', lineGap: 1.0 }
@@ -4457,7 +4457,7 @@ export class PDFGeneratorService {
     }
     doc.lineWidth(0.7).moveTo(sigCX, sigY2).lineTo(sigCX + sigCW, sigY2).stroke('#000000');
     doc.fontSize(7.6).font(regF).fillColor('#000000')
-      .text('11/ Nombre y Firma Testigo', sigCX, sigY2 + 4, { width: sigCW, align: 'center' });
+      .text('Nombre y Firma Testigo', sigCX, sigY2 + 4, { width: sigCW, align: 'center' });
 
     doc.fontSize(8.0).font(boldF).fillColor('#000000')
       .text('208C0101100000L-290-24', left, 748, { width: totalW, align: 'right' });

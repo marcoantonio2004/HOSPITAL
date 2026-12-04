@@ -187,7 +187,7 @@ export default function EvolucionDiariaMod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <FileText size={24} style={{ color: '#0f3f2f' }} />
-            4.9 Notas de Evolución Médica
+            Notas de Evolución Médica
           </h1>
           <p style={{ color: 'var(--text-light)', fontSize: 12, margin: '2px 0 0 0' }}>
             Bloque 1: Núcleo del Expediente — Registro cronológico inmutable de solo-anexar (NOM-004-SSA3)

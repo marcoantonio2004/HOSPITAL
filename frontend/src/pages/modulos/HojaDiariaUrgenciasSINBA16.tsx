@@ -363,7 +363,7 @@ export default function HojaDiariaUrgenciasSINBA16Mod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, fontSize: 20, color: '#0f172a' }}>
             <Siren size={24} style={{ color: '#0f3f2f' }} />
-            4.15 Hoja Diaria del Servicio de Urgencias (SINBA-SEUL-16-P)
+            Hoja Diaria del Servicio de Urgencias (SINBA-SEUL-16-P)
           </h1>
           <p style={{ color: '#64748b', fontSize: 12, margin: '2px 0 0 0' }}>
             Formato Federal Oficial DGIS SEUL-2026 — Dirección General de Información en Salud / IMSS-Bienestar

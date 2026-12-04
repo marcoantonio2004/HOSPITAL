@@ -192,7 +192,7 @@ export default function HojaFrontalMod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <BookOpen size={24} style={{ color: '#0f3f2f' }} />
-            4.3 Hoja Frontal (Portada del Expediente Clínico)
+            Hoja Frontal (Portada del Expediente Clínico)
           </h1>
           <p style={{ color: 'var(--text-light)', fontSize: 12, margin: '2px 0 0 0' }}>
             Formato oficial 208C0101100000L-028-24 — Portada oficial de segundo nivel de atención (NOM-004-SSA3-2012)

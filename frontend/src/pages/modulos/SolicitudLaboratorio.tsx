@@ -206,7 +206,7 @@ export default function SolicitudLaboratorioMod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <FlaskConical size={24} style={{ color: '#0f3f2f' }} />
-            4.12 Solicitud de Laboratorio Clínico
+            Solicitud de Laboratorio Clínico
           </h1>
           <p style={{ color: 'var(--text-light)', fontSize: 12, margin: '2px 0 0 0' }}>
             Bloque 3: Estudios y Solicitudes — Catálogo oficial exhaustivo de 16 categorías

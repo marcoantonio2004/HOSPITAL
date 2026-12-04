@@ -120,7 +120,7 @@ export default function AvisoPrivacidadMod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: 0, fontSize: 20 }}>
             <ShieldCheck size={24} style={{ color: '#0f3f2f' }} />
-            4.1 Aviso de Privacidad y Autorización (LGPDPPSO)
+            Aviso de Privacidad y Autorización (LGPDPPSO)
           </h1>
           <p style={{ color: 'var(--text-light)', fontSize: 12, margin: '2px 0 0 0' }}>
             Bloque 0: Ingreso — Requisito legal obligatorio previo a captura clínica (NOM-004-SSA3 / Ley General de Protección de Datos)

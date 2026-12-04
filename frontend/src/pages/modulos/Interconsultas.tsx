@@ -157,7 +157,7 @@ export default function InterconsultasMod() {
         <div>
           <VolverExpedienteButton encuentroId={id} />
           <h1 style={{ display:'flex', alignItems:'center', gap:8, margin: 0, fontSize: 20 }}>
-            <Stethoscope size={24} style={{ color: '#0f3f2f' }} /> 4.10 Interconsultas Médicas
+            <Stethoscope size={24} style={{ color: '#0f3f2f' }} /> Interconsultas Médicas
           </h1>
           <p style={{ color:'var(--text-light)', fontSize:12, margin: '2px 0 0 0' }}>
             Encuentro #{id} — Solicitud y emisión de dictamen interdepartamental

@@ -316,7 +316,7 @@ export default function HojaHospitalizacionSINBA14Mod() {
           <VolverExpedienteButton pacienteId={pacienteData?.id_paciente} encuentroId={id} />
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10, margin: 0, fontSize: 20, color: '#0f172a' }}>
             <Building2 size={24} style={{ color: '#0f3f2f' }} />
-            4.14 Hoja de Hospitalización (SINBA-SEUL-14-P DGIS)
+            Hoja de Hospitalización (SINBA-SEUL-14-P DGIS)
           </h1>
           <p style={{ color: '#64748b', fontSize: 12, margin: '2px 0 0 0' }}>
             Formato Federal Oficial DGIS SEUL-2026 — Dirección General de Información en Salud / IMSS-Bienestar
