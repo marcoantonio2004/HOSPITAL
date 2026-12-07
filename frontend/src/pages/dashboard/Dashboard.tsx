@@ -26,6 +26,7 @@ import {
   Baby,
   ChevronDown,
   ChevronUp,
+  ArrowUpDown,
 } from 'lucide-react';
 
 interface MetricasDashboard {
@@ -74,6 +75,7 @@ export default function Dashboard() {
   // Filtro de catálogo por área seleccionada
   const [areaSeleccionada, setAreaSeleccionada] = useState<string>('todos');
   const [filtroAreaTexto, setFiltroAreaTexto] = useState('');
+  const [ordenExpediente, setOrdenExpediente] = useState<'desc' | 'asc'>('desc');
   const [mostrarTodosDashboard, setMostrarTodosDashboard] = useState(false);
 
   // Sincronizar área por defecto al cambiar de usuario/rol
@@ -224,8 +226,13 @@ export default function Dashboard() {
           p.curp?.toLowerCase().includes(q)
       );
     }
-    return list;
-  }, [pacientesUnicosActivos, areaSeleccionada, filtroAreaTexto]);
+    return [...list].sort((a, b) => {
+      const expA = String(a.expediente_clinico || '');
+      const expB = String(b.expediente_clinico || '');
+      const cmp = expA.localeCompare(expB, 'es', { numeric: true, sensitivity: 'base' });
+      return ordenExpediente === 'asc' ? cmp : -cmp;
+    });
+  }, [pacientesUnicosActivos, areaSeleccionada, filtroAreaTexto, ordenExpediente]);
 
   // Conteos reales y precisos por área basados en los pacientes activos actuales
   const conteosPorArea = useMemo(() => {
@@ -797,6 +804,30 @@ export default function Dashboard() {
                 />
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setOrdenExpediente((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+              title="Alternar orden de expedientes (más recientes o consecutivo ascendente)"
+              aria-pressed={ordenExpediente === 'asc'}
+              style={{
+                padding: '8px 12px',
+                fontSize: 12.5,
+                fontWeight: 600,
+                borderRadius: 8,
+                border: ordenExpediente === 'asc' ? '1px solid #6ee7b7' : '1px solid var(--border)',
+                background: ordenExpediente === 'asc' ? '#ecfdf5' : '#ffffff',
+                color: ordenExpediente === 'asc' ? '#065f46' : '#334155',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <ArrowUpDown size={14} />
+              <span>{ordenExpediente === 'asc' ? 'Consecutivo (1 → N)' : 'Más recientes'}</span>
+            </button>
 
             {(isAdmin || isAdmision) && (
               <Link

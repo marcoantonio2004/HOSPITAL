@@ -11,6 +11,7 @@ import {
   ChevronUp,
   UserPlus,
   X,
+  ArrowUpDown,
 } from 'lucide-react';
 import ConfirmModal from '../../components/ConfirmModal';
 import { useToast } from '../../components/Toast';
@@ -30,6 +31,7 @@ export default function Pacientes() {
   const [loading, setLoading] = useState(!cachedPacientes?.data);
   const [buscar, setBuscar] = useState('');
   const [areaSeleccionada, setAreaSeleccionada] = useState('todos');
+  const [ordenExpediente, setOrdenExpediente] = useState<'desc' | 'asc'>('desc');
   const [mostrarTodos, setMostrarTodos] = useState(false);
   const [modalDelete, setModalDelete] = useState<{
     isOpen: boolean;
@@ -218,9 +220,9 @@ export default function Pacientes() {
     { id: 'admision', label: 'Admisión', count: conteosPorArea.admision },
   ];
 
-  // Filtrado instantáneo por pestaña de área y texto de búsqueda
+  // Filtrado y ordenamiento instantáneo por pestaña de área, texto de búsqueda y orden de expediente
   const pacientesFiltrados = useMemo(() => {
-    return lista.filter((p) => {
+    const filtrados = lista.filter((p) => {
       if (areaSeleccionada !== 'todos') {
         const a = normalizeArea(p.area_ingreso || p.servicio_actual);
         if (a !== areaSeleccionada) return false;
@@ -234,7 +236,14 @@ export default function Pacientes() {
       }
       return true;
     });
-  }, [lista, areaSeleccionada, buscar]);
+
+    return [...filtrados].sort((a, b) => {
+      const expA = String(a.expediente_clinico || '');
+      const expB = String(b.expediente_clinico || '');
+      const cmp = expA.localeCompare(expB, 'es', { numeric: true, sensitivity: 'base' });
+      return ordenExpediente === 'asc' ? cmp : -cmp;
+    });
+  }, [lista, areaSeleccionada, buscar, ordenExpediente]);
 
   const LIMITE_FILAS = 5;
   const tieneMasDeCinco = pacientesFiltrados.length > LIMITE_FILAS;
@@ -355,6 +364,30 @@ export default function Pacientes() {
                 />
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setOrdenExpediente((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
+              title="Alternar orden de expedientes (más recientes o consecutivo ascendente)"
+              aria-pressed={ordenExpediente === 'asc'}
+              style={{
+                padding: '8px 12px',
+                fontSize: 12.5,
+                fontWeight: 600,
+                borderRadius: 8,
+                border: ordenExpediente === 'asc' ? '1px solid #6ee7b7' : '1px solid var(--border)',
+                background: ordenExpediente === 'asc' ? '#ecfdf5' : '#ffffff',
+                color: ordenExpediente === 'asc' ? '#065f46' : '#334155',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <ArrowUpDown size={14} />
+              <span>{ordenExpediente === 'asc' ? 'Consecutivo (1 → N)' : 'Más recientes'}</span>
+            </button>
 
             {(isAdmin || isAdmision) && (
               <Link
