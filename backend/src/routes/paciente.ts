@@ -3037,17 +3037,66 @@ router.get('/encuentros/:id/evolucion', async (req: AuthRequest, res: Response) 
   }
 });
 
-router.post('/encuentros/:id/evolucion', authorize('admin', 'medico', 'enfermeria'), async (req: AuthRequest, res: Response) => {
-  const data = req.body;
-  if (!data.fecha || !data.turno) return res.status(400).json({ success: false, error: 'fecha y turno son requeridos' });
+let evolucionCie10Ensured = false;
+async function ensureEvolucionCie10Col(): Promise<void> {
+  if (evolucionCie10Ensured) return;
   try {
+    await pool.query(`ALTER TABLE nota_evolucion_diaria ADD COLUMN IF NOT EXISTS diagnostico_cie10 VARCHAR(255)`);
+    evolucionCie10Ensured = true;
+  } catch (err) {
+    console.warn('No se pudo asegurar columna diagnostico_cie10 en nota_evolucion_diaria:', err);
+  }
+}
+
+function validarNotaEvolucionPayload(data: any): string[] {
+  const faltantes: string[] = [];
+  if (!data?.fecha) faltantes.push('Fecha');
+  if (!data?.turno) faltantes.push('Turno');
+
+  const temp = data?.temperatura !== '' && data?.temperatura !== null && data?.temperatura !== undefined ? Number(data.temperatura) : NaN;
+  if (isNaN(temp) || temp < 30 || temp > 45) faltantes.push('Temperatura (30–45 °C)');
+
+  if (!data?.presion_arterial || !String(data.presion_arterial).trim()) faltantes.push('Tensión Arterial (TA)');
+
+  const fc = data?.frecuencia_cardiaca !== '' && data?.frecuencia_cardiaca !== null && data?.frecuencia_cardiaca !== undefined ? Number(data.frecuencia_cardiaca) : NaN;
+  if (isNaN(fc) || fc < 20 || fc > 250) faltantes.push('Frecuencia Cardíaca (20–250 lpm)');
+
+  const fr = data?.frecuencia_respiratoria !== '' && data?.frecuencia_respiratoria !== null && data?.frecuencia_respiratoria !== undefined ? Number(data.frecuencia_respiratoria) : NaN;
+  if (isNaN(fr) || fr < 6 || fr > 80) faltantes.push('Frecuencia Respiratoria (6–80 rpm)');
+
+  const sat = data?.saturacion_oxigeno !== '' && data?.saturacion_oxigeno !== null && data?.saturacion_oxigeno !== undefined ? Number(data.saturacion_oxigeno) : NaN;
+  if (isNaN(sat) || sat < 50 || sat > 100) faltantes.push('Saturación de Oxígeno (50–100 %)');
+
+  if (!data?.diagnostico_cie10 || !String(data.diagnostico_cie10).trim()) faltantes.push('Diagnóstico / Código CIE-10');
+  if (!data?.subjetivo || !String(data.subjetivo).trim()) faltantes.push('S - Subjetivo');
+  if (!data?.objetivo || !String(data.objetivo).trim()) faltantes.push('O - Objetivo');
+  if (!data?.analisis || !String(data.analisis).trim()) faltantes.push('A - Análisis');
+  if (!data?.plan || !String(data.plan).trim()) faltantes.push('P - Plan');
+  if (!data?.medico_nombre || !String(data.medico_nombre).trim()) faltantes.push('Médico Tratante');
+  if (!data?.medico_cedula || !String(data.medico_cedula).trim()) faltantes.push('Cédula Profesional');
+
+  return faltantes;
+}
+
+router.post('/encuentros/:id/evolucion', authorize('admin', 'medico', 'enfermeria'), async (req: AuthRequest, res: Response) => {
+  const data = req.body || {};
+  const faltantes = validarNotaEvolucionPayload(data);
+  if (faltantes.length > 0) {
+    return res.status(400).json({
+      success: false,
+      error: `Faltan campos obligatorios de la Nota de Evolución (NOM-004-SSA3-2012): ${faltantes.join(', ')}`,
+      camposFaltantes: faltantes,
+    });
+  }
+  try {
+    await ensureEvolucionCie10Col();
     const result = await pool.query(
       `INSERT INTO nota_evolucion_diaria (
         id_encuentro, fecha, hora, turno, temperatura, presion_arterial,
         frecuencia_cardiaca, frecuencia_respiratoria, saturacion_oxigeno, diuresis, evacuaciones,
         peso, talla, unidad_medica, subjetivo, objetivo, analisis, plan,
-        nota_evolucion_texto, registrado_por, medico_nombre, medico_cedula
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
+        nota_evolucion_texto, diagnostico_cie10, registrado_por, medico_nombre, medico_cedula
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)
       RETURNING *`,
       [
         req.params.id, data.fecha, data.hora || new Date().toTimeString().substring(0, 5), data.turno,
@@ -3055,11 +3104,15 @@ router.post('/encuentros/:id/evolucion', authorize('admin', 'medico', 'enfermeri
         data.frecuencia_cardiaca || null, data.frecuencia_respiratoria || null, data.saturacion_oxigeno || null,
         data.diuresis || null, data.evacuaciones || null, data.peso || null, data.talla || null,
         data.unidad_medica || 'Hospital General San Felipe del Progreso',
-        data.subjetivo || null, data.objetivo || null, data.analisis || null, data.plan || null,
-        data.nota_evolucion_texto || null, req.user!.id_usuario,
-        data.medico_nombre || req.user?.username, data.medico_cedula || null
+        String(data.subjetivo).trim(), String(data.objetivo).trim(), String(data.analisis).trim(), String(data.plan).trim(),
+        data.nota_evolucion_texto ? String(data.nota_evolucion_texto).trim() : null,
+        String(data.diagnostico_cie10).trim().slice(0, 255),
+        req.user!.id_usuario,
+        String(data.medico_nombre).trim(),
+        String(data.medico_cedula).trim(),
       ]
     );
+    await logAudit(req, 'INSERT', 'nota_evolucion_diaria', result.rows[0].id_nota_evolucion, null, result.rows[0]);
     res.status(201).json({ success: true, data: result.rows[0] });
   } catch (err) {
     console.error('Error al crear evolucion:', err);
@@ -3068,30 +3121,41 @@ router.post('/encuentros/:id/evolucion', authorize('admin', 'medico', 'enfermeri
 });
 
 router.put('/evolucion/:id', authorize('admin', 'medico', 'enfermeria'), async (req: AuthRequest, res: Response) => {
-  const data = req.body;
+  const data = req.body || {};
+  const faltantes = validarNotaEvolucionPayload(data);
+  if (faltantes.length > 0) {
+    return res.status(400).json({
+      success: false,
+      error: `Faltan campos obligatorios de la Nota de Evolución (NOM-004-SSA3-2012): ${faltantes.join(', ')}`,
+      camposFaltantes: faltantes,
+    });
+  }
   try {
+    await ensureEvolucionCie10Col();
+    const prev = await pool.query('SELECT * FROM nota_evolucion_diaria WHERE id_nota_evolucion = $1', [req.params.id]);
     const result = await pool.query(
       `UPDATE nota_evolucion_diaria SET
         fecha = COALESCE($2, fecha),
         hora = COALESCE($3, hora),
         turno = COALESCE($4, turno),
-        temperatura = COALESCE($5, temperatura),
-        presion_arterial = COALESCE($6, presion_arterial),
-        frecuencia_cardiaca = COALESCE($7, frecuencia_cardiaca),
-        frecuencia_respiratoria = COALESCE($8, frecuencia_respiratoria),
-        saturacion_oxigeno = COALESCE($9, saturacion_oxigeno),
-        diuresis = COALESCE($10, diuresis),
-        evacuaciones = COALESCE($11, evacuaciones),
-        peso = COALESCE($12, peso),
-        talla = COALESCE($13, talla),
+        temperatura = $5,
+        presion_arterial = $6,
+        frecuencia_cardiaca = $7,
+        frecuencia_respiratoria = $8,
+        saturacion_oxigeno = $9,
+        diuresis = $10,
+        evacuaciones = $11,
+        peso = $12,
+        talla = $13,
         unidad_medica = COALESCE($14, unidad_medica),
-        subjetivo = COALESCE($15, subjetivo),
-        objetivo = COALESCE($16, objetivo),
-        analisis = COALESCE($17, analisis),
-        plan = COALESCE($18, plan),
-        nota_evolucion_texto = COALESCE($19, nota_evolucion_texto),
-        medico_nombre = COALESCE($20, medico_nombre),
-        medico_cedula = COALESCE($21, medico_cedula),
+        subjetivo = $15,
+        objetivo = $16,
+        analisis = $17,
+        plan = $18,
+        nota_evolucion_texto = $19,
+        diagnostico_cie10 = $20,
+        medico_nombre = $21,
+        medico_cedula = $22,
         updated_at = NOW()
        WHERE id_nota_evolucion = $1 RETURNING *`,
       [
@@ -3099,11 +3163,16 @@ router.put('/evolucion/:id', authorize('admin', 'medico', 'enfermeria'), async (
         data.temperatura || null, data.presion_arterial || null,
         data.frecuencia_cardiaca || null, data.frecuencia_respiratoria || null, data.saturacion_oxigeno || null,
         data.diuresis || null, data.evacuaciones || null, data.peso || null, data.talla || null,
-        data.unidad_medica || null, data.subjetivo, data.objetivo, data.analisis, data.plan,
-        data.nota_evolucion_texto, data.medico_nombre, data.medico_cedula
+        data.unidad_medica || null,
+        String(data.subjetivo).trim(), String(data.objetivo).trim(), String(data.analisis).trim(), String(data.plan).trim(),
+        data.nota_evolucion_texto ? String(data.nota_evolucion_texto).trim() : null,
+        String(data.diagnostico_cie10).trim().slice(0, 255),
+        String(data.medico_nombre).trim(),
+        String(data.medico_cedula).trim(),
       ]
     );
     if (result.rows.length === 0) return res.status(404).json({ success: false, error: 'Nota no encontrada' });
+    await logAudit(req, 'UPDATE', 'nota_evolucion_diaria', result.rows[0].id_nota_evolucion, prev.rows[0] || null, result.rows[0]);
     res.json({ success: true, data: result.rows[0] });
   } catch (err) {
     console.error('Error al actualizar evolucion:', err);

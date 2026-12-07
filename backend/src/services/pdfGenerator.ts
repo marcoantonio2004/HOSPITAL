@@ -2194,6 +2194,7 @@ export class PDFGeneratorService {
       const hStr = n.hora ? `${String(n.hora).substring(0, 5)} hrs` : '';
 
       const bloques = [
+        n.diagnostico_cie10 ? `Diagnóstico (CIE-10): ${n.diagnostico_cie10}` : '',
         n.subjetivo ? `Subjetivo: ${n.subjetivo}` : '',
         n.objetivo ? `Objetivo: ${n.objetivo}` : '',
         n.analisis ? `Análisis: ${n.analisis}` : '',
@@ -2203,7 +2204,7 @@ export class PDFGeneratorService {
 
       const textoNota = bloques.length > 0 ? bloques.join('\n') : 'Paciente en evolución clínica.';
       const wrappedLines = wrapTextToLines(textoNota, colNota - 12);
-      const firmaLinea = `${n.medico_nombre || 'Médico tratante'}`;
+      const firmaLinea = `${n.medico_nombre || 'Médico tratante'}${n.medico_cedula ? ` — Céd. Prof.: ${n.medico_cedula}` : ''}`;
       const neededRows = Math.max(2, wrappedLines.length + 1);
 
       if (curRow + neededRows > maxRows) {
