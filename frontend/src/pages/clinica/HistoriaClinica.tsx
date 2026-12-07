@@ -336,7 +336,7 @@ export default function HistoriaClinica() {
         <div className="banner-separator" />
         <div className="banner-field">
           <span className="banner-label">Nombre</span>
-          <span className="banner-value">{encData.apellido_paterno} {encData.apellido_materno || ''} {encData.nombre}</span>
+          <span className="banner-value" style={{ textTransform: 'uppercase' }}>{`${encData.nombre || ''} ${encData.apellido_paterno || ''} ${encData.apellido_materno || ''}`.trim().toUpperCase()}</span>
         </div>
         <div className="banner-separator" />
         <div className="banner-field">

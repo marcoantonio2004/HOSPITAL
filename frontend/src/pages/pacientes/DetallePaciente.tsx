@@ -5,7 +5,7 @@ import { pacientes, encuentro as encuentroApi, getPdfUrl } from '../../services/
 import PdfModal from '../../components/PdfModal';
 import TrasladoModal from '../../components/TrasladoModal';
 import PageLoader from '../../components/PageLoader';
-import { formatAreaNombre, formatSexoPaciente } from '../../utils/pacienteDisplay';
+import { formatAreaNombre, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   ShieldCheck, FileText, FileCheck2, ClipboardCheck, BookOpen, AlertTriangle,
   Stethoscope, Syringe, Baby, FlaskConical, Scan,
@@ -365,123 +365,179 @@ export default function DetallePaciente() {
   return (
     <div>
       {/* Banner Maestro Permanente de Paciente Único */}
-      <div className="patient-banner" style={{ background: '#0f3f2f', color: '#ffffff', borderRadius: 8, padding: '12px 18px', display: 'flex', flexWrap: 'wrap', gap: 20, alignItems: 'center', marginBottom: 'var(--space-md)' }}>
-        <div>
-          <span style={{ fontSize: 10, textTransform: 'uppercase', opacity: 0.8, display: 'block' }}>Expediente</span>
-          <span style={{ fontSize: 16, fontWeight: 700, fontFamily: 'monospace' }}>{patient.expediente_clinico}</span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, textTransform: 'uppercase', opacity: 0.8, display: 'block' }}>Paciente</span>
-          <span style={{ fontSize: 15, fontWeight: 600, textTransform: 'uppercase' }}>{`${patient.apellido_paterno || ''} ${patient.apellido_materno || ''} ${patient.nombre || ''}`.trim().toUpperCase()}</span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>CURP</span>
-          <span style={{ fontSize: 13, fontFamily: 'monospace' }}>{patient.curp || 'NO ASIGNADA'}</span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Edad / clasificación</span>
-          <span style={{ fontSize: 13, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {edadInfo.texto}
-            <span style={{
-              fontSize: 10,
-              padding: '1px 6px',
-              borderRadius: 4,
-              background: esPediatrico ? '#0284c7' : 'rgba(255,255,255,0.2)',
-              color: '#ffffff',
-              fontWeight: 700
-            }}>
-              {esPediatrico ? 'PEDIÁTRICO' : 'ADULTO'}
-            </span>
-          </span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Sexo</span>
-          <span style={{ fontSize: 13, fontWeight: 600 }}>{formatSexoPaciente(patient.sexo)}</span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Tipo sanguíneo</span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: '#fca5a5' }}>
-            {patient.grupo_sanguineo ? `${patient.grupo_sanguineo}${patient.rh || ''}` : 'Desconocido'}
-          </span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Alergias</span>
-          <span style={{
-            fontSize: 12,
-            fontWeight: 700,
-            padding: '2px 8px',
-            borderRadius: 4,
-            background: patient.alergias && !patient.alergias.toLowerCase().includes('negad') ? '#dc2626' : 'rgba(255,255,255,0.15)',
-            color: '#ffffff'
-          }}>
-            {patient.alergias || 'Negadas'}
-          </span>
-        </div>
-        <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-        <div>
-          <span style={{ fontSize: 10, opacity: 0.8, display: 'block' }}>Cama hospitalaria</span>
-          {encuentroActivo?.cama_asignada ? (
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 700,
-                padding: '2px 9px',
-                borderRadius: 4,
-                background: '#0284c7',
-                color: '#ffffff',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <Bed size={12} /> Ocupa: {encuentroActivo.cama_asignada}
-            </span>
-          ) : (
-            <span
-              style={{
-                fontSize: 12,
-                fontWeight: 600,
-                padding: '2px 9px',
-                borderRadius: 4,
-                background: 'rgba(255,255,255,0.15)',
-                color: '#e2e8f0',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-              }}
-            >
-              <Bed size={12} /> Sin cama
-            </span>
-          )}
-        </div>
+      <div
+        className="expediente-hero-banner"
+        style={{
+          background: '#0f3f2f',
+          color: '#ffffff',
+          borderRadius: 10,
+          padding: '14px 20px',
+          marginBottom: 'var(--space-md)',
+          boxShadow: '0 2px 6px rgba(15, 63, 47, 0.16)',
+        }}
+      >
+        {/* Fila 1: Identificación principal + Botón Editar datos */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '10px 20px',
+            paddingBottom: 11,
+            borderBottom: '1px solid rgba(255,255,255,0.14)',
+          }}
+        >
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px', minWidth: 0 }}>
+            <div>
+              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
+                Expediente
+              </span>
+              <span style={{ fontSize: 16, fontWeight: 700, fontFamily: 'monospace' }}>{patient.expediente_clinico}</span>
+            </div>
 
-        {/* Botón directo de Editar Paciente */}
-        <div style={{ marginLeft: 'auto' }}>
+            <div style={{ minWidth: 0 }}>
+              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
+                Paciente
+              </span>
+              <span style={{ fontSize: 16, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.2 }}>
+                {formatNombrePaciente(patient)}
+              </span>
+            </div>
+
+            <div>
+              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
+                CURP
+              </span>
+              <span style={{ fontSize: 13.5, fontFamily: 'monospace', letterSpacing: 0.3 }}>
+                {patient.curp ? String(patient.curp).toUpperCase() : 'NO ASIGNADA'}
+              </span>
+            </div>
+          </div>
+
           <Link
             to={`/pacientes/${patient.id_paciente}/editar`}
             className="btn"
             style={{
-              fontSize: 12,
-              padding: '6px 12px',
-              background: 'rgba(255,255,255,0.18)',
+              fontSize: 12.5,
+              padding: '7px 14px',
+              background: 'rgba(255,255,255,0.16)',
               color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.35)',
+              border: '1px solid rgba(255,255,255,0.32)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 6,
-              borderRadius: 6,
+              borderRadius: 7,
               textDecoration: 'none',
-              fontWeight: 600
+              fontWeight: 600,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
             }}
           >
-            <Edit size={13} /> Editar datos
+            <Edit size={14} /> Editar datos
           </Link>
+        </div>
+
+        {/* Fila 2: Resumen clínico compacto */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '10px 28px',
+            paddingTop: 10,
+          }}
+        >
+          <div>
+            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
+              Edad / clasificación
+            </span>
+            <span style={{ fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              {edadInfo.texto}
+              <span style={{
+                fontSize: 10,
+                padding: '1.5px 7px',
+                borderRadius: 4,
+                background: esPediatrico ? '#0284c7' : 'rgba(255,255,255,0.2)',
+                color: '#ffffff',
+                fontWeight: 700,
+              }}>
+                {esPediatrico ? 'PEDIÁTRICO' : 'ADULTO'}
+              </span>
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
+              Sexo
+            </span>
+            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{formatSexoPaciente(patient.sexo)}</span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
+              Tipo sanguíneo
+            </span>
+            <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fca5a5' }}>
+              {patient.grupo_sanguineo ? `${patient.grupo_sanguineo}${patient.rh || ''}` : 'Desconocido'}
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
+              Alergias
+            </span>
+            <span style={{
+              fontSize: 12,
+              fontWeight: 700,
+              padding: '2px 9px',
+              borderRadius: 4,
+              background: patient.alergias && !patient.alergias.toLowerCase().includes('negad') ? '#dc2626' : 'rgba(255,255,255,0.16)',
+              color: '#ffffff',
+              display: 'inline-block',
+            }}>
+              {patient.alergias || 'Negadas'}
+            </span>
+          </div>
+
+          <div>
+            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
+              Cama hospitalaria
+            </span>
+            {encuentroActivo?.cama_asignada ? (
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 700,
+                  padding: '2px 9px',
+                  borderRadius: 4,
+                  background: '#0284c7',
+                  color: '#ffffff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Bed size={12} /> Ocupa: {encuentroActivo.cama_asignada}
+              </span>
+            ) : (
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  padding: '2px 9px',
+                  borderRadius: 4,
+                  background: 'rgba(255,255,255,0.16)',
+                  color: '#e2e8f0',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
+                }}
+              >
+                <Bed size={12} /> Sin cama
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
