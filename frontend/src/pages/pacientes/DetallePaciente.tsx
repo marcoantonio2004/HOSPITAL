@@ -373,7 +373,7 @@ export default function DetallePaciente() {
         <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
         <div>
           <span style={{ fontSize: 10, textTransform: 'uppercase', opacity: 0.8, display: 'block' }}>Paciente</span>
-          <span style={{ fontSize: 15, fontWeight: 600 }}>{patient.apellido_paterno} {patient.apellido_materno || ''} {patient.nombre}</span>
+          <span style={{ fontSize: 15, fontWeight: 600, textTransform: 'uppercase' }}>{`${patient.apellido_paterno || ''} ${patient.apellido_materno || ''} ${patient.nombre || ''}`.trim().toUpperCase()}</span>
         </div>
         <div style={{ height: 32, width: 1, background: 'rgba(255,255,255,0.2)' }} />
         <div>

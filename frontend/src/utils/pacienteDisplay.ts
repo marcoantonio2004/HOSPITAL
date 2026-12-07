@@ -230,5 +230,6 @@ export function formatNombrePaciente(paciente: any): string {
   if (!paciente) return '--';
   return `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`
     .replace(/\s+/g, ' ')
-    .trim() || '--';
+    .trim()
+    .toUpperCase() || '--';
 }

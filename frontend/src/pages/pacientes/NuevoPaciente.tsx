@@ -418,10 +418,11 @@ export default function NuevoPaciente() {
                     value={form.nombre}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       set('nombre', v);
                     }}
-                    placeholder="Nombre de pila (solo letras)"
+                    placeholder="NOMBRE DE PILA (SOLO LETRAS)"
+                    style={{ textTransform: 'uppercase' }}
                     required
                   />
                 </div>
@@ -432,10 +433,11 @@ export default function NuevoPaciente() {
                     value={form.apellido_paterno}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       set('apellido_paterno', v);
                     }}
-                    placeholder="Primer apellido (solo letras)"
+                    placeholder="PRIMER APELLIDO (SOLO LETRAS)"
+                    style={{ textTransform: 'uppercase' }}
                     required
                   />
                 </div>
@@ -446,10 +448,11 @@ export default function NuevoPaciente() {
                     value={form.apellido_materno}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       set('apellido_materno', v);
                     }}
-                    placeholder="Segundo apellido (solo letras)"
+                    placeholder="SEGUNDO APELLIDO (SOLO LETRAS)"
+                    style={{ textTransform: 'uppercase' }}
                   />
                 </div>
                 <div className="form-group">
@@ -638,10 +641,11 @@ export default function NuevoPaciente() {
                     value={rnForm.madre_nombre}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       setRn('madre_nombre', v);
                     }}
-                    placeholder="Ej. María Guadalupe"
+                    placeholder="Ej. MARÍA GUADALUPE"
+                    style={{ textTransform: 'uppercase' }}
                   />
                 </div>
                 <div className="form-group">
@@ -651,10 +655,11 @@ export default function NuevoPaciente() {
                     value={rnForm.madre_apellido_paterno}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       setRn('madre_apellido_paterno', v);
                     }}
-                    placeholder="Se usará como apellido provisional"
+                    placeholder="SE USARÁ COMO APELLIDO PROVISIONAL"
+                    style={{ textTransform: 'uppercase' }}
                   />
                 </div>
                 <div className="form-group">
@@ -664,10 +669,11 @@ export default function NuevoPaciente() {
                     value={rnForm.madre_apellido_materno}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       setRn('madre_apellido_materno', v);
                     }}
-                    placeholder="Opcional"
+                    placeholder="OPCIONAL"
+                    style={{ textTransform: 'uppercase' }}
                   />
                 </div>
                 <div className="form-group">
@@ -688,10 +694,11 @@ export default function NuevoPaciente() {
                     value={form.nombre}
                     onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                     onChange={(e) => {
-                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                      const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                       set('nombre', v);
                     }}
                     placeholder="Dejar vacío para usar 'RN HIJO(A) DE...'"
+                    style={{ textTransform: 'uppercase' }}
                   />
                 </div>
                 <div className="form-group">

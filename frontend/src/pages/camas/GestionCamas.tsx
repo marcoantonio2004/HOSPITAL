@@ -1179,7 +1179,7 @@ export default function GestionCamas() {
                             to={`/pacientes/${c.id_paciente}`}
                             style={{ color: '#0f3f2f', textDecoration: 'none' }}
                           >
-                            {c.nombre} {c.apellido_paterno} {c.apellido_materno || ''}
+                            {`${c.nombre || ''} ${c.apellido_paterno || ''} ${c.apellido_materno || ''}`.trim().toUpperCase()}
                           </Link>
                         ) : (
                           'Paciente asignado'
@@ -1384,7 +1384,7 @@ export default function GestionCamas() {
                                 to={`/pacientes/${c.id_paciente}`}
                                 style={{ fontWeight: 600, color: '#0f3f2f', textDecoration: 'none' }}
                               >
-                                {c.nombre} {c.apellido_paterno} {c.apellido_materno || ''}
+                                {`${c.nombre || ''} ${c.apellido_paterno || ''} ${c.apellido_materno || ''}`.trim().toUpperCase()}
                               </Link>
                             ) : (
                               <span>Paciente asignado</span>

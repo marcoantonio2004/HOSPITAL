@@ -767,21 +767,21 @@ router.post('/', authorize('admin', 'admision', 'medico'), async (req: AuthReque
   const nombreMadre = data.madre_nombre ? String(data.madre_nombre).trim().toUpperCase() : '';
 
   const nombreFinal = (data.nombre && String(data.nombre).trim())
-    ? String(data.nombre).trim()
+    ? String(data.nombre).trim().toUpperCase()
     : nombreMadre
       ? `RN HIJO(A) DE ${nombreMadre}${numProducto}`
       : `${prefijoSexo}${numProducto}`;
 
   const apellidoPaternoFinal = (data.apellido_paterno && String(data.apellido_paterno).trim())
-    ? String(data.apellido_paterno).trim()
+    ? String(data.apellido_paterno).trim().toUpperCase()
     : (data.madre_apellido_paterno && String(data.madre_apellido_paterno).trim())
-      ? String(data.madre_apellido_paterno).trim()
+      ? String(data.madre_apellido_paterno).trim().toUpperCase()
       : 'SIN REGISTRO CIVIL';
 
   const apellidoMaternoFinal = (data.apellido_materno && String(data.apellido_materno).trim())
-    ? String(data.apellido_materno).trim()
+    ? String(data.apellido_materno).trim().toUpperCase()
     : (data.madre_apellido_materno && String(data.madre_apellido_materno).trim())
-      ? String(data.madre_apellido_materno).trim()
+      ? String(data.madre_apellido_materno).trim().toUpperCase()
       : null;
 
   try {
@@ -1014,10 +1014,12 @@ router.put('/:id', authorize('admin', 'admision', 'medico'), async (req: AuthReq
        RETURNING *`,
       [
         id,
-        curpVal,
-        data.nombre || current.rows[0].nombre,
-        data.apellido_paterno || current.rows[0].apellido_paterno,
-        data.apellido_materno !== undefined ? data.apellido_materno : current.rows[0].apellido_materno,
+        curpVal ? String(curpVal).trim().toUpperCase() : null,
+        String(data.nombre || current.rows[0].nombre || '').trim().toUpperCase(),
+        String(data.apellido_paterno || current.rows[0].apellido_paterno || '').trim().toUpperCase(),
+        data.apellido_materno !== undefined
+          ? (data.apellido_materno ? String(data.apellido_materno).trim().toUpperCase() : null)
+          : (current.rows[0].apellido_materno ? String(current.rows[0].apellido_materno).trim().toUpperCase() : null),
         data.fecha_nacimiento || current.rows[0].fecha_nacimiento,
         data.sexo || current.rows[0].sexo,
         data.domicilio !== undefined ? data.domicilio : current.rows[0].domicilio,

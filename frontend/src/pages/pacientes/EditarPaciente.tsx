@@ -325,10 +325,11 @@ export default function EditarPaciente() {
                   value={form.nombre}
                   onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                   onChange={(e) => {
-                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                     set('nombre', v);
                   }}
-                  placeholder="Nombre de pila (solo letras)"
+                  placeholder="NOMBRE DE PILA (SOLO LETRAS)"
+                  style={{ textTransform: 'uppercase' }}
                   required
                 />
               </div>
@@ -339,10 +340,11 @@ export default function EditarPaciente() {
                   value={form.apellido_paterno}
                   onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                   onChange={(e) => {
-                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                     set('apellido_paterno', v);
                   }}
-                  placeholder="Primer apellido (solo letras)"
+                  placeholder="PRIMER APELLIDO (SOLO LETRAS)"
+                  style={{ textTransform: 'uppercase' }}
                   required
                 />
               </div>
@@ -353,10 +355,11 @@ export default function EditarPaciente() {
                   value={form.apellido_materno}
                   onKeyDown={(e) => { if (/[0-9]/.test(e.key)) e.preventDefault(); }}
                   onChange={(e) => {
-                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '');
+                    const v = e.target.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚñÑüÜ\s.'-]/g, '').toUpperCase();
                     set('apellido_materno', v);
                   }}
-                  placeholder="Segundo apellido (solo letras)"
+                  placeholder="SEGUNDO APELLIDO (SOLO LETRAS)"
+                  style={{ textTransform: 'uppercase' }}
                 />
               </div>
               <div className="form-group">

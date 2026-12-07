@@ -1153,7 +1153,7 @@ export default function AreaClinica() {
                         <td style={{ padding: '12px 14px', verticalAlign: 'middle' }}>
                           <div style={{ fontWeight: 600, color: '#1e293b', fontSize: 13.5 }}>
                             <Link to={`/pacientes/${p.id_paciente}`} style={{ color: 'inherit', textDecoration: 'none' }}>
-                              {p.nombre} {p.apellido_paterno} {p.apellido_materno || ''}
+                              {`${p.nombre || ''} ${p.apellido_paterno || ''} ${p.apellido_materno || ''}`.trim().toUpperCase()}
                             </Link>
                           </div>
                         </td>

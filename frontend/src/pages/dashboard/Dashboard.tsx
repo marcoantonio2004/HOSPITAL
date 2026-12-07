@@ -974,10 +974,11 @@ export default function Dashboard() {
                                 style={{
                                   color: 'var(--text)',
                                   textDecoration: 'none',
+                                  textTransform: 'uppercase',
                                 }}
                                 title="Ver expediente clínico"
                               >
-                                {p.nombre} {p.apellido_paterno} {p.apellido_materno || ''}
+                                {`${p.nombre || ''} ${p.apellido_paterno || ''} ${p.apellido_materno || ''}`.trim().toUpperCase()}
                               </Link>
                             </div>
                             {p.curp && (
