@@ -21,9 +21,6 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
   if (!token && req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
     token = req.headers.authorization.split(' ')[1];
   }
-  if (!token && typeof req.query?.token === 'string') {
-    token = req.query.token;
-  }
 
   if (!token) {
     return res.status(401).json({ success: false, error: 'No autenticado' });
@@ -31,14 +28,24 @@ export async function authenticate(req: AuthRequest, res: Response, next: NextFu
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET || 'expediente_clinico_secret') as JwtPayload;
-    
-    // Check if user is active
-    const userResult = await pool.query('SELECT activo FROM usuarios WHERE id_usuario = $1', [decoded.id_usuario]);
+
+    // Verificar usuario activo y rol actualizado directamente en BD
+    const userResult = await pool.query(
+      `SELECT u.activo, u.id_rol, r.nombre AS rol_nombre
+       FROM usuarios u
+       JOIN roles r ON u.id_rol = r.id_rol
+       WHERE u.id_usuario = $1`,
+      [decoded.id_usuario]
+    );
     if (userResult.rows.length === 0 || !userResult.rows[0].activo) {
       return res.status(401).json({ success: false, error: 'Usuario inactivo o eliminado' });
     }
-    
-    req.user = decoded;
+
+    req.user = {
+      ...decoded,
+      id_rol: userResult.rows[0].id_rol,
+      rol_nombre: userResult.rows[0].rol_nombre,
+    };
     next();
   } catch {
     return res.status(401).json({ success: false, error: 'Token inválido o expirado' });

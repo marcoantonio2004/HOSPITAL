@@ -174,6 +174,8 @@ router.post('/login', networkLimiter, async (req: Request, res: Response) => {
 
     const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES } as any);
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     res.cookie('token', token, getCookieOptions());
 
     // Add audit log for login
@@ -200,6 +202,8 @@ router.post('/login', networkLimiter, async (req: Request, res: Response) => {
 
 // POST /api/auth/logout
 router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
   const { maxAge: _maxAge, ...clearOpts } = getCookieOptions();
   res.clearCookie('token', clearOpts);
   if (req.user) {
@@ -210,6 +214,8 @@ router.post('/logout', authenticate, async (req: AuthRequest, res: Response) => 
 
 // GET /api/auth/me
 router.get('/me', authenticate, async (req: AuthRequest, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+  res.setHeader('Pragma', 'no-cache');
   try {
     const result = await pool.query(
       `SELECT u.id_usuario, u.username, u.id_medico, u.id_rol, u.debe_cambiar_password,
@@ -445,6 +451,8 @@ router.put('/mis-credenciales', authenticate, async (req: AuthRequest, res: Resp
 
     const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES } as any);
 
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     res.cookie('token', token, getCookieOptions());
 
     await logAudit(
@@ -555,6 +563,8 @@ router.post('/cambiar-password-obligatorio', authenticate, async (req: AuthReque
     };
 
     const token = jwt.sign(tokenPayload, JWT_SECRET, { expiresIn: JWT_EXPIRES } as any);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     res.cookie('token', token, getCookieOptions());
 
     await logAudit(req, 'UPDATE_PASSWORD_MANDATORY', 'usuarios', userId, null, { obligatorio: true });

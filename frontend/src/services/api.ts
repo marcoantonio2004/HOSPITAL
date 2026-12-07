@@ -258,10 +258,21 @@ async function request<T = any>(
 
       setNetworkReachable(true);
 
-      if (res.status === 401 && window.location.pathname !== '/login') {
+      if (res.status === 401 && path !== '/auth/login') {
         invalidateApiCache();
-        window.location.href = '/login';
-        throw new Error('Sesión expirada');
+        let message = 'Sesión expirada o no autenticado';
+        try {
+          const errorData = await res.json();
+          message = errorData.error || errorData.message || message;
+        } catch {
+          // non-json
+        }
+        const err: any = new Error(message);
+        err.status = 401;
+        if (window.location.pathname !== '/login') {
+          window.location.href = '/login';
+        }
+        throw err;
       }
 
       if (!res.ok) {
@@ -272,7 +283,9 @@ async function request<T = any>(
         } catch {
           // Response was not JSON
         }
-        throw new Error(message);
+        const err: any = new Error(message);
+        err.status = res.status;
+        throw err;
       }
 
       if (res.status === 204) return {} as T;
@@ -285,6 +298,7 @@ async function request<T = any>(
       return data as T;
     } catch (err: any) {
       if (isNetworkFailure(err)) {
+        err.isNetworkError = true;
         setNetworkReachable(false);
         emitOfflineEvent('offline:network-lost');
 
