@@ -361,6 +361,96 @@ a:hover {
 }
 
 /* ============================================================
+   Expediente Hero Banner (barra única compacta de identificación)
+   ============================================================ */
+.exp-hero-banner {
+  background: linear-gradient(135deg, #0b3325 0%, #0f3f2f 58%, #14533e 100%);
+  color: #ffffff;
+  border-radius: 10px;
+  padding: 11px 16px;
+  margin-bottom: var(--space-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 3px 10px rgba(11, 51, 37, 0.16);
+}
+
+.exp-hero-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+}
+
+.exp-hero-item + .exp-hero-item {
+  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  padding-left: 12px;
+}
+
+.exp-hero-label {
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.55px;
+  color: rgba(255, 255, 255, 0.68);
+  line-height: 1.2;
+  margin-bottom: 2px;
+  white-space: nowrap;
+}
+
+.exp-hero-edit-btn {
+  font-size: 12px;
+  padding: 6px 11px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 7px;
+  text-decoration: none;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.exp-hero-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
+}
+
+@media (max-width: 1120px) {
+  .exp-hero-banner {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  .exp-hero-item + .exp-hero-item {
+    border-left: none;
+    padding-left: 0;
+  }
+
+  .exp-hero-edit-btn {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .exp-hero-banner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 14px;
+  }
+}
+
+/* ============================================================
    Patient Banner (barra superior fija con datos del paciente)
    ============================================================ */
 

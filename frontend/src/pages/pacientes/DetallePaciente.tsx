@@ -365,180 +365,120 @@ export default function DetallePaciente() {
   return (
     <div>
       {/* Banner Maestro Permanente de Paciente Único */}
-      <div
-        className="expediente-hero-banner"
-        style={{
-          background: '#0f3f2f',
-          color: '#ffffff',
-          borderRadius: 10,
-          padding: '14px 20px',
-          marginBottom: 'var(--space-md)',
-          boxShadow: '0 2px 6px rgba(15, 63, 47, 0.16)',
-        }}
-      >
-        {/* Fila 1: Identificación principal + Botón Editar datos */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px 20px',
-            paddingBottom: 11,
-            borderBottom: '1px solid rgba(255,255,255,0.14)',
-          }}
-        >
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px', minWidth: 0 }}>
-            <div>
-              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
-                Expediente
-              </span>
-              <span style={{ fontSize: 16, fontWeight: 700, fontFamily: 'monospace' }}>{patient.expediente_clinico}</span>
-            </div>
-
-            <div style={{ minWidth: 0 }}>
-              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
-                Paciente
-              </span>
-              <span style={{ fontSize: 16, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.2 }}>
-                {formatNombrePaciente(patient)}
-              </span>
-            </div>
-
-            <div>
-              <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 1 }}>
-                CURP
-              </span>
-              <span style={{ fontSize: 13.5, fontFamily: 'monospace', letterSpacing: 0.3 }}>
-                {patient.curp ? String(patient.curp).toUpperCase() : 'NO ASIGNADA'}
-              </span>
-            </div>
-          </div>
-
-          <Link
-            to={`/pacientes/${patient.id_paciente}/editar`}
-            className="btn"
-            style={{
-              fontSize: 12.5,
-              padding: '7px 14px',
-              background: 'rgba(255,255,255,0.16)',
-              color: '#ffffff',
-              border: '1px solid rgba(255,255,255,0.32)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              borderRadius: 7,
-              textDecoration: 'none',
-              fontWeight: 600,
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-            }}
-          >
-            <Edit size={14} /> Editar datos
-          </Link>
+      <div className="exp-hero-banner">
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Expediente</span>
+          <span style={{ fontSize: 14.5, fontWeight: 800, fontFamily: 'monospace', whiteSpace: 'nowrap' }}>
+            {patient.expediente_clinico}
+          </span>
         </div>
 
-        {/* Fila 2: Resumen clínico compacto */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            gap: '10px 28px',
-            paddingTop: 10,
-          }}
-        >
-          <div>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
-              Edad / clasificación
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Paciente</span>
+          <span style={{ fontSize: 14, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.15 }}>
+            {formatNombrePaciente(patient)}
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">CURP</span>
+          <span style={{ fontSize: 12, fontFamily: 'monospace', letterSpacing: 0.2, whiteSpace: 'nowrap' }}>
+            {patient.curp ? String(patient.curp).toUpperCase() : 'NO ASIGNADA'}
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Edad</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' }}>
+            {edadInfo.texto}
+            <span style={{
+              fontSize: 9.5,
+              padding: '1px 5px',
+              borderRadius: 4,
+              background: esPediatrico ? '#0284c7' : 'rgba(255,255,255,0.2)',
+              color: '#ffffff',
+              fontWeight: 700,
+            }}>
+              {esPediatrico ? 'PED' : 'ADULTO'}
             </span>
-            <span style={{ fontSize: 13.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              {edadInfo.texto}
-              <span style={{
-                fontSize: 10,
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Sexo</span>
+          <span style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' }}>
+            {formatSexoPaciente(patient.sexo)}
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Sangre</span>
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#fca5a5', whiteSpace: 'nowrap' }}>
+            {patient.grupo_sanguineo ? `${patient.grupo_sanguineo}${patient.rh || ''}` : 'Desconocido'}
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Alergias</span>
+          <span style={{
+            fontSize: 11.5,
+            fontWeight: 700,
+            padding: '1.5px 7px',
+            borderRadius: 4,
+            background: patient.alergias && !patient.alergias.toLowerCase().includes('negad') ? '#dc2626' : 'rgba(255,255,255,0.16)',
+            color: '#ffffff',
+            display: 'inline-block',
+            width: 'fit-content',
+            whiteSpace: 'nowrap',
+          }}>
+            {patient.alergias || 'Negadas'}
+          </span>
+        </div>
+
+        <div className="exp-hero-item">
+          <span className="exp-hero-label">Cama</span>
+          {encuentroActivo?.cama_asignada ? (
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 700,
                 padding: '1.5px 7px',
                 borderRadius: 4,
-                background: esPediatrico ? '#0284c7' : 'rgba(255,255,255,0.2)',
+                background: '#0284c7',
                 color: '#ffffff',
-                fontWeight: 700,
-              }}>
-                {esPediatrico ? 'PEDIÁTRICO' : 'ADULTO'}
-              </span>
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                width: 'fit-content',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Bed size={11} /> {encuentroActivo.cama_asignada}
             </span>
-          </div>
-
-          <div>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
-              Sexo
+          ) : (
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 600,
+                padding: '1.5px 7px',
+                borderRadius: 4,
+                background: 'rgba(255,255,255,0.15)',
+                color: '#e2e8f0',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                width: 'fit-content',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Bed size={11} /> Sin cama
             </span>
-            <span style={{ fontSize: 13.5, fontWeight: 600 }}>{formatSexoPaciente(patient.sexo)}</span>
-          </div>
-
-          <div>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
-              Tipo sanguíneo
-            </span>
-            <span style={{ fontSize: 13.5, fontWeight: 700, color: '#fca5a5' }}>
-              {patient.grupo_sanguineo ? `${patient.grupo_sanguineo}${patient.rh || ''}` : 'Desconocido'}
-            </span>
-          </div>
-
-          <div>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
-              Alergias
-            </span>
-            <span style={{
-              fontSize: 12,
-              fontWeight: 700,
-              padding: '2px 9px',
-              borderRadius: 4,
-              background: patient.alergias && !patient.alergias.toLowerCase().includes('negad') ? '#dc2626' : 'rgba(255,255,255,0.16)',
-              color: '#ffffff',
-              display: 'inline-block',
-            }}>
-              {patient.alergias || 'Negadas'}
-            </span>
-          </div>
-
-          <div>
-            <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: 0.5, opacity: 0.78, display: 'block', marginBottom: 2 }}>
-              Cama hospitalaria
-            </span>
-            {encuentroActivo?.cama_asignada ? (
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 700,
-                  padding: '2px 9px',
-                  borderRadius: 4,
-                  background: '#0284c7',
-                  color: '#ffffff',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Bed size={12} /> Ocupa: {encuentroActivo.cama_asignada}
-              </span>
-            ) : (
-              <span
-                style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  padding: '2px 9px',
-                  borderRadius: 4,
-                  background: 'rgba(255,255,255,0.16)',
-                  color: '#e2e8f0',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 5,
-                }}
-              >
-                <Bed size={12} /> Sin cama
-              </span>
-            )}
-          </div>
+          )}
         </div>
+
+        <Link to={`/pacientes/${patient.id_paciente}/editar`} className="exp-hero-edit-btn">
+          <Edit size={13} /> Editar datos
+        </Link>
       </div>
 
       {/* Barra de Control del Episodio de Atención (1 sola línea ejecutiva) */}
