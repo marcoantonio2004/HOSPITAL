@@ -1872,14 +1872,14 @@ router.get('/encuentros/:id/pdf/:tipo', async (req: AuthRequest, res: Response) 
               LEFT JOIN usuarios u ON p.registrado_por = u.id_usuario
               LEFT JOIN personal_medico pm ON (u.id_medico = pm.id_medico OR p.registrado_por = pm.id_medico)
               WHERE p.id_encuentro = $1
-              ORDER BY p.id_partograma DESC
-              LIMIT 1
+              ORDER BY p.fecha_medicion ASC, p.hora_medicion ASC, p.id_partograma ASC
             `, [id]),
           ])
         );
         if (!ctx) return;
         const [qIngreso, qPart] = ctx.docRes;
-        const datos = qIngreso.rows[0] || qPart.rows[0] || {};
+        const datos: any = { ...(qIngreso.rows[0] || qPart.rows[qPart.rows.length - 1] || {}) };
+        datos.mediciones = qPart.rows || [];
         if (datos.medico_nombre_completo && !datos.medico_responsable) {
           datos.medico_responsable = datos.medico_nombre_completo;
         }
