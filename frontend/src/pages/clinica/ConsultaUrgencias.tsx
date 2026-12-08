@@ -2,9 +2,15 @@ import { useState, useEffect, useRef, FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
 import { encuentro, notasUrgencias, estudios } from '../../services/api';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import SelectorFirmanteFormato, {
+  FirmanteModo,
+  esPacienteMenor,
+  getFamiliarResponsableDefault,
+  getFirmanteInicial,
+} from '../../components/SelectorFirmanteFormato';
 import PageLoader from '../../components/PageLoader';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
-import { formatAreaNombre, formatEdadPaciente } from '../../utils/pacienteDisplay';
+import { formatAreaNombre, formatEdadPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import {
   AlertTriangle,
   Save,
@@ -86,6 +92,7 @@ export default function ConsultaUrgencias() {
   const [saving, setSaving] = useState(false);
   const [savingEstudio, setSavingEstudio] = useState(false);
   const [editingNotaId, setEditingNotaId] = useState<number | null>(null);
+  const [modoFirmante, setModoFirmante] = useState<FirmanteModo>('paciente');
   const [activeSection, setActiveSection] = useState<string>(SECCIONES_URGENCIAS[0].id);
   const navRef = useRef<HTMLElement>(null);
 
@@ -190,15 +197,18 @@ export default function ConsultaUrgencias() {
       if (encRes.success) {
         setEncData(encRes.data);
         const p = encRes.data;
+        const famDef = getFamiliarResponsableDefault(p);
+        const firmante = getFirmanteInicial(p, null, null, 'paciente');
+        setModoFirmante(firmante.modo);
         setForm((prev) => ({
           ...prev,
           folio: prev.folio || p.expediente_clinico || '',
           procedencia: prev.procedencia || p.domicilio_municipio || 'San Felipe del Progreso',
-          responsable_nombre: prev.responsable_nombre || p.contacto_emergencia_nombre || '',
-          responsable_parentesco: prev.responsable_parentesco || p.contacto_emergencia_parentesco || '',
+          responsable_nombre: prev.responsable_nombre || famDef.nombre || '',
+          responsable_parentesco: prev.responsable_parentesco || p.tutor_parentesco || p.contacto_emergencia_parentesco || '',
           responsable_domicilio: prev.responsable_domicilio || p.domicilio || '',
-          responsable_telefono: prev.responsable_telefono || p.contacto_emergencia_telefono || p.telefono || '',
-          familiar_nombre: prev.familiar_nombre || p.contacto_emergencia_nombre || '',
+          responsable_telefono: prev.responsable_telefono || p.tutor_telefono || p.contacto_emergencia_telefono || p.telefono || '',
+          familiar_nombre: prev.familiar_nombre || firmante.nombre || '',
           antecedentes: prev.antecedentes || p.antecedentes_patologicos || '',
           ta: prev.ta || p.presion_arterial || '',
           temp: prev.temp || (p.temperatura ? String(p.temperatura) : ''),
@@ -240,6 +250,8 @@ export default function ConsultaUrgencias() {
 
   function handleStartEditNota(nota: any) {
     setEditingNotaId(nota.id_nota_urgencias);
+    const firmante = getFirmanteInicial(encData, nota.familiar_nombre, null, 'paciente');
+    setModoFirmante(firmante.modo);
     setForm({
       folio: nota.folio || '',
       unidad_medica: nota.unidad_medica || 'Hospital General San Felipe del Progreso',
@@ -269,7 +281,7 @@ export default function ConsultaUrgencias() {
       tratamiento_plan: nota.tratamiento_plan || nota.plan || '',
       observaciones_estudios: nota.observaciones_estudios || nota.resultados_estudios || '',
       destino_paciente: nota.destino_paciente || '',
-      familiar_nombre: nota.familiar_nombre || '',
+      familiar_nombre: firmante.nombre,
       medico_nombre: nota.medico_nombre || '',
       medico_cedula: nota.medico_cedula || '',
     });
@@ -278,6 +290,9 @@ export default function ConsultaUrgencias() {
 
   function handleCancelEditNota() {
     setEditingNotaId(null);
+    const famDef = getFamiliarResponsableDefault(encData);
+    const firmante = getFirmanteInicial(encData, null, null, 'paciente');
+    setModoFirmante(firmante.modo);
     setForm({
       folio: encData?.expediente_clinico || '',
       unidad_medica: 'Hospital General San Felipe del Progreso',
@@ -287,10 +302,10 @@ export default function ConsultaUrgencias() {
       triage_color: 'amarillo',
       procedencia: encData?.domicilio_municipio || 'San Felipe del Progreso',
       urgencia_calificada_bool: true,
-      responsable_nombre: encData?.contacto_emergencia_nombre || '',
-      responsable_parentesco: encData?.contacto_emergencia_parentesco || '',
+      responsable_nombre: famDef.nombre || '',
+      responsable_parentesco: encData?.tutor_parentesco || encData?.contacto_emergencia_parentesco || '',
       responsable_domicilio: encData?.domicilio || '',
-      responsable_telefono: encData?.contacto_emergencia_telefono || encData?.telefono || '',
+      responsable_telefono: encData?.tutor_telefono || encData?.contacto_emergencia_telefono || encData?.telefono || '',
       fecha_hora_atencion: new Date().toISOString().substring(0, 16),
       ta: encData?.presion_arterial || '',
       temp: encData?.temperatura ? String(encData.temperatura) : '',
@@ -307,7 +322,7 @@ export default function ConsultaUrgencias() {
       tratamiento_plan: '',
       observaciones_estudios: '',
       destino_paciente: '',
-      familiar_nombre: encData?.contacto_emergencia_nombre || '',
+      familiar_nombre: firmante.nombre,
       medico_nombre: '',
       medico_cedula: '',
     });
@@ -362,10 +377,19 @@ export default function ConsultaUrgencias() {
       scrollToSection('urg-anverso');
       return;
     }
+    const nombreFirmaLimpio = form.familiar_nombre.trim().toUpperCase();
+    const nombrePac = formatNombrePaciente(encData);
+    if (esPacienteMenor(encData) && nombreFirmaLimpio && nombrePac !== '--' && nombreFirmaLimpio === nombrePac) {
+      showToast('En pacientes menores de edad, debe firmar de enterado el padre, madre, tutor o familiar responsable.', 'warning');
+      scrollToSection('urg-firmas');
+      return;
+    }
     setSaving(true);
     try {
       const payload = {
         ...form,
+        responsable_nombre: form.responsable_nombre.trim().toUpperCase(),
+        familiar_nombre: nombreFirmaLimpio,
         triage_color: normalizeTriageColor(form.triage_color),
         evolucion: form.padecimiento_actual || form.motivo_consulta || 'Atención inicial de urgencias',
         diagnostico: form.diagnosticos_presuncionales,
@@ -741,8 +765,8 @@ export default function ConsultaUrgencias() {
                     name="responsable_nombre"
                     type="text"
                     value={form.responsable_nombre}
-                    onChange={(e) => setForm((p) => ({ ...p, responsable_nombre: e.target.value }))}
-                    placeholder="Nombre y apellidos del responsable"
+                    onChange={(e) => setForm((p) => ({ ...p, responsable_nombre: e.target.value.toUpperCase() }))}
+                    placeholder="NOMBRE Y APELLIDOS DEL RESPONSABLE"
                   />
                 </div>
                 <div className="form-group">
@@ -984,14 +1008,26 @@ export default function ConsultaUrgencias() {
             <div className="card-body">
               <div className="form-grid">
                 <div className="form-group full-width">
-                  <label htmlFor="urg-familiar-nombre">Nombre de enterado del familiar</label>
-                  <input
-                    id="urg-familiar-nombre"
-                    name="familiar_nombre"
-                    type="text"
-                    value={form.familiar_nombre}
-                    onChange={(e) => setForm((p) => ({ ...p, familiar_nombre: e.target.value }))}
-                    placeholder="Nombre del familiar o representante legal"
+                  <SelectorFirmanteFormato
+                    paciente={
+                      encData
+                        ? {
+                            ...encData,
+                            contacto_emergencia_nombre:
+                              form.responsable_nombre.trim() || encData.contacto_emergencia_nombre,
+                          }
+                        : encData
+                    }
+                    modo={modoFirmante}
+                    nombre={form.familiar_nombre}
+                    showParentesco={false}
+                    required={false}
+                    nombreInputName="familiar_nombre"
+                    legendText="¿Quién firmará de enterado en la nota de urgencias?"
+                    onChange={({ modo, nombre }) => {
+                      setModoFirmante(modo);
+                      setForm((p) => ({ ...p, familiar_nombre: nombre }));
+                    }}
                   />
                 </div>
                 <div className="form-group">

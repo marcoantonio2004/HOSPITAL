@@ -1762,6 +1762,37 @@ router.post('/encuentros/:id/notas-urgencias', authorize('admin', 'medico'), asy
   }
 
   try {
+    const familiarNombreNorm = data.familiar_nombre
+      ? String(data.familiar_nombre).replace(/\s+/g, ' ').trim().toUpperCase() || null
+      : null;
+    const responsableNombreNorm = data.responsable_nombre
+      ? String(data.responsable_nombre).replace(/\s+/g, ' ').trim().toUpperCase() || null
+      : null;
+
+    if (familiarNombreNorm) {
+      const pacCheck = await pool.query(
+        `SELECT p.nombre, p.apellido_paterno, p.apellido_materno,
+                DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad
+         FROM encuentro e
+         JOIN paciente p ON p.id_paciente = e.id_paciente
+         WHERE e.id_encuentro = $1`,
+        [req.params.id]
+      );
+      const pac = pacCheck.rows[0];
+      if (pac && pac.edad !== null && Number(pac.edad) < 18) {
+        const nombrePac = `${pac.nombre || ''} ${pac.apellido_paterno || ''} ${pac.apellido_materno || ''}`
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toUpperCase();
+        if (nombrePac && familiarNombreNorm === nombrePac) {
+          return res.status(400).json({
+            success: false,
+            error: 'En pacientes menores de edad, debe firmar de enterado el padre, madre, tutor legal o familiar responsable.',
+          });
+        }
+      }
+    }
+
     const result = await pool.query(
       `INSERT INTO nota_urgencias (
         id_encuentro, folio, unidad_medica, fecha_registro, hora_registro,
@@ -1794,7 +1825,7 @@ router.post('/encuentros/:id/notas-urgencias', authorize('admin', 'medico'), asy
         data.triage_color || null,
         data.procedencia || null,
         data.urgencia_calificada_bool !== undefined ? data.urgencia_calificada_bool : true,
-        data.responsable_nombre || null,
+        responsableNombreNorm,
         data.responsable_parentesco || null,
         data.responsable_domicilio || null,
         data.responsable_telefono || null,
@@ -1819,7 +1850,7 @@ router.post('/encuentros/:id/notas-urgencias', authorize('admin', 'medico'), asy
         data.plan || data.tratamiento_plan || null,
         data.tratamiento_plan || data.plan || null,
         data.destino_paciente || null,
-        data.familiar_nombre || null,
+        familiarNombreNorm,
         data.familiar_firma || null,
         data.medico_nombre || null,
         data.medico_cedula || null,
@@ -1847,6 +1878,37 @@ router.put('/notas-urgencias/:id', authorize('admin', 'medico'), async (req: Aut
     );
     if (current.rows.length === 0) {
       return res.status(404).json({ success: false, error: 'Nota no encontrada' });
+    }
+
+    const familiarNombreNorm = data.familiar_nombre !== undefined && data.familiar_nombre !== null
+      ? String(data.familiar_nombre).replace(/\s+/g, ' ').trim().toUpperCase() || null
+      : null;
+    const responsableNombreNorm = data.responsable_nombre !== undefined && data.responsable_nombre !== null
+      ? String(data.responsable_nombre).replace(/\s+/g, ' ').trim().toUpperCase() || null
+      : null;
+
+    if (familiarNombreNorm) {
+      const pacCheck = await pool.query(
+        `SELECT p.nombre, p.apellido_paterno, p.apellido_materno,
+                DATE_PART('year', AGE(CURRENT_DATE, p.fecha_nacimiento))::INT AS edad
+         FROM encuentro e
+         JOIN paciente p ON p.id_paciente = e.id_paciente
+         WHERE e.id_encuentro = $1`,
+        [current.rows[0].id_encuentro]
+      );
+      const pac = pacCheck.rows[0];
+      if (pac && pac.edad !== null && Number(pac.edad) < 18) {
+        const nombrePac = `${pac.nombre || ''} ${pac.apellido_paterno || ''} ${pac.apellido_materno || ''}`
+          .replace(/\s+/g, ' ')
+          .trim()
+          .toUpperCase();
+        if (nombrePac && familiarNombreNorm === nombrePac) {
+          return res.status(400).json({
+            success: false,
+            error: 'En pacientes menores de edad, debe firmar de enterado el padre, madre, tutor legal o familiar responsable.',
+          });
+        }
+      }
     }
 
     const result = await pool.query(
@@ -1901,7 +1963,7 @@ router.put('/notas-urgencias/:id', authorize('admin', 'medico'), async (req: Aut
         data.triage_color || null,
         data.procedencia || null,
         data.urgencia_calificada_bool,
-        data.responsable_nombre || null,
+        responsableNombreNorm,
         data.responsable_parentesco || null,
         data.responsable_domicilio || null,
         data.responsable_telefono || null,
@@ -1926,7 +1988,7 @@ router.put('/notas-urgencias/:id', authorize('admin', 'medico'), async (req: Aut
         data.plan || data.tratamiento_plan,
         data.tratamiento_plan || data.plan,
         data.destino_paciente,
-        data.familiar_nombre,
+        familiarNombreNorm,
         data.familiar_firma,
         data.medico_nombre,
         data.medico_cedula,

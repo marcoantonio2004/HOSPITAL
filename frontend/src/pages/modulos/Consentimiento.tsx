@@ -6,6 +6,11 @@ import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import SectionQuickNav from '../../components/SectionQuickNav';
 import { formatEdadPaciente, formatSexoPaciente, formatDomicilioPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import SelectorPersonalMedico from '../../components/SelectorPersonalMedico';
+import SelectorFirmanteFormato, {
+  FirmanteModo,
+  esPacienteMenor,
+  getFirmanteInicial,
+} from '../../components/SelectorFirmanteFormato';
 import { FileText, Save, Plus, Trash2, Edit3, CheckCircle2, AlertCircle, Printer } from 'lucide-react';
 import { useToast } from '../../components/Toast';
 import { useConfirm } from '../../components/ConfirmModal';
@@ -23,6 +28,7 @@ export default function ConsentimientoMod() {
   const [saving, setSaving] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [modoFirmante, setModoFirmante] = useState<FirmanteModo>('paciente');
 
   const defaultForm = {
     unidad_medica: 'Hospital General San Felipe del Progreso',
@@ -59,22 +65,18 @@ export default function ConsentimientoMod() {
         encuentroApi.get(encId),
         consentimientos.list(encId),
       ]);
-      if (eRes.success && eRes.data) {
-        setEncuentroData(eRes.data);
-        setPacienteData(eRes.data);
-        if (!(res.success && res.data && res.data.length > 0)) {
-          setForm(prev => ({
-            ...prev,
-            ocupacion: eRes.data.ocupacion || 'Hogar / Campo',
-            familiar_nombre: formatNombrePaciente(eRes.data) === '--' ? '' : formatNombrePaciente(eRes.data),
-          }));
-        }
+      const pac = eRes.success && eRes.data ? eRes.data : null;
+      if (pac) {
+        setEncuentroData(pac);
+        setPacienteData(pac);
       }
 
       if (res.success) {
         setLista(res.data || []);
         if (res.data && res.data.length > 0 && !showForm) {
           const item = res.data[0];
+          const firmante = getFirmanteInicial(pac, item.familiar_nombre, item.familiar_parentesco, 'paciente');
+          setModoFirmante(firmante.modo);
           setEditingId(item.id_consentimiento);
           setForm({
             unidad_medica: item.unidad_medica || 'Hospital General San Felipe del Progreso',
@@ -91,14 +93,24 @@ export default function ConsentimientoMod() {
             riesgos_complicaciones: item.riesgos_complicaciones || '',
             personal_medico_nombre: item.personal_medico_nombre || '',
             personal_medico_cedula: item.personal_medico_cedula || '',
-            familiar_nombre: item.familiar_nombre || '',
-            familiar_parentesco: item.familiar_parentesco || 'Titular',
+            familiar_nombre: firmante.nombre,
+            familiar_parentesco: firmante.parentesco,
             testigo1_nombre: item.testigo1_nombre || '',
             testigo2_nombre: item.testigo2_nombre || '',
             firmado: Boolean(item.firmado),
           });
           setShowForm(true);
         } else if (!res.data || res.data.length === 0) {
+          if (pac) {
+            const firmante = getFirmanteInicial(pac, null, null, 'paciente');
+            setModoFirmante(firmante.modo);
+            setForm(prev => ({
+              ...prev,
+              ocupacion: pac.ocupacion || 'Hogar / Campo',
+              familiar_nombre: firmante.nombre,
+              familiar_parentesco: firmante.parentesco,
+            }));
+          }
           setShowForm(true);
         }
       }
@@ -111,16 +123,21 @@ export default function ConsentimientoMod() {
 
   function handleStartNew() {
     setEditingId(null);
+    const firmante = getFirmanteInicial(pacienteData, null, null, 'paciente');
+    setModoFirmante(firmante.modo);
     setForm({
       ...defaultForm,
       ocupacion: pacienteData?.ocupacion || 'Hogar / Campo',
-      familiar_nombre: `${pacienteData?.nombre || ''} ${pacienteData?.apellido_paterno || ''} ${pacienteData?.apellido_materno || ''}`.trim()
+      familiar_nombre: firmante.nombre,
+      familiar_parentesco: firmante.parentesco,
     });
     setShowForm(true);
   }
 
   function handleStartEdit(item: any) {
     setEditingId(item.id_consentimiento);
+    const firmante = getFirmanteInicial(pacienteData, item.familiar_nombre, item.familiar_parentesco, 'paciente');
+    setModoFirmante(firmante.modo);
     setForm({
       unidad_medica: item.unidad_medica || 'Hospital General San Felipe del Progreso',
       lugar: item.lugar || 'San Felipe del Progreso, México',
@@ -136,8 +153,8 @@ export default function ConsentimientoMod() {
       riesgos_complicaciones: item.riesgos_complicaciones || '',
       personal_medico_nombre: item.personal_medico_nombre || '',
       personal_medico_cedula: item.personal_medico_cedula || '',
-      familiar_nombre: item.familiar_nombre || '',
-      familiar_parentesco: item.familiar_parentesco || 'Titular',
+      familiar_nombre: firmante.nombre,
+      familiar_parentesco: firmante.parentesco,
       testigo1_nombre: item.testigo1_nombre || '',
       testigo2_nombre: item.testigo2_nombre || '',
       firmado: Boolean(item.firmado),
@@ -151,16 +168,37 @@ export default function ConsentimientoMod() {
       showToast('Debe ingresar al menos un diagnóstico o procedimiento a consentir.', 'warning');
       return;
     }
+    const nombreFirmaLimpio = form.familiar_nombre.trim().toUpperCase();
+    const nombrePac = formatNombrePaciente(pacienteData);
+    const menor = esPacienteMenor(pacienteData);
+
+    if (!nombreFirmaLimpio) {
+      showToast('Ingrese el nombre completo de quien otorga el consentimiento.', 'warning');
+      return;
+    }
+    if (menor && nombrePac !== '--' && nombreFirmaLimpio === nombrePac) {
+      showToast('En pacientes menores de edad, el consentimiento debe ser firmado por el padre, madre, tutor o familiar responsable.', 'warning');
+      return;
+    }
+
+    const payload = {
+      ...form,
+      familiar_nombre: nombreFirmaLimpio,
+      familiar_parentesco: menor && form.familiar_parentesco === 'Titular' ? 'Padre/Madre' : form.familiar_parentesco,
+      testigo1_nombre: form.testigo1_nombre.trim().toUpperCase(),
+      testigo2_nombre: form.testigo2_nombre.trim().toUpperCase(),
+    };
+
     setSaving(true);
     try {
       if (editingId) {
-        const res = await consentimientos.update(parseInt(id!), editingId, form);
-        const updated = res?.data || { ...form, id_consentimiento: editingId };
+        const res = await consentimientos.update(parseInt(id!), editingId, payload);
+        const updated = res?.data || { ...payload, id_consentimiento: editingId };
         setLista((prev) => prev.map((it) => (it.id_consentimiento === editingId ? { ...it, ...updated } : it)));
         showToast('Carta de consentimiento informado actualizada correctamente.', 'success');
       } else {
-        const res = await consentimientos.create(parseInt(id!), form);
-        const created = res?.data || { ...form, id_consentimiento: Date.now() };
+        const res = await consentimientos.create(parseInt(id!), payload);
+        const created = res?.data || { ...payload, id_consentimiento: Date.now() };
         setLista((prev) => [created, ...prev]);
         showToast('Carta de consentimiento informado registrada exitosamente.', 'success');
       }
@@ -476,36 +514,30 @@ export default function ConsentimientoMod() {
                     placeholder="Número de cédula profesional"
                   />
                 </div>
-                <div className="form-group">
-                  <label>Nombre del paciente y/o familiar</label>
-                  <input
-                    type="text"
-                    value={form.familiar_nombre}
-                    onChange={(e) => setForm(p => ({ ...p, familiar_nombre: e.target.value }))}
-                    placeholder="Nombre completo de quien otorga el consentimiento"
+                <div className="form-group full-width" style={{ gridColumn: '1 / -1' }}>
+                  <SelectorFirmanteFormato
+                    paciente={pacienteData}
+                    modo={modoFirmante}
+                    nombre={form.familiar_nombre}
+                    parentesco={form.familiar_parentesco}
+                    showParentesco
                     required
+                    nombreInputName="familiar_nombre"
+                    parentescoSelectName="familiar_parentesco"
+                    legendText="¿Quién firmará la carta de consentimiento informado?"
+                    onChange={({ modo, nombre, parentesco }) => {
+                      setModoFirmante(modo);
+                      setForm(p => ({ ...p, familiar_nombre: nombre, familiar_parentesco: parentesco }));
+                    }}
                   />
-                </div>
-                <div className="form-group">
-                  <label>Parentesco o calidad jurídica</label>
-                  <select
-                    value={form.familiar_parentesco}
-                    onChange={(e) => setForm(p => ({ ...p, familiar_parentesco: e.target.value }))}
-                  >
-                    <option value="Titular">Titular (Paciente)</option>
-                    <option value="Padre/Madre">Padre / Madre (Menor de edad)</option>
-                    <option value="Tutor Legal">Tutor Legal</option>
-                    <option value="Cónyuge">Cónyuge / Pareja</option>
-                    <option value="Familiar Responsable">Familiar Responsable</option>
-                  </select>
                 </div>
                 <div className="form-group">
                   <label>Nombre del testigo 1</label>
                   <input
                     type="text"
                     value={form.testigo1_nombre}
-                    onChange={(e) => setForm(p => ({ ...p, testigo1_nombre: e.target.value }))}
-                    placeholder="Nombre completo del testigo 1"
+                    onChange={(e) => setForm(p => ({ ...p, testigo1_nombre: e.target.value.toUpperCase() }))}
+                    placeholder="NOMBRE COMPLETO DEL TESTIGO 1"
                   />
                 </div>
                 <div className="form-group">
@@ -513,8 +545,8 @@ export default function ConsentimientoMod() {
                   <input
                     type="text"
                     value={form.testigo2_nombre}
-                    onChange={(e) => setForm(p => ({ ...p, testigo2_nombre: e.target.value }))}
-                    placeholder="Nombre completo del testigo 2"
+                    onChange={(e) => setForm(p => ({ ...p, testigo2_nombre: e.target.value.toUpperCase() }))}
+                    placeholder="NOMBRE COMPLETO DEL TESTIGO 2"
                   />
                 </div>
               </div>
@@ -581,7 +613,7 @@ export default function ConsentimientoMod() {
                         {c.diagnosticos_clinicos || c.tratamiento_quirurgico || '--'}
                       </td>
                       <td>{c.personal_medico_nombre || '--'}</td>
-                      <td>{c.familiar_nombre || '--'} ({c.familiar_parentesco || 'Titular'})</td>
+                      <td>{c.familiar_nombre || '--'} ({c.familiar_parentesco || (esPacienteMenor(pacienteData) ? 'Familiar Responsable' : 'Titular')})</td>
                       <td>
                         <div className="btn-group">
                           <button

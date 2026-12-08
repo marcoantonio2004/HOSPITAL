@@ -76,6 +76,59 @@ export class PDFGeneratorService {
   }
 
   /**
+   * Determina si el paciente es menor de edad (< 18 años) usando edad precalculada o fecha de nacimiento.
+   */
+  private static esPacienteMenor(paciente: any): boolean {
+    if (!paciente) return false;
+    if (paciente.edad !== null && paciente.edad !== undefined && !Number.isNaN(Number(paciente.edad))) {
+      return Number(paciente.edad) < 18;
+    }
+    if (!paciente.fecha_nacimiento) return false;
+    const nac = new Date(paciente.fecha_nacimiento);
+    if (Number.isNaN(nac.getTime())) return false;
+    const hoy = new Date();
+    let anios = hoy.getFullYear() - nac.getFullYear();
+    const m = hoy.getMonth() - nac.getMonth();
+    if (m < 0 || (m === 0 && hoy.getDate() < nac.getDate())) anios -= 1;
+    return anios < 18;
+  }
+
+  /**
+   * Resuelve el nombre legal que se imprimirá en la línea de firma de un formato.
+   * - Menor de edad (< 18): nunca imprime el nombre del menor; usa el firmante capturado (si es distinto al menor)
+   *   o el padre/madre/tutor/contacto de emergencia registrado (o vacío si no existe).
+   * - Adulto (>= 18): respeta el nombre capturado (paciente o familiar); si está vacío, usa el respaldo correspondiente.
+   */
+  private static resolverNombreFirmante(
+    nombreCapturado: any,
+    paciente: any,
+    opciones?: { fallbackAdicional?: any; preferirFamiliarSiVacio?: boolean }
+  ): string {
+    const nombrePac = `${paciente?.nombre || ''} ${paciente?.apellido_paterno || ''} ${paciente?.apellido_materno || ''}`
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+    const menor = this.esPacienteMenor(paciente);
+    const capturado = String(nombreCapturado || '').replace(/\s+/g, ' ').trim().toUpperCase();
+    const familiar = String(
+      opciones?.fallbackAdicional || paciente?.tutor_nombre || paciente?.contacto_emergencia_nombre || ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toUpperCase();
+
+    if (menor) {
+      if (capturado && capturado !== nombrePac) return capturado;
+      if (familiar && familiar !== nombrePac) return familiar;
+      return '';
+    }
+
+    if (capturado) return capturado;
+    if (opciones?.preferirFamiliarSiVacio && familiar) return familiar;
+    return nombrePac;
+  }
+
+  /**
    * Resuelve la ruta de cualquier activo de imagen institucional
    */
   private static getAssetPath(filename: string): string | null {
@@ -578,7 +631,9 @@ export class PDFGeneratorService {
     const col2W = 168;
     const col3W = totalW - col1W - col2W;
 
-    const nombreCompletoPac = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`.trim() || datos.firma_nombre || 'NO REGISTRADO';
+    const nombreCompletoPac = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`
+      .replace(/\s+/g, ' ')
+      .trim() || 'NO REGISTRADO';
     const curpPac = (paciente.curp || '').trim() || 'NO ASIGNADA';
     const expPac = (paciente.expediente_clinico || '').trim() || 'S/N';
 
@@ -732,8 +787,10 @@ export class PDFGeneratorService {
     const sigLineX1 = sigLineX0 + sigW;
     const sigY = 668.0;
 
-    const nombreFirma = datos.firma_nombre || `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`.trim();
-    this.dibujarTextoAjustado(doc, nombreFirma, sigLineX0, sigY - 13, sigW, 12, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true, align: 'center' });
+    const nombreFirma = this.resolverNombreFirmante(datos.firma_nombre, paciente);
+    if (nombreFirma) {
+      this.dibujarTextoAjustado(doc, nombreFirma, sigLineX0, sigY - 13, sigW, 12, { maxFontSize: 8.5, minFontSize: 6.0, isBold: true, align: 'center' });
+    }
 
     doc.lineWidth(0.7).moveTo(sigLineX0, sigY).lineTo(sigLineX1, sigY).stroke('#000000');
 
@@ -965,7 +1022,10 @@ export class PDFGeneratorService {
     doc.fontSize(7.0).font(regF).fillColor('#000000').text('Personal Médico Tratante', leftSigX, sigY1 + 4, { align: 'center', width: sigW });
 
     doc.lineWidth(0.8).moveTo(rightSigX, sigY1).lineTo(rightSigX + sigW, sigY1).stroke('#000000');
-    this.dibujarTextoAjustado(doc, datos.familiar_nombre || nombreComp, rightSigX, sigY1 - 12, sigW, 11, { maxFontSize: 7.2, minFontSize: 5.5, isBold: true, align: 'center' });
+    const nombreFirmanteCons = this.resolverNombreFirmante(datos.familiar_nombre, paciente);
+    if (nombreFirmanteCons) {
+      this.dibujarTextoAjustado(doc, nombreFirmanteCons, rightSigX, sigY1 - 12, sigW, 11, { maxFontSize: 7.2, minFontSize: 5.5, isBold: true, align: 'center' });
+    }
     doc.fontSize(7.0).font(regF).fillColor('#000000').text('Paciente y/o Familiar', rightSigX, sigY1 + 4, { align: 'center', width: sigW });
 
     const sigY2 = 702.0;
@@ -1618,9 +1678,13 @@ export class PDFGeneratorService {
     hLine(251, 0.7);
 
     // Sub-fila 4: Nombre de la o del Responsable | Parentesco (y = 251..278)
-    drawOpenCell(left, 251, 326, 27, 'Nombre de la o del Responsable de la o del Paciente', datos.responsable_nombre || paciente.contacto_emergencia_nombre || 'Familiar Responsable');
+    const respNombreUrg = String(
+      datos.responsable_nombre || paciente.tutor_nombre || paciente.contacto_emergencia_nombre || ''
+    ).trim().toUpperCase() || 'Familiar Responsable';
+    const respParUrg = datos.responsable_parentesco || paciente.tutor_parentesco || paciente.contacto_emergencia_parentesco || 'Familiar';
+    drawOpenCell(left, 251, 326, 27, 'Nombre de la o del Responsable de la o del Paciente', respNombreUrg);
     vLine(left + 326, 251, 278);
-    drawOpenCell(left + 326, 251, totalW - 326, 27, 'Parentesco con la o el Paciente', datos.responsable_parentesco || paciente.contacto_emergencia_parentesco || 'Familiar');
+    drawOpenCell(left + 326, 251, totalW - 326, 27, 'Parentesco con la o el Paciente', respParUrg);
     hLine(278, 0.7);
 
     // Sub-fila 5: Domicilio | Teléfono (y = 278..305)
@@ -1752,13 +1816,18 @@ export class PDFGeneratorService {
     doc.lineWidth(0.7).moveTo(left + 44, sigLineY).lineTo(left + halfW - 44, sigLineY).stroke('#000000');
     doc.lineWidth(0.7).moveTo(midX + 44, sigLineY).lineTo(right - 44, sigLineY).stroke('#000000');
 
-    const famNombre = datos.familiar_nombre || datos.responsable_nombre || paciente.contacto_emergencia_nombre || nombreComp;
-    this.dibujarTextoAjustado(doc, famNombre, left + 20, sigLineY - 12, halfW - 40, 11, {
-      maxFontSize: 8.0,
-      minFontSize: 6.0,
-      font: boldF,
-      align: 'center',
+    const famNombre = this.resolverNombreFirmante(datos.familiar_nombre, paciente, {
+      fallbackAdicional: datos.responsable_nombre || paciente.tutor_nombre || paciente.contacto_emergencia_nombre,
+      preferirFamiliarSiVacio: true,
     });
+    if (famNombre) {
+      this.dibujarTextoAjustado(doc, famNombre, left + 20, sigLineY - 12, halfW - 40, 11, {
+        maxFontSize: 8.0,
+        minFontSize: 6.0,
+        font: boldF,
+        align: 'center',
+      });
+    }
 
     const medNombre = datos.medico_nombre || 'Médico de Urgencias';
     this.dibujarTextoAjustado(doc, medNombre, midX + 20, sigLineY - 12, halfW - 40, 11, {

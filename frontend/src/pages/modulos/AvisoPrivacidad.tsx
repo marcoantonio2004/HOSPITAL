@@ -4,6 +4,11 @@ import { avisoPrivacidad, encuentro as encuentroApi, openOfficialPdf } from '../
 import AutoField from '../../components/AutoField';
 import VolverExpedienteButton from '../../components/VolverExpedienteButton';
 import SectionQuickNav from '../../components/SectionQuickNav';
+import SelectorFirmanteFormato, {
+  FirmanteModo,
+  esPacienteMenor,
+  getFirmanteInicial,
+} from '../../components/SelectorFirmanteFormato';
 import { formatEdadPaciente, formatSexoPaciente, formatNombrePaciente } from '../../utils/pacienteDisplay';
 import { ShieldCheck, Save, Printer, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
 import { useToast } from '../../components/Toast';
@@ -24,6 +29,7 @@ export default function AvisoPrivacidadMod() {
   const [pacienteData, setPacienteData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [modoFirmante, setModoFirmante] = useState<FirmanteModo>('paciente');
 
   const [form, setForm] = useState({
     autoriza_transferencia: true,
@@ -47,28 +53,33 @@ export default function AvisoPrivacidadMod() {
         encuentroApi.get(encId),
         avisoPrivacidad.get(encId),
       ]);
-      if (eRes.success && eRes.data) {
-        setEncuentroData(eRes.data);
-        setPacienteData(eRes.data);
-        if (!(aRes.success && aRes.data?.firma_nombre)) {
-          setForm(prev => ({
-            ...prev,
-            firma_nombre: formatNombrePaciente(eRes.data) === '--' ? '' : formatNombrePaciente(eRes.data),
-          }));
-        }
+      const pac = eRes.success && eRes.data ? eRes.data : null;
+      if (pac) {
+        setEncuentroData(pac);
+        setPacienteData(pac);
       }
 
       if (aRes.success && aRes.data) {
+        const firmante = getFirmanteInicial(pac, aRes.data.firma_nombre, aRes.data.firma_parentesco, 'paciente');
+        setModoFirmante(firmante.modo);
         setForm({
           autoriza_transferencia: aRes.data.autoriza_transferencia,
           unidad_medica: aRes.data.unidad_medica,
           municipio: aRes.data.municipio,
           fecha: aRes.data.fecha ? String(aRes.data.fecha).substring(0, 10) : new Date().toISOString().substring(0, 10),
-          firma_nombre: aRes.data.firma_nombre || (eRes.success && eRes.data ? formatNombrePaciente(eRes.data) : ''),
-          firma_parentesco: aRes.data.firma_parentesco || 'Titular',
+          firma_nombre: firmante.nombre,
+          firma_parentesco: firmante.parentesco,
           urgencia_vital_pendiente: aRes.data.urgencia_vital_pendiente || false,
           firmado: aRes.data.firmado,
         });
+      } else if (pac) {
+        const firmante = getFirmanteInicial(pac, null, null, 'paciente');
+        setModoFirmante(firmante.modo);
+        setForm(prev => ({
+          ...prev,
+          firma_nombre: firmante.nombre,
+          firma_parentesco: firmante.parentesco,
+        }));
       }
     } catch (err) {
       console.error(err);
@@ -79,10 +90,25 @@ export default function AvisoPrivacidadMod() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    const nombreFirmaLimpio = form.firma_nombre.trim().toUpperCase();
+    const nombrePac = formatNombrePaciente(pacienteData);
+    const menor = esPacienteMenor(pacienteData);
+
+    if (!nombreFirmaLimpio) {
+      showToast('Ingrese el nombre completo de quien firmará el aviso de privacidad.', 'warning');
+      return;
+    }
+    if (menor && nombrePac !== '--' && nombreFirmaLimpio === nombrePac) {
+      showToast('En pacientes menores de edad, debe firmar el padre, madre, tutor o familiar responsable.', 'warning');
+      return;
+    }
+
     setSaving(true);
     try {
       await avisoPrivacidad.create(parseInt(id!), {
         ...form,
+        firma_nombre: nombreFirmaLimpio,
+        firma_parentesco: menor && form.firma_parentesco === 'Titular' ? 'Padre/Madre' : form.firma_parentesco,
         firmado: true,
       });
       showToast('Aviso de Privacidad guardado y firmado correctamente.', 'success');
@@ -266,31 +292,21 @@ export default function AvisoPrivacidadMod() {
               <h3 style={{ margin: 0 }}>Firma del paciente, padre, madre o tutor</h3>
             </div>
             <div className="card-body">
-              <div className="form-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
-                <div className="form-group">
-                  <label>Nombre de quien firma</label>
-                  <input
-                    type="text"
-                    value={form.firma_nombre}
-                    onChange={(e) => setForm(p => ({ ...p, firma_nombre: e.target.value }))}
-                    placeholder="Nombre completo"
-                    required
-                  />
-                </div>
-                <div className="form-group">
-                  <label>Parentesco o calidad jurídica</label>
-                  <select
-                    value={form.firma_parentesco}
-                    onChange={(e) => setForm(p => ({ ...p, firma_parentesco: e.target.value }))}
-                  >
-                    <option value="Titular">Titular (Paciente)</option>
-                    <option value="Padre/Madre">Padre / Madre (Menor de edad)</option>
-                    <option value="Tutor Legal">Tutor Legal</option>
-                    <option value="Cónyuge">Cónyuge / Pareja</option>
-                    <option value="Familiar Responsable">Familiar Responsable</option>
-                  </select>
-                </div>
-              </div>
+              <SelectorFirmanteFormato
+                paciente={pacienteData}
+                modo={modoFirmante}
+                nombre={form.firma_nombre}
+                parentesco={form.firma_parentesco}
+                showParentesco
+                required
+                nombreInputName="firma_nombre"
+                parentescoSelectName="firma_parentesco"
+                legendText="¿Quién firmará el aviso de privacidad?"
+                onChange={({ modo, nombre, parentesco }) => {
+                  setModoFirmante(modo);
+                  setForm(p => ({ ...p, firma_nombre: nombre, firma_parentesco: parentesco }));
+                }}
+              />
 
               <div style={{ marginTop: 14, padding: '10px 14px', background: '#f8fafc', borderRadius: 6, border: '1px solid #cbd5e1', fontSize: 12, color: '#334155', lineHeight: 1.4 }}>
                 <strong>Firma autógrafa obligatoria:</strong> Conforme a la normativa NOM-004-SSA3-2012, la firma física de puño y letra es obligatoria al imprimir el formato oficial. No está permitido firmar digitalmente ni mediante huella electrónica.

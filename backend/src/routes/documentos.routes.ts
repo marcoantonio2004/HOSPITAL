@@ -32,6 +32,55 @@ async function getPacientePorEncuentro(encuentroId: string | number) {
   return res.rows[0] || null;
 }
 
+/** Valida y normaliza el firmante legal según la mayoría de edad del paciente */
+async function validarYNormalizarFirmante(
+  encuentroId: string | number,
+  nombreRaw: any,
+  parentescoRaw: any,
+  defaultParentescoAdulto: string | null = 'Titular'
+): Promise<{ nombre: string | null; parentesco: string | null; error?: string }> {
+  const paciente = await getPacientePorEncuentro(encuentroId);
+  const nombreLimpio = nombreRaw !== undefined && nombreRaw !== null
+    ? String(nombreRaw).replace(/\s+/g, ' ').trim().toUpperCase() || null
+    : null;
+  const parentescoLimpio = parentescoRaw !== undefined && parentescoRaw !== null
+    ? String(parentescoRaw).trim() || null
+    : null;
+
+  if (!paciente) {
+    return { nombre: nombreLimpio, parentesco: parentescoLimpio || defaultParentescoAdulto };
+  }
+
+  const esMenor = paciente.edad !== null && paciente.edad !== undefined && Number(paciente.edad) < 18;
+  const nombrePac = `${paciente.nombre || ''} ${paciente.apellido_paterno || ''} ${paciente.apellido_materno || ''}`
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase();
+
+  if (esMenor) {
+    if (nombreLimpio && nombrePac && nombreLimpio === nombrePac) {
+      return {
+        nombre: nombreLimpio,
+        parentesco: parentescoLimpio,
+        error: 'En pacientes menores de edad, el formato debe ser firmado por el padre, madre, tutor legal o familiar responsable.',
+      };
+    }
+    const parMenor =
+      parentescoLimpio && parentescoLimpio.toLowerCase() !== 'titular'
+        ? parentescoLimpio
+        : String(paciente.tutor_parentesco || paciente.contacto_emergencia_parentesco || 'Padre/Madre').trim();
+    return {
+      nombre: nombreLimpio,
+      parentesco: parMenor.toLowerCase() === 'titular' ? 'Padre/Madre' : parMenor,
+    };
+  }
+
+  return {
+    nombre: nombreLimpio,
+    parentesco: parentescoLimpio || defaultParentescoAdulto,
+  };
+}
+
 let planificacionTablesEnsured = false;
 async function ensurePlanificacionFamiliarTables(): Promise<void> {
   if (planificacionTablesEnsured) return;
@@ -96,6 +145,11 @@ router.get('/encuentros/:id/aviso-privacidad', async (req: AuthRequest, res: Res
 router.post('/encuentros/:id/aviso-privacidad', authorize('admin', 'admision', 'medico'), async (req: AuthRequest, res: Response) => {
   const data = req.body;
   try {
+    const firmante = await validarYNormalizarFirmante(req.params.id, data.firma_nombre, data.firma_parentesco, 'Titular');
+    if (firmante.error) {
+      return res.status(400).json({ success: false, error: firmante.error });
+    }
+
     const result = await pool.query(
       `INSERT INTO doc_aviso_privacidad (
         id_encuentro, autoriza_transferencia, unidad_medica, municipio, fecha,
@@ -125,8 +179,8 @@ router.post('/encuentros/:id/aviso-privacidad', authorize('admin', 'admision', '
         data.firmado !== false,
         data.firmado ? new Date() : null,
         req.user?.id_usuario || null,
-        data.firma_nombre || null,
-        data.firma_parentesco || 'Titular',
+        firmante.nombre,
+        firmante.parentesco,
         data.huella_registrada || false,
         data.urgencia_vital_pendiente || false,
       ]
@@ -170,6 +224,11 @@ router.get('/encuentros/:id/consentimientos-oficiales', async (req: AuthRequest,
 router.post('/encuentros/:id/consentimientos-oficiales', authorize('admin', 'medico', 'admision'), async (req: AuthRequest, res: Response) => {
   const data = req.body;
   try {
+    const firmante = await validarYNormalizarFirmante(req.params.id, data.familiar_nombre, data.familiar_parentesco, null);
+    if (firmante.error) {
+      return res.status(400).json({ success: false, error: firmante.error });
+    }
+
     const result = await pool.query(
       `INSERT INTO doc_consentimiento_informado (
         id_encuentro, unidad_medica, lugar, fecha, hora, ocupacion, servicio,
@@ -195,10 +254,10 @@ router.post('/encuentros/:id/consentimientos-oficiales', authorize('admin', 'med
         data.riesgos_complicaciones || null,
         data.personal_medico_nombre || req.user?.username,
         data.personal_medico_cedula || null,
-        data.familiar_nombre || null,
-        data.familiar_parentesco || null,
-        data.testigo1_nombre || null,
-        data.testigo2_nombre || null,
+        firmante.nombre,
+        firmante.parentesco,
+        data.testigo1_nombre ? String(data.testigo1_nombre).trim().toUpperCase() : null,
+        data.testigo2_nombre ? String(data.testigo2_nombre).trim().toUpperCase() : null,
         data.firmado !== false,
         new Date(),
         req.user?.id_usuario || null,
@@ -216,6 +275,11 @@ router.post('/encuentros/:id/consentimientos-oficiales', authorize('admin', 'med
 router.put('/encuentros/:id/consentimientos-oficiales/:id_consentimiento', authorize('admin', 'medico', 'admision'), async (req: AuthRequest, res: Response) => {
   const data = req.body;
   try {
+    const firmante = await validarYNormalizarFirmante(req.params.id, data.familiar_nombre, data.familiar_parentesco, null);
+    if (firmante.error) {
+      return res.status(400).json({ success: false, error: firmante.error });
+    }
+
     const result = await pool.query(
       `UPDATE doc_consentimiento_informado SET
         unidad_medica = COALESCE($1, unidad_medica),
@@ -244,8 +308,11 @@ router.put('/encuentros/:id/consentimientos-oficiales/:id_consentimiento', autho
         data.unidad_medica || null, data.lugar || null, data.fecha || null, data.hora || null, data.ocupacion ?? null, data.servicio || null,
         data.diagnosticos_clinicos ?? null, data.estudios_previos ?? null, data.actos_anestesicos ?? null,
         data.tratamiento_medico ?? null, data.tratamiento_quirurgico ?? null, data.riesgos_complicaciones ?? null,
-        data.personal_medico_nombre || null, data.personal_medico_cedula ?? null, data.familiar_nombre ?? null,
-        data.familiar_parentesco ?? null, data.testigo1_nombre ?? null, data.testigo2_nombre ?? null, data.firmado,
+        data.personal_medico_nombre || null, data.personal_medico_cedula ?? null, firmante.nombre,
+        firmante.parentesco,
+        data.testigo1_nombre !== undefined ? (String(data.testigo1_nombre).trim().toUpperCase() || null) : null,
+        data.testigo2_nombre !== undefined ? (String(data.testigo2_nombre).trim().toUpperCase() || null) : null,
+        data.firmado,
         req.params.id_consentimiento, req.params.id
       ]
     );
