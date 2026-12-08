@@ -3246,8 +3246,9 @@ router.put('/evolucion/:id', authorize('admin', 'medico', 'enfermeria'), async (
 
 router.delete('/evolucion/:id', authorize('admin', 'medico', 'enfermeria'), async (req: AuthRequest, res: Response) => {
   try {
-    const result = await pool.query('DELETE FROM nota_evolucion_diaria WHERE id_nota_evolucion = $1 RETURNING id_nota_evolucion', [req.params.id]);
+    const result = await pool.query('DELETE FROM nota_evolucion_diaria WHERE id_nota_evolucion = $1 RETURNING *', [req.params.id]);
     if (result.rows.length === 0) return res.status(404).json({ success: false, error: 'Nota no encontrada' });
+    await logAudit(req, 'DELETE', 'nota_evolucion_diaria', result.rows[0].id_nota_evolucion, result.rows[0], null);
     res.json({ success: true });
   } catch (err) {
     console.error('Error al eliminar evolucion:', err);

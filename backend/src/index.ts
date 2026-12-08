@@ -19,6 +19,7 @@ import pacienteRoutes from './routes/paciente';
 import documentosRoutes from './routes/documentos.routes';
 import configuracionRoutes from './routes/configuracion.routes';
 import notificacionesRoutes from './routes/notificaciones.routes';
+import auditoriaRoutes from './routes/auditoria.routes';
 import { LogoConfigService } from './services/logoConfig';
 
 const app = express();
@@ -140,6 +141,7 @@ app.use('/api/pacientes', pacienteRoutes);
 app.use('/api/pacientes', documentosRoutes);
 app.use('/api/configuracion', configuracionRoutes);
 app.use('/api/notificaciones', notificacionesRoutes);
+app.use('/api/auditoria', auditoriaRoutes);
 
 // ============================================================
 // Servir archivos estáticos del frontend (si existen en despliegue monolítico)

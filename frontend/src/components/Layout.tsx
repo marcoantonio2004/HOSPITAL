@@ -26,6 +26,7 @@ import {
   Layers,
   Sliders,
   UserCheck,
+  ShieldCheck,
   HeartPulse,
   Bell,
   KeyRound,
@@ -531,6 +532,10 @@ export default function Layout() {
               <NavLink to="/configuracion" end onClick={closeMenu}>
                 <Sliders size={17} style={{ flexShrink: 0 }} />
                 <span>Membrete y logos</span>
+              </NavLink>
+              <NavLink to="/auditoria" end onClick={closeMenu}>
+                <ShieldCheck size={17} style={{ flexShrink: 0 }} />
+                <span>Bitácora de auditoría</span>
               </NavLink>
             </>
           )}

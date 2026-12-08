@@ -26,6 +26,7 @@ export function getApiCacheVersion(): number {
 function isCacheableGet(path: string): boolean {
   if (path.startsWith('/auth/')) return false;
   if (path.startsWith('/notificaciones')) return false;
+  if (path.startsWith('/auditoria')) return false;
   return true;
 }
 
@@ -949,4 +950,62 @@ export const notificacionesApi = {
       method: 'POST',
       body: JSON.stringify({ username, motivo }),
     }),
+};
+
+export interface AuditLogEntry {
+  id_log: number;
+  id_usuario: number | null;
+  username: string | null;
+  nombre_completo: string;
+  rol: string | null;
+  accion: string;
+  tabla: string;
+  id_registro: number | null;
+  datos_anteriores: Record<string, any> | null;
+  datos_nuevos: Record<string, any> | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  fecha_hora: string;
+}
+
+export interface AuditLogResponse {
+  success: boolean;
+  data: AuditLogEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+  resumen: {
+    total: number;
+    updates: number;
+    inserts: number;
+    deletes: number;
+    sesiones: number;
+  };
+  tablas: string[];
+  acciones: string[];
+}
+
+export const auditoriaApi = {
+  list: (params?: {
+    accion?: string;
+    tabla?: string;
+    id_usuario?: string;
+    desde?: string;
+    hasta?: string;
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.accion) qs.set('accion', params.accion);
+    if (params?.tabla) qs.set('tabla', params.tabla);
+    if (params?.id_usuario) qs.set('id_usuario', params.id_usuario);
+    if (params?.desde) qs.set('desde', params.desde);
+    if (params?.hasta) qs.set('hasta', params.hasta);
+    if (params?.q) qs.set('q', params.q);
+    if (params?.limit) qs.set('limit', String(params.limit));
+    if (params?.offset) qs.set('offset', String(params.offset));
+    const query = qs.toString();
+    return request<AuditLogResponse>(query ? `/auditoria?${query}` : '/auditoria');
+  },
 };

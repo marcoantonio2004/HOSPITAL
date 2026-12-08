@@ -43,6 +43,7 @@ const ConfiguracionLogos = lazy(() => import('./pages/configuracion/Configuracio
 const AreaClinica = lazy(() => import('./pages/areas/AreaClinica'));
 const GestionCamas = lazy(() => import('./pages/camas/GestionCamas'));
 const PersonalMedico = lazy(() => import('./pages/personal/PersonalMedico'));
+const BitacoraAuditoria = lazy(() => import('./pages/auditoria/BitacoraAuditoria'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 function ProtectedRoute() {
@@ -282,6 +283,14 @@ export default function App() {
           element={
             <RequireRole roles={['admin']} moduloNombre="el Directorio y Gestión de Personal Médico">
               <PersonalMedico />
+            </RequireRole>
+          }
+        />
+        <Route
+          path="/auditoria"
+          element={
+            <RequireRole roles={['admin']} moduloNombre="la Bitácora de Auditoría (audit_log)">
+              <BitacoraAuditoria />
             </RequireRole>
           }
         />

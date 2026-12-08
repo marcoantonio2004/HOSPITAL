@@ -179,7 +179,14 @@ router.post('/login', networkLimiter, async (req: Request, res: Response) => {
     res.cookie('token', token, getCookieOptions());
 
     // Add audit log for login
-    await logAudit({ user: tokenPayload, ip: req.ip } as any, 'LOGIN', 'usuarios', user.id_usuario, null, null);
+    await logAudit(
+      { user: tokenPayload, ip: req.ip, headers: req.headers, socket: req.socket } as any,
+      'LOGIN',
+      'usuarios',
+      user.id_usuario,
+      null,
+      null
+    );
 
     res.json({
       success: true,
