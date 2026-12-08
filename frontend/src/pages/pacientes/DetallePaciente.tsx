@@ -610,9 +610,13 @@ export default function DetallePaciente() {
 
       {/* ÍNDICE DE FORMATOS OFICIALES CON SECCIONADOR SUPERIOR POR BLOQUE */}
       {encuentroActivo && (() => {
-        const bloque0Count = esMujer ? 4 : 3;
+        const aplicaMetodoAnticonceptivo = !esPediatrico;
+        const aplicaOtb = esMujer && !esPediatrico;
+        const aplicaPartograma = esMujer && edadInfo.anios >= 12;
+
+        const bloque0Count = 2 + (aplicaMetodoAnticonceptivo ? 1 : 0) + (aplicaOtb ? 1 : 0);
         const bloque1Count = 4;
-        const bloque2Count = esMujer ? 5 : 4;
+        const bloque2Count = 4 + (aplicaPartograma ? 1 : 0);
         const bloque3Count = 3;
         const totalFormatos = bloque0Count + bloque1Count + bloque2Count + bloque3Count;
 
@@ -696,10 +700,14 @@ export default function DetallePaciente() {
               <span style={{ fontSize: 12, color: '#64748b', display: 'block', marginTop: 3 }}>
                 Orden cronológico NOM-004-SSA3-2012 · Catálogo institucional de 17 formatos oficiales:{' '}
                 {esPediatrico
-                  ? 'se aplica Historia Clínica Pediátrica (<18 años) en lugar de Adultos'
+                  ? 'se aplica Historia Clínica Pediátrica (<18 años) en lugar de Adultos y se omiten formatos de planificación familiar'
                   : 'se aplica Historia Clínica General (Adultos) en lugar de Pediátrica'}
                 {esMujer
-                  ? ' y se habilitan Autorización OTB y Partograma.'
+                  ? (aplicaOtb
+                      ? ' y se habilitan Autorización OTB y Partograma.'
+                      : aplicaPartograma
+                        ? ' y se habilita Partograma.'
+                        : '; no aplican formatos obstétricos por edad pediátrica.')
                   : '; no aplican formatos exclusivos femeninos (OTB y Partograma).'}
               </span>
             </div>
@@ -782,9 +790,9 @@ export default function DetallePaciente() {
                 </div>
                 <div className="card-body doc-block-body" style={{ padding: 0 }}>
                   {renderDocRow(ShieldCheck, 'Aviso de Privacidad y Consentimiento de Transferencia', 'LGPDPPSO', 'aviso_privacidad', `/encuentros/${encuentroActivo.id_encuentro}/aviso-privacidad`, 'aviso-privacidad', 'Aviso de Privacidad (LGPDPPSO)', '#334155', '#f1f5f9', false, { allowedRoles: ['admin', 'admision', 'medico'] })}
-                  {renderDocRow(FileText, 'Carta de Consentimiento Informado', 'NOM-004', 'consentimiento', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento`, 'consentimiento', 'Carta de Consentimiento Informado', '#334155', '#f1f5f9', false, { isMulti: true, allowedRoles: ['admin', 'admision', 'medico'] })}
-                  {renderDocRow(ClipboardCheck, 'Consentimiento Informado para Método Anticonceptivo', 'PLANIFICACIÓN', 'consentimiento_anticonceptivo', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento-anticonceptivo`, 'consentimiento-anticonceptivo', 'Consentimiento para Método Anticonceptivo', '#0f766e', '#f0fdfa', !esMujer, { allowedRoles: ['admin', 'admision', 'medico', 'enfermeria', 'obstetricia'] })}
-                  {esMujer && renderDocRow(FileCheck2, 'Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)', 'PLANIFICACIÓN / OTB', 'anticoncepcion_quirurgica', `/encuentros/${encuentroActivo.id_encuentro}/anticoncepcion-quirurgica`, 'anticoncepcion-quirurgica', 'Autorización Voluntaria OTB', '#be185d', '#fdf2f8', true, { allowedRoles: ['admin', 'admision', 'medico', 'obstetricia'] })}
+                  {renderDocRow(FileText, 'Carta de Consentimiento Informado', 'NOM-004', 'consentimiento', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento`, 'consentimiento', 'Carta de Consentimiento Informado', '#334155', '#f1f5f9', !aplicaMetodoAnticonceptivo && !aplicaOtb, { isMulti: true, allowedRoles: ['admin', 'admision', 'medico'] })}
+                  {aplicaMetodoAnticonceptivo && renderDocRow(ClipboardCheck, 'Consentimiento Informado para Método Anticonceptivo', 'PLANIFICACIÓN', 'consentimiento_anticonceptivo', `/encuentros/${encuentroActivo.id_encuentro}/consentimiento-anticonceptivo`, 'consentimiento-anticonceptivo', 'Consentimiento para Método Anticonceptivo', '#0f766e', '#f0fdfa', !aplicaOtb, { allowedRoles: ['admin', 'admision', 'medico', 'enfermeria', 'obstetricia'] })}
+                  {aplicaOtb && renderDocRow(FileCheck2, 'Autorización Voluntaria de Anticoncepción Quirúrgica Femenina (OTB)', 'PLANIFICACIÓN / OTB', 'anticoncepcion_quirurgica', `/encuentros/${encuentroActivo.id_encuentro}/anticoncepcion-quirurgica`, 'anticoncepcion-quirurgica', 'Autorización Voluntaria OTB', '#be185d', '#fdf2f8', true, { allowedRoles: ['admin', 'admision', 'medico', 'obstetricia'] })}
                 </div>
               </div>
             )}
@@ -840,8 +848,8 @@ export default function DetallePaciente() {
                   {renderDocRow(AlertTriangle, 'Hoja de Consulta de Urgencias (Triage)', 'URGENCIAS', 'urgencias', `/encuentros/${encuentroActivo.id_encuentro}/urgencias`, 'urgencias', 'Consulta de Urgencias (Triage)', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
                   {renderDocRow(Siren, 'Hoja Diaria de Urgencias (SINBA-SEUL-16-P)', 'SINBA-DGIS', 'sinba16', `/encuentros/${encuentroActivo.id_encuentro}/sinba-16`, 'sinba-16', 'Hoja Diaria Urgencias SINBA-16', '#b45309', '#fef3c7', false, { allowedRoles: ['admin', 'medico'] })}
                   {renderDocRow(Syringe, 'Hoja de Indicaciones Médicas (Hospitalización)', 'HOSPITALIZACIÓN', 'indicaciones', `/encuentros/${encuentroActivo.id_encuentro}/indicaciones`, 'indicaciones', 'Hoja de Indicaciones Médicas', '#b45309', '#fef3c7', false, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria'] })}
-                  {renderDocRow(Building2, 'Hoja de Hospitalización (SINBA-SEUL-14-P)', 'SINBA-DGIS', 'sinba14', `/encuentros/${encuentroActivo.id_encuentro}/sinba-14`, 'sinba-14', 'Hoja de Hospitalización SINBA-14', '#b45309', '#fef3c7', !esMujer, { allowedRoles: ['admin', 'medico'] })}
-                  {esMujer && renderDocRow(Baby, 'Partograma y Vigilancia (Tococirugía)', 'OBSTETRICIA', 'partograma', `/encuentros/${encuentroActivo.id_encuentro}/partograma`, 'partograma', 'Partograma y Curvas de Vigilancia', '#db2777', '#fce7f3', true, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria', 'obstetricia'] })}
+                  {renderDocRow(Building2, 'Hoja de Hospitalización (SINBA-SEUL-14-P)', 'SINBA-DGIS', 'sinba14', `/encuentros/${encuentroActivo.id_encuentro}/sinba-14`, 'sinba-14', 'Hoja de Hospitalización SINBA-14', '#b45309', '#fef3c7', !aplicaPartograma, { allowedRoles: ['admin', 'medico'] })}
+                  {aplicaPartograma && renderDocRow(Baby, 'Partograma y Vigilancia (Tococirugía)', 'OBSTETRICIA', 'partograma', `/encuentros/${encuentroActivo.id_encuentro}/partograma`, 'partograma', 'Partograma y Curvas de Vigilancia', '#db2777', '#fce7f3', true, { isMulti: true, allowedRoles: ['admin', 'medico', 'enfermeria', 'obstetricia'] })}
                 </div>
               </div>
             )}
