@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, FormEvent } from 'react';
+import { useState, useEffect, useCallback, useRef, FormEvent } from 'react';
 import { auditoriaApi, AuditLogEntry } from '../../services/api';
 import {
   ShieldCheck,
@@ -115,8 +115,9 @@ export default function BitacoraAuditoria() {
   const [filtroTabla, setFiltroTabla] = useState('');
   const [offset, setOffset] = useState(0);
 
-  // Modal de inspección de solo lectura
+  // Modal nativo <dialog> de inspección (estrictamente solo lectura)
   const [detalle, setDetalle] = useState<AuditLogEntry | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -147,14 +148,47 @@ export default function BitacoraAuditoria() {
     cargar();
   }, [cargar]);
 
+  // Abrir/cerrar el <dialog> nativo en top-layer y habilitar light-dismiss en navegadores sin closedby
   useEffect(() => {
-    if (!detalle) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDetalle(null);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (detalle) {
+      if (!dialog.open) {
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      dialog.close();
+    }
   }, [detalle]);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+
+    let pressedOutside = false;
+    const onDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', onDown);
+    dialog.addEventListener('pointerup', onUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onDown);
+      dialog.removeEventListener('pointerup', onUp);
+    };
+  }, []);
 
   function handleSearchSubmit(e: FormEvent) {
     e.preventDefault();
@@ -444,43 +478,45 @@ export default function BitacoraAuditoria() {
         </div>
       </div>
 
-      {/* Modal de detalle (estrictamente solo lectura) */}
-      {detalle && (
-        <div
-          className="modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="audit-modal-title"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDetalle(null);
-          }}
-        >
-          <div className="modal-content audit-modal">
-            <div className="modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+      {/* Modal nativo <dialog> de detalle (estrictamente solo lectura, top-layer) */}
+      <dialog
+        ref={dialogRef}
+        className="audit-dialog"
+        aria-labelledby="audit-modal-title"
+        {...({ closedby: 'any' } as any)}
+        onClose={() => {
+          if (dialogRef.current) dialogRef.current.returnValue = '';
+          setDetalle(null);
+        }}
+      >
+        {detalle && (
+          <div className="audit-dialog-surface">
+            <div className="audit-dialog-header">
               <div>
-                <h2 id="audit-modal-title" style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <h1 id="audit-modal-title" style={{ margin: 0, fontSize: 17, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                   Registro de auditoría #{detalle.id_log}
                   <span className="audit-immutable-badge" style={{ fontSize: 11 }}>
                     <Lock size={11} aria-hidden="true" /> Solo lectura
                   </span>
-                </h2>
-                <div style={{ fontSize: 12, color: '#64748b', marginTop: 3 }}>
+                </h1>
+                <div style={{ fontSize: 12.5, color: '#64748b', marginTop: 4 }}>
                   Acción <strong>{detalle.accion}</strong> sobre tabla <code>{detalle.tabla}</code>
                   {detalle.id_registro !== null ? ` (Registro #${detalle.id_registro})` : ''}
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => setDetalle(null)}
-                aria-label="Cerrar detalle"
-                style={{ padding: 6 }}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
+              <form method="dialog">
+                <button
+                  type="submit"
+                  className="btn btn-secondary"
+                  aria-label="Cerrar detalle"
+                  style={{ padding: 6 }}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </form>
             </div>
 
-            <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+            <div className="audit-dialog-body">
               <div className="audit-meta-strip">
                 <div>
                   <span className="audit-meta-label">Usuario</span>
@@ -508,9 +544,9 @@ export default function BitacoraAuditoria() {
 
               {detalle.accion === 'UPDATE' && soloModificados.length > 0 && (
                 <div style={{ marginBottom: 16 }}>
-                  <h3 style={{ fontSize: 13.5, margin: '0 0 8px 0', color: '#0f3f2f' }}>
+                  <h2 style={{ fontSize: 13.5, margin: '0 0 8px 0', color: '#0f3f2f' }}>
                     Campos modificados ({soloModificados.length})
-                  </h3>
+                  </h2>
                   <div className="audit-diff-wrap">
                     <table className="audit-diff-table">
                       <thead>
@@ -535,9 +571,9 @@ export default function BitacoraAuditoria() {
               )}
 
               <div>
-                <h3 style={{ fontSize: 13.5, margin: '0 0 8px 0', color: '#334155' }}>
+                <h2 style={{ fontSize: 13.5, margin: '0 0 8px 0', color: '#334155' }}>
                   {detalle.accion === 'UPDATE' ? 'Estado completo del registro' : 'Datos registrados'}
-                </h3>
+                </h2>
                 <div className="audit-diff-wrap">
                   <table className="audit-diff-table">
                     <thead>
@@ -561,14 +597,16 @@ export default function BitacoraAuditoria() {
               </div>
             </div>
 
-            <div className="modal-footer" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button type="button" className="btn btn-primary" onClick={() => setDetalle(null)}>
-                Cerrar
-              </button>
+            <div className="audit-dialog-footer">
+              <form method="dialog">
+                <button type="submit" className="btn btn-primary" autoFocus>
+                  Cerrar
+                </button>
+              </form>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }
